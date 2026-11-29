@@ -308,6 +308,7 @@ export async function extendRecurringSeries(db, today) {
           chequeNumber: "",
           companyId: s.companyId || null,
           companyLabel: s.companyLabel || "",
+          vat: s.vat === "none" ? "none" : "included",
           status: "pending",
           paidAt: "",
           seriesId: doc.id,

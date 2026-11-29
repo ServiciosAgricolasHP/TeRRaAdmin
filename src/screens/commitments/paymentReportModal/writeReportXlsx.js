@@ -14,6 +14,7 @@ import {
   laterDetail,
   groupLaterDetail,
   counterpartyTitle,
+  itemVat,
 } from "./reportDocument";
 
 // Convención del proyecto: columna A vacía de ancho 6 y fila 1 vacía. Cada
@@ -61,25 +62,32 @@ export async function writeReportXlsx(report, { today, companyName, byCounterpar
     report.months.map((m) => [m.month === "later" ? laterText(report) : monthLabel(m.month), m.count, m.total]),
   );
 
-  const pendingRow = (c) => [
-    fmtDate(c.dueDate),
-    STATE_NOTE[debtState(c, today)] || "",
-    kindMeta(c.kind).label,
-    c.counterparty,
-    itemDetail(c),
-    remainingOf(c),
-  ];
+  // El IVA de un cheque queda vacío; el de lo que es sin IVA, en 0.
+  const pendingRow = (c) => {
+    const vat = itemVat(c);
+    return [
+      fmtDate(c.dueDate),
+      STATE_NOTE[debtState(c, today)] || "",
+      kindMeta(c.kind).label,
+      c.counterparty,
+      itemDetail(c),
+      vat.net,
+      vat.vatText === "—" ? "" : vat.vat,
+      remainingOf(c),
+    ];
+  };
+  const sums = (sum) => [sum.net, sum.vat, sum.total];
   // Por contraparte, sus pagos por fecha, lo de después del corte y un
   // subtotal; si no, todo por fecha.
   const pendingRows = byCounterparty
     ? report.byCounterparty.flatMap((g) => [
         ...g.items.map(pendingRow),
-        ...(g.later.count ? [["Más adelante", "", "", g.name, groupLaterDetail(report, g), g.later.total]] : []),
-        { values: ["", "", "", `Total ${counterpartyTitle(g)}`, "", g.total.total], bold: true },
+        ...(g.later.count ? [["Más adelante", "", "", g.name, groupLaterDetail(report, g), ...sums(g.later)]] : []),
+        { values: ["", "", "", `Total ${counterpartyTitle(g)}`, "", ...sums(g.total)], bold: true },
       ])
     : [
         ...report.detail.map(pendingRow),
-        ...(totals.later.count ? [["Más adelante", "", "", "", laterDetail(report), totals.later.total]] : []),
+        ...(totals.later.count ? [["Más adelante", "", "", "", laterDetail(report), ...sums(totals.later)]] : []),
       ];
   sheet(
     "Pendientes",
@@ -90,10 +98,12 @@ export async function writeReportXlsx(report, { today, companyName, byCounterpar
       { label: "Tipo", width: 18 },
       { label: "A quién", width: 28 },
       { label: "Detalle", width: 36 },
+      { label: "Neto", money: true, width: 16 },
+      { label: "IVA", money: true, width: 14 },
       { label: "Monto", money: true, width: 16 },
     ],
     pendingRows,
-    ["Total", "", "", "", "", totals.pending.total],
+    ["Total", "", "", "", "", ...sums(totals.pending)],
   );
 
   if (includePaid) {

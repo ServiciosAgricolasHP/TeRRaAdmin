@@ -9,6 +9,7 @@ import {
   RECURRING_HORIZON_DAYS,
   COMMITMENT_KINDS,
   paidLabel,
+  vatValue,
 } from "../../utils/commitments";
 import { BANKS } from "../../utils/banks";
 import { fmtCurrency } from "../../utils/format";
@@ -53,6 +54,7 @@ export function CommitmentModal({ initial, today, companies, counterparties, onC
     count: 12,
     debtCount: 1,
     ...initial,
+    vat: vatValue(initial),
     extra: initial.status === "paid" ? Number(initial.extra) || 0 : 0,
   }));
   const [baseline] = useState(form);
@@ -215,6 +217,7 @@ export function CommitmentModal({ initial, today, companies, counterparties, onC
             counterparties={counterparties}
             counterpartyLabel={counterpartyLabel}
             amountLabel={amountLabel}
+            withVat={!cheque}
           />
           {form.status === "paid" && (
             <div>

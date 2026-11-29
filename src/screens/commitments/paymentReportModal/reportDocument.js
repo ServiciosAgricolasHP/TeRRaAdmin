@@ -1,6 +1,16 @@
 // El informe de deudas como documento (títulos, párrafos y tablas), y los
 // formatos que comparten la vista previa, el PDF y el Excel.
-import { partialPaidOf, debtState, kindMeta, remainingOf, extraOf, paidTotalOf } from "../../../utils/commitments";
+import {
+  partialPaidOf,
+  debtState,
+  kindMeta,
+  remainingOf,
+  extraOf,
+  paidTotalOf,
+  allowsVat,
+  vatIncluded,
+  splitVat,
+} from "../../../utils/commitments";
 import { bankName } from "../../../utils/banks";
 import { fmtCurrency } from "../../../utils/format";
 
@@ -109,6 +119,13 @@ export const groupLaterDetail = (report, g) =>
 
 export const counterpartyTitle = (g) => g.name || "Sin contraparte";
 
+// El neto y el IVA de lo que falta pagar de un documento. Un cheque no lleva
+// IVA (`vat` vacío); lo que es sin IVA, "Sin IVA".
+export function itemVat(c) {
+  const { net, vat } = splitVat(remainingOf(c), c);
+  return { net, vat, vatText: !allowsVat(c.kind) ? "—" : vatIncluded(c) ? fmtCurrency(vat) : "Sin IVA" };
+}
+
 export function itemDetail(c) {
   return [
     c.installment?.of ? `Cuota ${c.installment.n}/${c.installment.of}` : "",
@@ -136,23 +153,39 @@ const ITEM_COLUMNS = [
   { label: "Monto", num: true, width: 26 },
 ];
 
-// Por contraparte, el nombre va en el título de cada tabla.
-const PARTY_ITEM_COLUMNS = ITEM_COLUMNS.filter((col) => col.label !== "A quién");
+// El detalle de lo pendiente lleva además el neto y el IVA de cada pago.
+const DETAIL_COLUMNS = [
+  { label: "Vence", width: 22 },
+  { label: "Tipo", width: 28 },
+  { label: "A quién", width: 34 },
+  { label: "Detalle" },
+  { label: "Neto", num: true, width: 22 },
+  { label: "IVA", num: true, width: 20 },
+  { label: "Monto", num: true, width: 24 },
+];
 
-function itemRows(list, today, { withCounterparty = true } = {}) {
+// Por contraparte, el nombre va en el título de cada tabla.
+const PARTY_DETAIL_COLUMNS = DETAIL_COLUMNS.filter((col) => col.label !== "A quién");
+
+function itemRows(list, today, { withCounterparty = true, withVat = false } = {}) {
   return list.map((c) => {
     const state = debtState(c, today);
+    const vat = itemVat(c);
     return {
       cells: [
         { text: fmtDate(c.dueDate), sub: STATE_NOTE[state] || "", tone: STATE_TONE[state] },
         kindMeta(c.kind).label,
         ...(withCounterparty ? [c.counterparty] : []),
         { text: itemDetail(c), muted: true },
+        ...(withVat ? [fmtCurrency(vat.net), { text: vat.vatText, muted: vat.vat === 0 }] : []),
         fmtCurrency(remainingOf(c)),
       ],
     };
   });
 }
+
+// Neto, IVA y monto de una suma, para las filas de total del detalle.
+const vatCells = (sum) => [fmtCurrency(sum.net), fmtCurrency(sum.vat), fmtCurrency(sum.total)];
 
 export function reportDocument(report, { today, companyName, showDetail, byCounterparty, includePaid, paidFrom, paidTo }) {
   const { totals, debts, months, pending, detail, paid, hasExtra, payoffDate, upcoming } = report;
@@ -173,6 +206,7 @@ export function reportDocument(report, { today, companyName, showDetail, byCount
       ...(totals.postponed.count ? [sumRow("Aplazado (sin fecha)", totals.postponed, "warn")] : []),
       sumRow("Vencido sin pagar", totals.overdue, totals.overdue.count ? "danger" : undefined),
       ...(totals.protested.count ? [sumRow("Cheques protestados", totals.protested, "danger")] : []),
+      ...(totals.pending.vat ? [{ cells: [{ text: "IVA incluido en lo pendiente", muted: true }, "", { text: fmtCurrency(totals.pending.vat), muted: true }] }] : []),
       ...(includePaid ? [sumRow(`Pagado del ${paidRange}`, totals.paid)] : []),
     ],
   );
@@ -209,20 +243,20 @@ export function reportDocument(report, { today, companyName, showDetail, byCount
     for (const g of report.byCounterparty) {
       h3(`${counterpartyTitle(g)} · ${paymentsLabel(g.total.count)} · ${fmtCurrency(g.total.total)}`);
       const rows = [
-        ...itemRows(g.items, today, { withCounterparty: false }),
-        ...(g.later.count ? [{ cells: ["Más adelante", "", { text: groupLaterDetail(report, g), muted: true }, fmtCurrency(g.later.total)] }] : []),
+        ...itemRows(g.items, today, { withCounterparty: false, withVat: true }),
+        ...(g.later.count ? [{ cells: ["Más adelante", "", { text: groupLaterDetail(report, g), muted: true }, ...vatCells(g.later)] }] : []),
       ];
-      table(PARTY_ITEM_COLUMNS, rows.length > 1 ? [...rows, totalRow(["Total", "", "", fmtCurrency(g.total.total)])] : rows);
+      table(PARTY_DETAIL_COLUMNS, rows.length > 1 ? [...rows, totalRow(["Total", "", "", ...vatCells(g.total)])] : rows);
     }
     p(`Total pendiente: ${paymentsLabel(totals.pending.count)} por ${fmtCurrency(totals.pending.total)}.`);
   } else if (showDetail && pending.length > 0) {
     h2("Detalle de pagos pendientes");
-    table(ITEM_COLUMNS, [
-      ...itemRows(detail, today),
+    table(DETAIL_COLUMNS, [
+      ...itemRows(detail, today, { withVat: true }),
       ...(totals.later.count
-        ? [{ cells: ["Más adelante", "", "", { text: laterDetail(report), muted: true }, fmtCurrency(totals.later.total)] }]
+        ? [{ cells: ["Más adelante", "", "", { text: laterDetail(report), muted: true }, ...vatCells(totals.later)] }]
         : []),
-      totalRow(["Total", "", "", "", fmtCurrency(totals.pending.total)]),
+      totalRow(["Total", "", "", "", ...vatCells(totals.pending)]),
     ]);
   }
 
