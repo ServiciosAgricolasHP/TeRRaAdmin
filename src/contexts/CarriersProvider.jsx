@@ -5,8 +5,9 @@ import { CarriersContext } from "./CarriersContext";
 import { attempt } from "../utils/attempt";
 
 export function CarriersProvider({ children }) {
-  const { user, hasAccess } = useAuth();
-  const uid = hasAccess ? user.uid : null;
+  const { user, hasAccess, isHarvest } = useAuth();
+  // Una cuenta de cosecha no ve Transportes.
+  const uid = hasAccess && !isHarvest ? user.uid : null;
   const [carriers, setCarriers] = useState([]);
   const [loading, setLoading] = useState(true);
 
