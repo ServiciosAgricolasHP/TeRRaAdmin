@@ -73,6 +73,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "users/admin1"), { role: "admin", email: "admin@terra.test" });
     await setDoc(doc(db, "users/upperAdmin"), { role: "ADMIN" });
     await setDoc(doc(db, "users/sup1"), { role: "user" });
+    await setDoc(doc(db, "users/harv1"), { role: "harvest" });
     await setDoc(doc(db, "users/offUser"), { role: "user", disabled: true });
     await setDoc(doc(db, "users/offAdmin"), { role: "admin", disabled: true });
     await setDoc(doc(db, "worker/11111111-1"), {
@@ -282,6 +283,73 @@ describe("cola del backend (functionJobs)", () => {
     await assertFails(addDoc(collection(anon(), "functionJobs"), functionJob(null)));
     await assertFails(getDoc(doc(as("sup1"), "functionJobs/j1")));
     await assertFails(updateDoc(doc(as("admin1"), "functionJobs/j1"), { status: "pending" }));
+  });
+});
+
+describe("cuentas de cosecha (rol harvest)", () => {
+  it("no leen ni escriben el resto de la app", async () => {
+    const db = as("harv1");
+    await assertFails(getDoc(doc(db, "payrolls/p1")));
+    await assertFails(setDoc(doc(db, "payrolls/p2"), { total: 1 }));
+    await assertFails(setDoc(doc(db, "workdays/wd-1"), { amount: 1 }));
+    await assertFails(getDocs(collection(db, "cycles")));
+    await assertFails(getDoc(doc(db, "logs/l1")));
+    await assertFails(getDoc(doc(db, "commitmentNotifications/2026-10-16")));
+    await assertFails(setDoc(doc(db, "qrPrefixes/HP"), { cycleId: "otro" }, { merge: true }));
+  });
+
+  it("leen lo de la cosecha", async () => {
+    const db = as("harv1");
+    await assertSucceeds(getDoc(doc(db, "harvestWorkers/11111111-1")));
+    await assertSucceeds(getDocs(collection(db, "qrPrefixes")));
+    await assertSucceeds(getDoc(doc(db, "harvestWeights/w1")));
+    await assertSucceeds(getDoc(doc(db, "catalogs/qualities")));
+    await assertSucceeds(getDocs(collection(db, "groupLeader")));
+  });
+
+  it("agregan y corrigen pesajes, pero no los borran", async () => {
+    const db = as("harv1");
+    const manual = { prefix: "HP", rut: "11111111-1", amount: 8, dateKey: "2026-10-08", idQr: "", supervisor: "Ana", createdBy: "harv1" };
+    await assertSucceeds(setDoc(doc(db, "harvestWeights/w9"), manual));
+    await assertSucceeds(updateDoc(doc(db, "harvestWeights/w1"), { amount: 14, updatedBy: "harv1" }));
+    await assertFails(setDoc(doc(db, "harvestWeights/w10"), { ...manual, amount: -1 }));
+    await assertFails(updateDoc(doc(db, "harvestWeights/w1"), { dateKey: "08-10-2026" }));
+    await assertFails(deleteDoc(doc(db, "harvestWeights/w1")));
+  });
+
+  it("editan lo esencial de una ficha, con los datos bancarios", async () => {
+    const db = as("harv1");
+    await assertSucceeds(
+      updateDoc(doc(db, "worker/11111111-1"), { bankDetails: ["11111111-1", "999", "3", "012"], paymentName: "", email: "ana@terra.test" }),
+    );
+    await assertSucceeds(updateDoc(doc(db, "worker/11111111-1"), { idQr: ["HP-009"], groupLeader: ["Pedro", "Juan"] }));
+    await assertFails(updateDoc(doc(db, "worker/11111111-1"), { address: "Calle 1" }));
+    await assertFails(updateDoc(doc(db, "worker/11111111-1"), { name: "Otra" }));
+    await assertFails(updateDoc(doc(db, "worker/11111111-1"), { rut: "99999999-9" }));
+    await assertFails(deleteDoc(doc(db, "worker/11111111-1")));
+  });
+
+  it("dan de alta una ficha con lo esencial, nada más", async () => {
+    const db = as("harv1");
+    await assertSucceeds(
+      setDoc(doc(db, "worker/55555555-5"), { name: "ELENA", rut: "55555555-5", idQr: ["HP-005"], groupLeader: ["Juan"], bankDetails: ["55555555-5", "1", "3", "012"] }),
+    );
+    await assertFails(setDoc(doc(db, "worker/66666666-6"), { name: "FABI", rut: "66666666-6", idQr: [], pensionFund: "Modelo" }));
+  });
+
+  it("dejan su registro de lecturas y avisan lo que falta en la ayuda", async () => {
+    const db = as("harv1");
+    await assertSucceeds(setDoc(doc(db, "readLogs/2026-11-30_harv1_local"), { date: "2026-11-30", userId: "harv1", env: "local" }));
+    await assertFails(setDoc(doc(db, "readLogs/2026-11-30_sup1_local"), { date: "2026-11-30", userId: "sup1", env: "local" }));
+    await assertSucceeds(getDoc(doc(db, "readLogConfig/main")));
+    await assertSucceeds(setDoc(doc(db, "helpQuestions/q1"), { question: "cómo corrijo un pesaje" }));
+    await assertFails(getDoc(doc(db, "helpQuestions/q1")));
+  });
+
+  it("una cuenta con perfil sigue entrando a todo", async () => {
+    const db = as("sup1");
+    await assertSucceeds(getDoc(doc(db, "logs/l1")));
+    await assertSucceeds(setDoc(doc(db, "workdays/wd-1"), { amount: 1 }));
   });
 });
 

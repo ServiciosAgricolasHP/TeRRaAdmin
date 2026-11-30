@@ -378,6 +378,11 @@ Nómina y Transportes los usa una cuenta con acceso. Esas reglas no leen Firesto
 - Cualquier perfil lee y escribe lo de la app, igual que en las pantallas: lo que
   separa a un admin del resto son las rutas, no los datos. `users`, `logs` y
   `functionJobs` tienen reglas propias.
+- **Una cuenta de cosecha (`harvest`) queda fuera de esa regla general**: lee
+  y escribe solo lo de la cosecha (los pesajes sin borrarlos, lo esencial de
+  una ficha con sus datos bancarios, las fichas esenciales y los prefijos para
+  leer), su registro de lecturas y "Avisar que falta" de la ayuda. No lee la
+  auditoría.
 - **El escáner (`scan_IS`) y las apps de cosechas y reportes no inician sesión**:
   lo que usan queda abierto, acotado campo por campo a lo que esas apps escriben.
 - Si el escáner empieza a escribir un campo nuevo (en un pesaje, por ejemplo), el
