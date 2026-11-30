@@ -1,7 +1,8 @@
-import { useState, useMemo, useEffect, Fragment } from "react";
+import { useState, useMemo, useEffect, useEffectEvent, Fragment } from "react";
 import { useToast } from "../../contexts/ToastContext";
 import { harvestWeightsService } from "../../services";
 import { listWorkers } from "../../services/workersService";
+import { listHarvestWorkers } from "../../services/harvestWorkersService";
 import { countedList } from "../../services/cache";
 import { useCatalogs } from "../../contexts/CatalogsContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
@@ -59,7 +60,7 @@ export function WeightsExplorer({ prefixes, jobById }) {
   // Se prende si Firestore rechaza la consulta acotada por falta de índice; a
   // partir de ahí el filtro por prefijo se aplica en memoria.
   const [missingIndex, setMissingIndex] = useState(false);
-  const { isAdmin } = useAuth();
+  const { isAdmin, isHarvest } = useAuth();
 
   const isMobile = useIsMobile();
   const prefixById = useMemo(() => new Map(prefixes.map((p) => [p.id, p])), [prefixes]);
@@ -95,14 +96,16 @@ export function WeightsExplorer({ prefixes, jobById }) {
   const qrMatch = useMemo(() => resolveQrSearch(search, workers, weights), [workers, weights, search]);
 
   // La copia del navegador puesta al día (`listWorkers`). Al asignar un QR,
-  // `workersService` la corrige en su lugar (ver services/index.js).
+  // `workersService` la corrige en su lugar (ver services/index.js). Una
+  // cuenta de cosecha no lee `worker`: usa las fichas esenciales.
   const loadWorkers = () =>
-    listWorkers()
+    (isHarvest ? listHarvestWorkers() : listWorkers())
       .then(setWorkers)
       .catch(() => { /* sin la lista se muestra el RUT en vez del nombre */ });
 
+  const loadWorkersOnMount = useEffectEvent(() => loadWorkers());
   useEffect(() => {
-    loadWorkers();
+    loadWorkersOnMount();
   }, []);
 
   // Espera 400 ms antes de releer: un `<input type="date">` emite un cambio

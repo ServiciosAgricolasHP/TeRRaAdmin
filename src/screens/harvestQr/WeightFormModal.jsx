@@ -30,7 +30,9 @@ import { decimalShown } from "../../utils/numberInput";
 //    que resuelve la sincronización aunque la persona haya cambiado de cédula.
 export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, knownCodes, onClose, onSaved, onWorkersChanged }) {
   const toast = useToast();
-  const { displayName } = useAuth();
+  // Una cuenta de cosecha no escribe jornadas ni fichas: su pesaje llega a la
+  // jornada con la próxima sincronización, y los QR se asignan en el escáner.
+  const { displayName, isHarvest } = useAuth();
   const isEdit = mode === "edit";
   const [rut, setRut] = useState(initial?.rut || "");
   const [dateKey, setDateKey] = useState(initial?.dateKey || todayKey());
@@ -179,11 +181,15 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
         if (isEdit) await harvestWeightsService.update(initial.id, payload);
         else await harvestWeightsService.create({ ...payload, supervisor: displayName, dateInsert: serverTimestamp() });
       }
-      toast.success(isEdit ? "Pesaje actualizado" : `${checked.length} pesaje(s) agregado(s)`);
+      toast.success(
+        (isEdit ? "Pesaje actualizado" : `${checked.length} pesaje(s) agregado(s)`) +
+          (isHarvest ? " · llega a las jornadas con la próxima sincronización" : ""),
+      );
 
       // El espejo va aparte: si falla, los pesajes ya quedaron guardados y el
       // aviso lo dice.
       const { error: mirrorErr } = await attempt(async () => {
+        if (isHarvest) return;
         const newKeys = checked.map((r) => ({ prefixId, rut: worker.id, dateKey, x: r.x, y: r.y }));
         const oldKey = isEdit
           ? { prefixId: initial.prefix, rut: initial.rut, dateKey: initial.dateKey, x: initial.x, y: initial.y }
@@ -337,7 +343,7 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
             </span>
           )}
 
-          {worker && prefixId && (
+          {worker && prefixId && !isHarvest && (
             newQr ? (
               <span className="mt-2 flex flex-wrap items-center gap-2">
                 <input
