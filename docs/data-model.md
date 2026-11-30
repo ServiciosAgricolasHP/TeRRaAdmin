@@ -680,6 +680,20 @@ Puente entre un prefijo de QR físico y el (faena, ciclo, labor) al que hay que 
 | `qualityMap`, `containerMap` | `{ [codigoScan]: valorCatalogo }`? | remapeo opcional; sin ellos el mapeo es identidad |
 | `lastSync` | `{ at, days, written }`? | última corrida de "Sincronizar" para este prefijo. `days` son los días que **realmente tenían pesajes**, no el rango elegido en el formulario: un rango de todo el mes puede haber sincronizado tres días sueltos. Solo lo escribe esa acción — editar un pesaje suelto no lo mueve, porque no sincroniza un rango. |
 | `active` | bool | |
+| `padron` | `{ [código]: { rut, name, groupLeader } }` | quién tiene cada código del prefijo, para que la app de escaneo resuelva un QR sin señal (una lectura por prefijo). `rut` es el id de la ficha y `groupLeader`, su líder vigente. Es una copia de `worker.idQr`: la pone al día la función `syncHarvestWorker` con cada escritura de una ficha que cambia sus códigos, su nombre o su líder, y "Reconstruir padrones" (job `rebuildHarvestWorkers`) la rehace entera. Una entrada puede venir sin `groupLeader`: lo suma el próximo cambio de la ficha o la reconstrucción |
+| `updatedAt` | ts | lo pone cada escritura de TeRRa y de la función del padrón |
+
+### `harvestWorkers`
+La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no lee `worker` (las reglas no filtran campos, y la ficha trae la dirección, la AFP y la salud). **DocId = el de `worker`.** La escribe solo la función `syncHarvestWorker` (`functions/harvestWorkers.js`) con cada escritura de la ficha que cambia uno de estos campos; el job `rebuildHarvestWorkers` la rehace entera. Una ficha borrada o unida a otra (`mergedInto`) no tiene. Se lee con perfil.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `rut` | string | el RUT actual de la ficha, o su id si no lo tiene |
+| `name` | string | |
+| `idQr` | string[] | sus códigos QR, en mayúsculas |
+| `groupLeader` | string[] | como en `worker`: `[0]` es el actual |
+| `bankDetails` | `[paymentRut, accountNumber, accountType, bankCode]` | como en `worker`, en texto |
+| `paymentName`, `email` | string | vacíos si la ficha no los tiene |
+| `updatedAt` | ts | cuándo la escribió la función |
 
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.
@@ -701,7 +715,7 @@ Perfil de cada cuenta: acceso, rol y preferencias. **DocId = uid de Auth.** Se c
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | uid |
-| `role` | `"admin"` \| `"user"` | se lee en minúsculas; cualquier valor distinto de `admin` cuenta como usuario. Un admin lo cambia desde Usuarios, nunca el propio |
+| `role` | `"admin"` \| `"user"` \| `"harvest"` | se lee en minúsculas. `harvest` ("Cosecha QR") es el de las supervisoras de terreno: en TeRRa ve solo Cosecha QR y la ayuda, y las reglas le dejan solo lo de la cosecha. Cualquier otro valor cuenta como usuario. Un admin lo cambia desde Usuarios, nunca el propio |
 | `disabled` | bool? | `true` = cuenta suspendida: sin acceso a los datos. Un perfil admin no puede quedar suspendido |
 | `email` | string? | correo de la cuenta; lo escribe la app al abrirse y tiene que ser el del token |
 | `lastSeenAt` | ts? | última vez que se vio la cuenta en la app: al abrirla y, con la app abierta, al volver a ella o usarla, como mucho una vez cada 30 minutos. Las reglas exigen que sea la hora del servidor |
@@ -1047,7 +1061,7 @@ erDiagram
     }
     USERS {
         string id PK "uid"
-        string role "admin|user"
+        string role "admin|user|harvest"
         bool   disabled
         string email
         string birthday

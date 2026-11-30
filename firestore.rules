@@ -30,6 +30,21 @@ service cloud.firestore {
       return hasProfile() && isAdminData(myProfile());
     }
 
+    // Rol de cosecha ("Cosecha QR", las supervisoras de terreno), sin
+    // distinguir mayúsculas. Solo lo de la cosecha QR.
+    function isHarvestData(data) {
+      return string(data.get('role', '')).lower() == 'harvest';
+    }
+
+    function isHarvest() {
+      return hasProfile() && isHarvestData(myProfile());
+    }
+
+    // Una cuenta con acceso a toda la app: con perfil y sin el rol de cosecha.
+    function isStaff() {
+      return hasProfile() && !isHarvestData(myProfile());
+    }
+
     // Campos que modifica una escritura sobre un documento existente.
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -44,12 +59,13 @@ service cloud.firestore {
     }
 
     // ── Colecciones de la app ──────────────────────────────────────────────
-    // Lectura y escritura para cualquier cuenta con perfil. `users`, `logs`,
-    // `functionJobs`, `commitmentNotifications` y las del portal de
+    // Lectura y escritura para cualquier cuenta con perfil, salvo las de
+    // cosecha, que tienen lo suyo más abajo. `users`, `logs`, `functionJobs`,
+    // `commitmentNotifications`, `harvestWorkers` y las del portal de
     // trabajadores tienen reglas propias.
     match /{coll}/{docId} {
-      allow read, write: if hasProfile()
-        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'portalPayslips', 'portalMeta', 'portalIndex']);
+      allow read, write: if isStaff()
+        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'harvestWorkers', 'portalPayslips', 'portalMeta', 'portalIndex']);
     }
 
     // ── Perfiles ───────────────────────────────────────────────────────────
@@ -72,7 +88,7 @@ service cloud.firestore {
       // Rol y suspensión de las otras cuentas. Un admin nunca queda suspendido.
       allow update: if isAdmin() && request.auth.uid != uid
         && changed().hasOnly(['role', 'disabled', 'updatedAt', 'updatedBy'])
-        && (!changed().hasAny(['role']) || request.resource.data.role in ['admin', 'user'])
+        && (!changed().hasAny(['role']) || request.resource.data.role in ['admin', 'user', 'harvest'])
         && request.resource.data.get('disabled', false) is bool
         && !(isAdminData(request.resource.data) && request.resource.data.get('disabled', false));
     }
@@ -80,7 +96,7 @@ service cloud.firestore {
     // ── Auditoría ──────────────────────────────────────────────────────────
     // Solo se agregan registros, con el uid de quien escribe.
     match /logs/{logId} {
-      allow read: if hasProfile();
+      allow read: if isStaff();
       allow create: if hasProfile()
         && request.resource.data.uid == request.auth.uid;
     }
@@ -99,7 +115,28 @@ service cloud.firestore {
     // Lo escribe la función diaria (`functions/commitments.js`); la app solo
     // lo lee.
     match /commitmentNotifications/{day} {
+      allow read: if isStaff();
+    }
+
+    // ── Ficha esencial de cada trabajador ──────────────────────────────────
+    // Lo que el escáner ve de una ficha. La escribe solo la función
+    // `syncHarvestWorker` (functions/harvestWorkers.js).
+    match /harvestWorkers/{workerId} {
       allow read: if hasProfile();
+    }
+
+    // ── Lo que usa una cuenta de cosecha fuera de la cosecha ───────────────
+    // Su registro de lecturas del día (`readLogs/{fecha}_{uid}_{entorno}`), el
+    // interruptor que lo enciende y "Avisar que falta" de la ayuda.
+    match /readLogs/{logId} {
+      allow create, update: if isHarvest() && logId.split('_')[1] == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+    }
+    match /readLogConfig/{docId} {
+      allow read: if isHarvest();
+    }
+    match /helpQuestions/{questionId} {
+      allow create: if isHarvest();
     }
 
     // ── Portal de trabajadores ─────────────────────────────────────────────
@@ -130,7 +167,15 @@ service cloud.firestore {
     }
 
     // ── Sin sesión: escáner (scan_IS) y apps de cosechas y reportes ────────
-    // Leen lo que usan y escriben solo los campos que manejan.
+    // Leen lo que usan y escriben solo los campos que manejan. Una cuenta de
+    // cosecha escribe además lo suyo: lo esencial de una ficha y los pesajes.
+
+    // Lo esencial de una ficha, lo que una cuenta de cosecha da de alta o
+    // edita (ver `harvestWorkers`), con las marcas de quién y cuándo.
+    function harvestWorkerFields() {
+      return ['name', 'rut', 'idQr', 'groupLeader', 'bankDetails', 'paymentName', 'email',
+              'createdAt', 'createdBy', 'updatedAt', 'updatedBy'];
+    }
 
     match /worker/{rut} {
       allow read: if true;
@@ -145,6 +190,17 @@ service cloud.firestore {
       allow update: if changed().hasOnly(['idQr', 'groupLeader', 'rut'])
         && request.resource.data.get('idQr', []) is list
         && request.resource.data.get('groupLeader', []) is list
+        && (!changed().hasAny(['rut']) || resource.data.get('rut', null) in [null, '']);
+
+      // Una cuenta de cosecha: alta y edición de lo esencial, con los datos
+      // bancarios. El RUT, solo al darla de alta o si está vacío.
+      allow create: if isHarvest()
+        && request.resource.data.keys().hasOnly(harvestWorkerFields())
+        && request.resource.data.name is string
+        && request.resource.data.rut is string;
+      allow update: if isHarvest()
+        && changed().hasOnly(harvestWorkerFields())
+        && !changed().hasAny(['name', 'createdAt', 'createdBy'])
         && (!changed().hasAny(['rut']) || resource.data.get('rut', null) in [null, '']);
     }
 
@@ -172,11 +228,24 @@ service cloud.firestore {
         && d.paid == false;
     }
 
+    // Un pesaje que agrega o corrige una cuenta de cosecha: de quién, cuándo
+    // y cuántos kilos, con cualquier otro campo de la app.
+    function isHarvestWeight(d) {
+      return d.keys().hasAll(['prefix', 'rut', 'amount', 'dateKey'])
+        && d.prefix is string
+        && d.rut is string && d.rut.size() > 0
+        && d.amount is number && d.amount >= 0
+        && d.dateKey is string && d.dateKey.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
     match /harvestWeights/{weightId} {
       allow read: if true;
-      allow create: if isScannerWeight(request.resource.data);
-      // Reescribir un pesaje sin cambios (reintentos del escáner).
-      allow update: if changed().size() == 0;
+      allow create: if isScannerWeight(request.resource.data)
+        || (isHarvest() && isHarvestWeight(request.resource.data));
+      // Reescribir un pesaje sin cambios (reintentos del escáner), o una
+      // corrección de una cuenta de cosecha.
+      allow update: if changed().size() == 0
+        || (isHarvest() && isHarvestWeight(request.resource.data));
     }
 
     match /catalogs/{id} {

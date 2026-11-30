@@ -1,9 +1,12 @@
-// Asignación de códigos QR a los trabajadores y el padrón de cada prefijo, que
-// lee la app de escaneo.
-import { deleteField } from "firebase/firestore";
-import { qrPrefixesService } from "./index";
+// Asignación de códigos QR a los trabajadores. El padrón de cada prefijo, que
+// lee la app de escaneo, lo pone al día la función `syncHarvestWorker` con cada
+// escritura de una ficha (functions/harvestWorkers.js).
 import { workersService } from "./workersService";
-import { codesOfWorker, codesToRelease, prefixOfCode } from "../utils/qrCodes";
+import { enqueueFunctionJob, waitForFunctionJob } from "./functionJobsService";
+import { codesOfWorker, codesToRelease } from "../utils/qrCodes";
+
+// Rehacer los padrones lee todas las fichas.
+const REBUILD_TIMEOUT_MS = 5 * 60_000;
 
 // Deja `code` en manos de `toWorker`: se lo quita a quien lo tuviera y suelta
 // el que esa persona ya tenía de la misma cosecha. Devuelve los códigos que
@@ -26,57 +29,13 @@ export async function assignQrCode(code, toWorker, fromWorker) {
     });
   }
 
-  // El padrón se actualiza después de `worker`, y un fallo ahí no deshace la
-  // asignación. La entrada del código se sobrescribe con el dueño nuevo.
-  await syncRoster({
-    assigned: [clean],
-    released: [...released, ...(fromWorker ? [] : [])],
-    worker: toWorker,
-  });
-  if (fromWorker) {
-    await syncRoster({ assigned: [], released: [], worker: fromWorker });
-  }
-
   return { released, code: clean };
 }
 
-// Saca `codes` del padrón de sus prefijos, una escritura por prefijo. Lo usa
-// liberar los QR en bloque, después de quitarlos de cada ficha.
-export async function releaseFromRosters(codes) {
-  await syncRoster({ released: codes });
-}
-
-// Espejo de código → trabajador dentro de `qrPrefixes/{PREFIJO}.padron`. La
-// app de scan lo lee de una vez para resolver un QR sin señal: `idQr` guarda
-// códigos completos y no hay consulta de trabajadores por prefijo.
-//
-// Es una caché, no la autoridad: quién tiene cada código lo dice
-// `worker.idQr`. Si discrepan gana `worker`; "Reconstruir padrones" lo rehace
-// y reporta las diferencias.
-//
-// Vive dentro del prefijo porque el prefijo es la cosecha: al liberar los QR
-// de la temporada, el padrón se va con él.
-async function syncRoster({ assigned = [], released = [], worker }) {
-  const patchesByPrefix = new Map();
-  const setEntry = (code, entry) => {
-    const pfx = prefixOfCode(code);
-    if (!pfx) return;
-    if (!patchesByPrefix.has(pfx)) patchesByPrefix.set(pfx, {});
-    patchesByPrefix.get(pfx)[`padron.${code}`] = entry;
-  };
-
-  for (const c of released) setEntry(c, deleteField());
-  for (const c of assigned) {
-    setEntry(c, { rut: worker.id, name: worker.name || "" });
-  }
-
-  await Promise.all(
-    [...patchesByPrefix.entries()].map(([pfx, patch]) =>
-      qrPrefixesService.update(pfx, patch).catch((e) => {
-        // Que falle el espejo no invalida la asignación, que ya quedó hecha en
-        // `worker`. Se avisa y se sigue: el padrón se puede reconstruir.
-        console.warn(`No se pudo actualizar el padrón de ${pfx}`, e);
-      }),
-    ),
-  );
+// Pide al servidor rehacer los padrones y las fichas esenciales desde `worker`
+// (job `rebuildHarvestWorkers`, solo un admin). Resuelve con el resultado del
+// job: lo que difería en cada uno.
+export async function requestRosterRebuild(user) {
+  const ref = await enqueueFunctionJob("rebuildHarvestWorkers", null, user);
+  return waitForFunctionJob(ref, { timeoutMs: REBUILD_TIMEOUT_MS });
 }

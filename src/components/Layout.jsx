@@ -10,6 +10,7 @@ import { TerraCircuitPixels, TerraLogo, TerraWordmark } from "./layout/TerraLogo
 import ThemePicker from "./layout/ThemePicker";
 import { useIndicators } from "./layout/useIndicators";
 import { helpPathFor } from "./layout/helpLinks";
+import { harvestAllows, roleLabel } from "../utils/userAccounts";
 
 // Versión que inyecta Vite al compilar (v<mayor>.<menor>.<commits>, ver vite.config.js).
 // Se muestra en el header: una versión menor a la desplegada indica un bundle
@@ -34,7 +35,9 @@ const navItems = [
 ];
 
 export default function Layout() {
-  const { user, logout, isAdmin, displayName } = useAuth();
+  const { user, logout, isAdmin, isHarvest, displayName } = useAuth();
+  // Una cuenta de cosecha ve solo Cosecha QR y la ayuda, sin los indicadores.
+  const items = isHarvest ? navItems.filter((item) => harvestAllows(item.to)) : navItems;
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -63,7 +66,7 @@ export default function Layout() {
     try { localStorage.setItem("layout.adminExpanded", String(adminExpanded)); } catch { /* noop */ }
   }, [adminExpanded]);
 
-  const { indicators, save: persistIndicators } = useIndicators();
+  const { indicators, save: persistIndicators } = useIndicators(!isHarvest);
   const [indicatorsModalOpen, setIndicatorsModalOpen] = useState(false);
   // Barra de indicadores en mobile y tablet (IndicatorsBar): colapsable,
   // cerrada por defecto y recordada entre sesiones.
@@ -113,7 +116,7 @@ export default function Layout() {
         <TerraWordmark className="h-6 w-auto" />
       </Link>
       <nav className="flex-1 space-y-1 overflow-y-auto p-2">
-        {navItems.map((item) => (
+        {items.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
             <span>{item.icon}</span>
             <span>{item.label}</span>
@@ -215,18 +218,20 @@ export default function Layout() {
                 {displayName}
               </button>
               <span className="ml-2 rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-[10px] text-[var(--color-accent)] sm:text-xs">
-                {user?.role}
+                {roleLabel(user?.role)}
               </span>
             </div>
           </div>
           {/* Indicadores en el centro del header — solo en desktop ancho; en
               mobile van en la barra de abajo (IndicatorsBar). */}
-          <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 lg:flex">
-            <div className="flex items-center gap-2 overflow-x-auto">
-              <IndicatorChips indicators={indicators} />
+          {!isHarvest && (
+            <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 lg:flex">
+              <div className="flex items-center gap-2 overflow-x-auto">
+                <IndicatorChips indicators={indicators} />
+              </div>
+              <EditIndicatorsButton onEdit={() => setIndicatorsModalOpen(true)} />
             </div>
-            <EditIndicatorsButton onEdit={() => setIndicatorsModalOpen(true)} />
-          </div>
+          )}
           <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-2">
             {/* La ayuda de la pantalla en que se está; la ayuda recibe de
                 dónde se vino, para anotarlo si se avisa que falta algo. */}
@@ -262,12 +267,14 @@ export default function Layout() {
             <TerraCircuitPixels className="absolute right-[80px] top-[6px] h-11 w-auto opacity-60" />
           </div>
         </header>
-        <IndicatorsBar
-          indicators={indicators}
-          onEdit={() => setIndicatorsModalOpen(true)}
-          open={indicatorsBarOpen}
-          onToggle={() => setIndicatorsBarOpen((v) => !v)}
-        />
+        {!isHarvest && (
+          <IndicatorsBar
+            indicators={indicators}
+            onEdit={() => setIndicatorsModalOpen(true)}
+            open={indicatorsBarOpen}
+            onToggle={() => setIndicatorsBarOpen((v) => !v)}
+          />
+        )}
         <main className="flex-1 overflow-auto p-3 sm:p-6">
           <Outlet />
         </main>

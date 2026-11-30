@@ -108,7 +108,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
         {!isMe && (
           <>
             <ActionButton onClick={() => onAction("role")} disabled={!!roleBlock}>
-              {admin ? "Quitar admin" : "Hacer admin"}
+              Rol
             </ActionButton>
             <ActionButton onClick={() => onAction("suspend")} disabled={!!suspendBlockReason} danger={!suspended}>
               {suspended ? "Reactivar" : "Suspender"}

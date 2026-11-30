@@ -1,13 +1,13 @@
 import { useState, useEffect, useEffectEvent, useMemo } from "react";
 import { useToast } from "../../contexts/ToastContext";
-import { qrPrefixesService, harvestWeightsService } from "../../services";
+import { harvestWeightsService } from "../../services";
 import { workersService, syncWorkers } from "../../services/workersService";
 import { useAuth } from "../../contexts/AuthContext";
-import { assignQrCode, releaseFromRosters } from "../../services/qrCodesService";
+import { assignQrCode, requestRosterRebuild } from "../../services/qrCodesService";
 import { codesOfWorker, prefixOfCode } from "../../utils/qrCodes";
 import { AssignQrModal } from "./AssignQrModal";
 import { BackfillQrModal } from "./BackfillQrModal";
-import { readsLabel, TAP } from "./helpers";
+import { readsLabel, rebuildFailure, rebuildSummary, TAP } from "./helpers";
 import { TypeToConfirm } from "../../components/TypeToConfirm";
 import ScreenLoader from "../../components/ScreenLoader";
 import { attempt } from "../../utils/attempt";
@@ -20,7 +20,7 @@ import { errorText } from "../../utils/errorText";
 // y solo puede mostrar los códigos asignados — un QR impreso que nadie tiene
 // todavía es invisible para el sistema.
 export function QrManager({ prefixes, onPrefixesChanged }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [reads, setReads] = useState(null);
   const toast = useToast();
   const [workers, setWorkers] = useState([]);
@@ -55,76 +55,19 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
     [prefixes],
   );
 
-  // Rehace `qrPrefixes/{PREFIJO}.padron` desde `worker`, que es la fuente de
-  // verdad, y reporta en qué diferían.
-  //
-  // El padrón es un espejo y puede desviarse sin que se note (por ejemplo, si
-  // falló la escritura del espejo): los pesajes quedan con el RUT equivocado.
-  // Conviene correrlo al abrir cada temporada.
-  //
-  // No cuesta lecturas de trabajadores: usa la lista ya cargada.
+  // Pide al servidor rehacer los padrones desde las fichas y muestra en qué
+  // diferían. El día a día lo hace la función que mira cada escritura de
+  // `worker`: esto repara lo que no alcanzó a escribir.
   const rebuildRosters = async () => {
     setBusy(true);
-    const { error: err } = await attempt(async () => {
-      const expected = new Map(); // prefijo -> { code: {rut, name} }
-
-      for (const w of workers) {
-        for (const code of codesOfWorker(w)) {
-          const pfx = prefixOfCode(code);
-          if (!pfx) continue;
-          if (!expected.has(pfx)) expected.set(pfx, {});
-          expected.get(pfx)[code] = { rut: w.id, name: w.name || "" };
-        }
-      }
-
-      // Los prefijos configurados que quedaron sin ningún código también hay
-      // que vaciarlos, o conservarían asignaciones de la temporada pasada.
-      for (const p of prefixes) if (!expected.has(p.id)) expected.set(p.id, {});
-
-      let added = 0;
-      let removed = 0;
-      let changed = 0;
-
-      // `expected` puede traer prefijos de `worker.idQr` sin doc en
-      // `qrPrefixes` (la vista los marca "sin prefijo configurado"). `update`
-      // usa `updateDoc`, que falla si el doc no existe: esos se saltan y se
-      // reportan como huérfanos.
-      const knownPrefixes = new Set(prefixes.map((p) => p.id));
-      const orphans = [];
-
-      for (const [pfx, codeMap] of expected) {
-        if (!knownPrefixes.has(pfx)) { orphans.push(pfx); continue; }
-        const currentRoster = prefixes.find((p) => p.id === pfx)?.padron || {};
-
-        for (const [code, info] of Object.entries(codeMap)) {
-          if (!currentRoster[code]) added += 1;
-          else if (currentRoster[code].rut !== info.rut) changed += 1;
-        }
-        for (const code of Object.keys(currentRoster)) if (!codeMap[code]) removed += 1;
-
-        // Se escribe el mapa entero, no un merge: el merge nunca borraría los
-        // códigos que dejaron de estar asignados.
-        await qrPrefixesService.update(pfx, { padron: codeMap });
-      }
-
-      const parts = [];
-      if (added) parts.push(`${added} agregado(s)`);
-      if (removed) parts.push(`${removed} quitado(s)`);
-      if (changed) parts.push(`${changed} con otro dueño`);
-      if (orphans.length) parts.push(`${orphans.length} sin prefijo configurado: ${orphans.join(", ")}`);
-
-      toast.success(
-        parts.length
-          ? `Padrones reconstruidos · ${parts.join(" · ")}`
-          : "Padrones reconstruidos · ya estaban al día",
-      );
-
-      // El diff se calcula contra `prefixes`, que viene del padre: se recarga
-      // para que una segunda corrida compare contra los padrones nuevos.
-      onPrefixesChanged?.();
-    });
-    if (err) toast.error("No se pudieron reconstruir los padrones: " + errorText(err));
+    const { value: outcome, error: err } = await attempt(() => requestRosterRebuild(user));
     setBusy(false);
+    if (err) toast.error("No se pudieron reconstruir los padrones: " + errorText(err));
+    else if (outcome.status !== "done") toast.error("No se pudieron reconstruir los padrones: " + rebuildFailure(outcome));
+    else {
+      toast.success(rebuildSummary(outcome.result));
+      onPrefixesChanged?.();
+    }
   };
 
   const view = useMemo(() => {
@@ -185,8 +128,6 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
     return next;
   });
 
-  const codesOf = (worker) => (worker.idQr || []).map((c) => String(c || "").trim().toUpperCase()).filter(Boolean);
-
   // Pesajes del trabajador en el prefijo del código que no tienen `idQr`.
   // Rellenarlo no cambia de quién es ningún pesaje: eso lo dice `rut`.
   //
@@ -225,7 +166,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
   const unassign = async (code, worker) => {
     setBusy(true);
     const { error: err } = await attempt(async () => {
-      await workersService.update(worker.id, { idQr: codesOf(worker).filter((c) => c !== code) });
+      await workersService.update(worker.id, { idQr: codesOfWorker(worker).filter((c) => c !== code) });
       toast.success(`${code} liberado`);
       await load();
     });
@@ -261,22 +202,21 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
   };
 
   // Limpiar hace una actualización por trabajador afectado, sin batch, para
-  // que cada borrado quede en el log de auditoría, y después saca los códigos
-  // del padrón de cada prefijo, que lee el escáner sin señal.
+  // que cada borrado quede en el log de auditoría. Los padrones los pone al día
+  // la función, ficha por ficha.
   const runClear = async () => {
     if (!clearing) return;
     const codes = new Set(clearing.codes);
-    const affected = workers.filter((w) => codesOf(w).some((c) => codes.has(c)));
+    const affected = workers.filter((w) => codesOfWorker(w).some((c) => codes.has(c)));
     setBusy(true);
     setProgress({ done: 0, total: affected.length });
     const { error: err } = await attempt(async () => {
       let done = 0;
       for (const w of affected) {
-        await workersService.update(w.id, { idQr: codesOf(w).filter((c) => !codes.has(c)) });
+        await workersService.update(w.id, { idQr: codesOfWorker(w).filter((c) => !codes.has(c)) });
         done += 1;
         setProgress({ done, total: affected.length });
       }
-      await releaseFromRosters([...codes]);
       toast.success(`${codes.size} QR liberados de ${affected.length} trabajador(es)`);
       setClearing(null);
       await load();
@@ -317,14 +257,16 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
             Limpiar todos
           </button>
 
-          <button
-            onClick={rebuildRosters}
-            disabled={busy || loading}
-            title="Rehace el espejo que la app de escaneo lee para reconocer los QR sin señal"
-            className={`${TAP} rounded-md border border-[var(--color-border)] px-3 text-sm hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40`}
-          >
-            Reconstruir padrones
-          </button>
+          {isAdmin && (
+            <button
+              onClick={rebuildRosters}
+              disabled={busy || loading}
+              title="Rehace desde las fichas el padrón que la app de escaneo lee para reconocer los QR sin señal"
+              className={`${TAP} rounded-md border border-[var(--color-border)] px-3 text-sm hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              Reconstruir padrones
+            </button>
+          )}
         </div>
       </div>
 

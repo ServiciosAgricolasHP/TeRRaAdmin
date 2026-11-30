@@ -2,8 +2,13 @@
 // Los permisos de este archivo son los mismos que aplica `firestore.rules`.
 
 export const ROLE_OPTIONS = [
-  { value: "user", label: "Usuario" },
-  { value: "admin", label: "Admin" },
+  { value: "user", label: "Usuario", description: "Todo TeRRa, menos las pantallas de admin." },
+  {
+    value: "harvest",
+    label: "Cosecha QR",
+    description: "Las supervisoras de terreno: en el escáner, y en TeRRa solo los pesajes de Cosecha QR.",
+  },
+  { value: "admin", label: "Admin", description: "Todo TeRRa, con las pantallas de admin." },
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,8 +27,24 @@ export function isAdminRole(role) {
   return String(role || "").toLowerCase() === "admin";
 }
 
+// El rol de las supervisoras de terreno: solo lo de la cosecha QR.
+export function isHarvestRole(role) {
+  return String(role || "").toLowerCase() === "harvest";
+}
+
+// Un rol que no es admin ni de cosecha cuenta como usuario.
 export function roleLabel(role) {
-  return isAdminRole(role) ? "Admin" : "Usuario";
+  if (isAdminRole(role)) return "Admin";
+  return isHarvestRole(role) ? "Cosecha QR" : "Usuario";
+}
+
+// Las rutas que abre una cuenta de cosecha; cualquier otra la lleva a
+// Cosecha QR.
+const HARVEST_PATHS = ["/harvest-qr", "/ayuda"];
+export const HARVEST_HOME = "/harvest-qr";
+
+export function harvestAllows(pathname) {
+  return HARVEST_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
 // "ok" | "none" (sin perfil) | "disabled" (suspendida).
@@ -37,11 +58,14 @@ export function accessOf(profile) {
 // cuenta con la sesión.
 
 export function roleChangeBlock(target, myUid) {
-  if (target.id === myUid) return "No puedes cambiar tu propio rol.";
-  if (!isAdminRole(target.role) && target.disabled === true) {
-    return "Reactiva la cuenta antes de hacerla admin.";
-  }
-  return null;
+  return target.id === myUid ? "No puedes cambiar tu propio rol." : null;
+}
+
+// Por qué `target` no puede pasar a `role`, o null.
+export function roleChoiceBlock(target, role) {
+  return isAdminRole(role) && !isAdminRole(target.role) && target.disabled === true
+    ? "Reactiva la cuenta antes de hacerla admin."
+    : null;
 }
 
 export function suspendBlock(target, myUid) {

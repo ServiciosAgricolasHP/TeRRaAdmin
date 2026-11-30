@@ -20,6 +20,10 @@ import { errorText } from "../utils/errorText";
 // El ciclo y la labor vigentes se reapuntan a mano: cuándo se cierra un ciclo
 // y se abre el siguiente es una decisión de negocio, y el ciclo más reciente
 // no siempre es el vigente.
+//
+// Una cuenta de cosecha (`isHarvest`) ve los prefijos sin su faena ni su ciclo,
+// que no lee, y sin editarlos ni sincronizarlos; los pesajes, y no la gestión
+// de QR, que hace en el escáner.
 
 function healthOf(prefix, cyclesById) {
   if (!prefix.cycleId || !prefix.laborId) {
@@ -55,9 +59,9 @@ const HEALTH_STYLES = {
 
 export default function HarvestQr() {
   const toast = useToast();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isHarvest } = useAuth();
   const [reads, setReads] = useState(null);
-  const [tab, setTab] = useState("sync"); // sync | weights | qr
+  const [tab, setTab] = useState(isHarvest ? "weights" : "sync"); // sync | weights | qr
   const [prefixes, setPrefixes] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [cyclesById, setCyclesById] = useState(new Map());
@@ -74,11 +78,11 @@ export default function HarvestQr() {
       // que hay que reapuntar al abrir un ciclo, así que se muestra al día.
       const [px, jobsResult] = await Promise.all([
         countedList(qrPrefixesService, { order: ["label", "asc"] }),
-        syncJobs(),
+        isHarvest ? { data: [], reads: 0 } : syncJobs(),
       ]);
       setPrefixes(px.data);
       setJobs(jobsResult.data);
-      const cycleIds = [...new Set(px.data.map((p) => p.cycleId).filter(Boolean))];
+      const cycleIds = isHarvest ? [] : [...new Set(px.data.map((p) => p.cycleId).filter(Boolean))];
       const cycles = await Promise.all(cycleIds.map((id) => cyclesService.getById(id)));
       // Los ciclos van por `getById`, que nunca cachea: 1 lectura por ciclo apuntado.
       setReads(px.reads + jobsResult.reads + cycleIds.length);
@@ -121,7 +125,9 @@ export default function HarvestQr() {
             ) : null}
           </h1>
           <p className="text-sm text-[var(--color-muted)]">
-            {tab === "sync"
+            {tab === "sync" && isHarvest
+              ? "Los prefijos QR físicos (app scan_IS) y cuándo se sincronizaron sus pesajes hacia las jornadas."
+              : tab === "sync"
               ? "A qué faena/ciclo/labor apunta cada prefijo QR físico (app scan_IS), y sincronización de sus pesajes hacia las jornadas."
               : tab === "weights"
                 ? "Lectura directa de los pesajes que escribe la app de escaneo, antes de sincronizarlos hacia las jornadas."
@@ -134,7 +140,7 @@ export default function HarvestQr() {
               onClick={() => setTab("sync")}
               className={`${TAP} flex-1 rounded px-3 ${tab === "sync" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "text-[var(--color-muted)]"}`}
             >
-              🔄 Sincronizar cosechas
+              {isHarvest ? "🏷 Prefijos" : "🔄 Sincronizar cosechas"}
             </button>
             <button
               onClick={() => setTab("weights")}
@@ -142,12 +148,14 @@ export default function HarvestQr() {
             >
               ⚖️ Pesajes
             </button>
-            <button
-              onClick={() => setTab("qr")}
-              className={`${TAP} flex-1 rounded px-3 ${tab === "qr" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "text-[var(--color-muted)]"}`}
-            >
-              📱 Gestión QRs
-            </button>
+            {!isHarvest && (
+              <button
+                onClick={() => setTab("qr")}
+                className={`${TAP} flex-1 rounded px-3 ${tab === "qr" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "text-[var(--color-muted)]"}`}
+              >
+                📱 Gestión QRs
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -157,12 +165,14 @@ export default function HarvestQr() {
           <span className="text-xs text-[var(--color-muted)]">
             {loading ? "Cargando…" : `${prefixes.length} prefijo(s) configurado(s)`}
           </span>
-          <button
-            onClick={() => setFormState({ mode: "create", data: { active: true } })}
-            className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)]"
-          >
-            + Nuevo prefijo
-          </button>
+          {!isHarvest && (
+            <button
+              onClick={() => setFormState({ mode: "create", data: { active: true } })}
+              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)]"
+            >
+              + Nuevo prefijo
+            </button>
+          )}
         </div>
       )}
 
@@ -174,16 +184,22 @@ export default function HarvestQr() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-[var(--color-border)]">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className={`w-full text-sm ${isHarvest ? "" : "min-w-[720px]"}`}>
             <thead className="bg-[var(--color-surface-2)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
               <tr>
                 <th className="px-3 py-2">Prefijo</th>
-                <th className="px-3 py-2">Faena</th>
-                <th className="px-3 py-2">Ciclo / labor vigente</th>
-                <th className="px-3 py-2">Estado</th>
+                {isHarvest ? (
+                  <th className="px-3 py-2">Nombre</th>
+                ) : (
+                  <>
+                    <th className="px-3 py-2">Faena</th>
+                    <th className="px-3 py-2">Ciclo / labor vigente</th>
+                    <th className="px-3 py-2">Estado</th>
+                  </>
+                )}
                 <th className="px-3 py-2">Última sincronización</th>
                 <th className="px-3 py-2">Activo</th>
-                <th className="px-3 py-2 text-right">Acciones</th>
+                {!isHarvest && <th className="px-3 py-2 text-right">Acciones</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
@@ -194,19 +210,25 @@ export default function HarvestQr() {
                 return (
                   <tr key={p.id}>
                     <td className="px-3 py-2 font-mono font-semibold">{p.id}</td>
-                    <td className="px-3 py-2">
-                      <div>{jobById.get(p.faenaId)?.name || "—"}</div>
-                      <div className="text-xs text-[var(--color-muted)]">{p.label}</div>
-                    </td>
-                    <td className="px-3 py-2 text-xs">
-                      <div>{cycle?.label || cycle?.name || (p.cycleId ? "(ciclo no encontrado)" : "—")}</div>
-                      <div className="text-[var(--color-muted)]">{labor?.name || (p.laborId ? "(labor no encontrada)" : "—")}</div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className={`inline-block rounded-full border px-2 py-0.5 text-xs ${HEALTH_STYLES[health.level]}`} title={health.label}>
-                        {health.level === "green" ? "🟢" : health.level === "yellow" ? "🟡" : "🔴"} {health.label}
-                      </span>
-                    </td>
+                    {isHarvest ? (
+                      <td className="px-3 py-2">{p.label}</td>
+                    ) : (
+                      <>
+                        <td className="px-3 py-2">
+                          <div>{jobById.get(p.faenaId)?.name || "—"}</div>
+                          <div className="text-xs text-[var(--color-muted)]">{p.label}</div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">
+                          <div>{cycle?.label || cycle?.name || (p.cycleId ? "(ciclo no encontrado)" : "—")}</div>
+                          <div className="text-[var(--color-muted)]">{labor?.name || (p.laborId ? "(labor no encontrada)" : "—")}</div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className={`inline-block rounded-full border px-2 py-0.5 text-xs ${HEALTH_STYLES[health.level]}`} title={health.label}>
+                            {health.level === "green" ? "🟢" : health.level === "yellow" ? "🟡" : "🔴"} {health.label}
+                          </span>
+                        </td>
+                      </>
+                    )}
                     <td className="px-3 py-2 text-xs">
                       {lastSyncLabel(p.lastSync) ? (
                         <>
@@ -221,29 +243,31 @@ export default function HarvestQr() {
                       )}
                     </td>
                     <td className="px-3 py-2">{p.active ? "Sí" : "No"}</td>
-                    <td className="px-3 py-2">
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          onClick={() => setSyncFor(p)}
-                          disabled={health.level === "red"}
-                          className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          🔄 Sincronizar
-                        </button>
-                        <button
-                          onClick={() => setFormState({ mode: "edit", data: p })}
-                          className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => setConfirmDelete(p)}
-                          className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </td>
+                    {!isHarvest && (
+                      <td className="px-3 py-2">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            onClick={() => setSyncFor(p)}
+                            disabled={health.level === "red"}
+                            className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            🔄 Sincronizar
+                          </button>
+                          <button
+                            onClick={() => setFormState({ mode: "edit", data: p })}
+                            className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            onClick={() => setConfirmDelete(p)}
+                            className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
