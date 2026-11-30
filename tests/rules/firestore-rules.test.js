@@ -211,10 +211,11 @@ describe("perfiles (users)", () => {
     await assertFails(setDoc(doc(db, "users/newUser"), { role: "user" }));
   });
 
-  it("el admin cambia el rol de otras cuentas, entre admin y user", async () => {
+  it("el admin cambia el rol de otras cuentas, entre admin, user y harvest", async () => {
     const db = as("admin1");
     await assertSucceeds(updateDoc(doc(db, "users/sup1"), { role: "admin", ...stamp("admin1") }));
     await assertSucceeds(updateDoc(doc(db, "users/upperAdmin"), { role: "user", ...stamp("admin1") }));
+    await assertSucceeds(updateDoc(doc(db, "users/offUser"), { role: "harvest", ...stamp("admin1") }));
     await assertFails(updateDoc(doc(db, "users/offUser"), { role: "root", ...stamp("admin1") }));
   });
 

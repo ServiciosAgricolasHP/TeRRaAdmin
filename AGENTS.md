@@ -183,10 +183,10 @@ Se consulta con `firebase firestore:databases:get hpdatabase`.
 
 - Firebase Email/Password.
 - Perfiles en colección `users` de Firestore (doc id = Firebase uid).
-- Roles: `admin` y `user`; cualquier otro valor cuenta como usuario (`roleLabel` en `utils/userAccounts.js`).
+- Roles: `admin`, `user` y `harvest` ("Cosecha QR", las supervisoras de terreno); cualquier otro valor cuenta como usuario (`roleLabel` en `utils/userAccounts.js`). Una cuenta `harvest` abre solo Cosecha QR y la ayuda (`harvestAllows`; `ProtectedRoute` la lleva a Cosecha QR desde cualquier otra ruta), y las reglas le dejan solo lo de la cosecha.
 - `ProtectedRoute` envuelve rutas autenticadas; prop `adminOnly` restringe a admins.
 - `Login` redirige a la app cuando `user` ya está cargado en `AuthContext`.
-- **La cuenta lleva una marca de acceso en Authentication** (`appAccess`, una *custom claim*), que es lo que revisan las reglas de Storage. La pone al día la función `syncAccessClaim` (`functions/access.js`) con cada escritura de `users/{uid}`: `true` con perfil y sin `disabled`. La sesión la recibe al renovar su token, como mucho en una hora; si Storage rechaza una operación, `services/storageFiles.js` renueva el token y reintenta una vez, y si la marca aún no está escribe la visita en el perfil y la espera (`services/storageAccess.js`).
+- **La cuenta lleva una marca de acceso en Authentication** (`appAccess`, una *custom claim*), que es lo que revisan las reglas de Storage. La pone al día la función `syncAccessClaim` (`functions/access.js`) con cada escritura de `users/{uid}`: `true` con perfil, sin `disabled` y sin el rol `harvest`. La sesión la recibe al renovar su token, como mucho en una hora; si Storage rechaza una operación, `services/storageFiles.js` renueva el token y reintenta una vez, y si la marca aún no está escribe la visita en el perfil y la espera (`services/storageAccess.js`).
 - **Sin perfil, o con `disabled: true`, la cuenta no entra.** `user.access` vale `"none"` o `"disabled"` y `ProtectedRoute` muestra `NoAccess` con el correo de la cuenta, que es lo que necesita un admin para darle acceso desde Usuarios. Si leer el perfil falla, la app entra igual como usuario y las reglas deciden qué datos ve.
 - `AuthContext` guarda en el perfil el `email` de la cuenta y `lastSeenAt` (`userPrefsService.recordVisit`) al abrir la app y, con la app abierta, al volver a ella o usarla (cambiar de pestaña, un clic, una tecla), como mucho una vez cada 30 minutos (`visitDue`, `utils/userAccounts.js`). Un computador que despierta de la suspensión sigue con la página cargada y no vuelve a iniciar sesión, así que solo el arranque no alcanza. Es lo que muestra Usuarios: el navegador no puede listar las cuentas de Authentication.
 - **`AuthContext` vuelca el doc `users/{uid}` entero en `user`**, así que cualquier campo que se le agregue queda disponible en toda la app sin pagar una lectura extra.
@@ -442,6 +442,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Pesaje | `harvestWeight` | `harvestWeights` |
 | Padrón de un prefijo QR | `roster` | dentro de `qrPrefixes` (guardado como `padron`) |
 | Ficha esencial de un trabajador (lo que ve de él la app de escaneo) | `harvestWorker` | `harvestWorkers` |
+| Cosecha QR (el rol de las supervisoras de terreno) | `harvest` | dentro de `users` (`role: "harvest"`) |
 | Importar la cosecha de la empresa | `harvestImport` | escribe en `workdays` (`harvestImported`) |
 | Formato del archivo de cosecha de una empresa | `harvestFormat` (`harvestLaguada`…) | |
 | Cómo trae a una persona el archivo de una empresa (RUT y nombre) | `fileAliases` | dentro de `worker` |

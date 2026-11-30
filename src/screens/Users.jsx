@@ -3,9 +3,10 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { usersService } from "../services";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import { isAdminRole, roleLabel, sortProfiles } from "../utils/userAccounts";
+import { roleLabel, sortProfiles } from "../utils/userAccounts";
 import ScreenLoader from "../components/ScreenLoader";
 import BirthdayModal from "./users/BirthdayModal";
+import RoleModal from "./users/RoleModal";
 import { attempt } from "../utils/attempt";
 import { errorMessage, nameOf } from "./users/helpers";
 import { useLastChanges } from "./users/useLastChanges";
@@ -16,21 +17,6 @@ import { GreetingsModal } from "./users/GreetingsModal";
 // Título, botón y texto del diálogo que confirma cada acción.
 function confirmCopy({ kind, profile }) {
   const who = nameOf(profile);
-  if (kind === "role") {
-    return isAdminRole(profile.role)
-      ? {
-          title: "Quitar admin",
-          label: "Quitar admin",
-          danger: true,
-          message: `${who} sigue entrando a TeRRa, pero sin las pantallas de admin.`,
-        }
-      : {
-          title: "Hacer admin",
-          label: "Hacer admin",
-          danger: false,
-          message: `${who} va a ver las pantallas de admin, incluida esta, y podrá cambiar el rol de otras cuentas.`,
-        };
-  }
   if (kind === "suspend") {
     return profile.disabled === true
       ? {
@@ -61,8 +47,9 @@ export default function Users() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  // { kind: "role" | "suspend" | "reset", profile }
+  // { kind: "suspend" | "reset", profile }
   const [action, setAction] = useState(null);
+  const [roleOf, setRoleOf] = useState(null);
   const [busy, setBusy] = useState(false);
   const [greetingsOf, setGreetingsOf] = useState(null);
   const [birthdayOf, setBirthdayOf] = useState(null);
@@ -107,11 +94,6 @@ export default function Users() {
       if (kind === "reset") {
         await sendPasswordReset(profile.email);
         toast.success(`Correo enviado a ${profile.email}`);
-      } else if (kind === "role") {
-        const role = isAdminRole(profile.role) ? "user" : "admin";
-        await usersService.update(profile.id, { role });
-        patch(profile.id, { role });
-        toast.success(`${nameOf(profile)} ahora es ${roleLabel(role).toLowerCase()}`);
       } else {
         const disabled = profile.disabled !== true;
         await usersService.update(profile.id, { disabled });
@@ -194,7 +176,7 @@ export default function Users() {
               profile={p}
               myUid={user?.uid}
               lastChange={lastChanges.error ? undefined : { loading: lastChanges.loading, log: lastChanges.byUid[p.id] }}
-              onAction={(kind) => setAction({ kind, profile: p })}
+              onAction={(kind) => (kind === "role" ? setRoleOf(p) : setAction({ kind, profile: p }))}
               onGreetings={() => setGreetingsOf(p)}
               onBirthday={() => setBirthdayOf(p)}
             />
@@ -222,6 +204,23 @@ export default function Users() {
           onSaved={(greetings) => {
             patch(greetingsOf.id, { greetings });
             setGreetingsOf(null);
+          }}
+        />
+      )}
+
+      {roleOf && (
+        <RoleModal
+          profile={roleOf}
+          name={nameOf(roleOf)}
+          onClose={() => setRoleOf(null)}
+          onSave={async (role) => {
+            const { error: err } = await attempt(async () => {
+              await usersService.update(roleOf.id, { role });
+              patch(roleOf.id, { role });
+              toast.success(`${nameOf(roleOf)} ahora tiene el rol ${roleLabel(role)}`);
+              setRoleOf(null);
+            });
+            if (err) toast.error(errorMessage(err));
           }}
         />
       )}

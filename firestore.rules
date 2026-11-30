@@ -72,7 +72,7 @@ service cloud.firestore {
       // Rol y suspensión de las otras cuentas. Un admin nunca queda suspendido.
       allow update: if isAdmin() && request.auth.uid != uid
         && changed().hasOnly(['role', 'disabled', 'updatedAt', 'updatedBy'])
-        && (!changed().hasAny(['role']) || request.resource.data.role in ['admin', 'user'])
+        && (!changed().hasAny(['role']) || request.resource.data.role in ['admin', 'user', 'harvest'])
         && request.resource.data.get('disabled', false) is bool
         && !(isAdminData(request.resource.data) && request.resource.data.get('disabled', false));
     }

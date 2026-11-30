@@ -43,7 +43,8 @@ Y dos triggers:
 
 - `syncAccessClaim` (`access.js`): con cada escritura de `users/{uid}` le pone a
   la cuenta de Authentication la marca `appAccess` (una *custom claim*), `true`
-  con perfil y sin `disabled`, que revisan las reglas de Storage. La calcula
+  con perfil, sin `disabled` y sin el rol de cosecha (`harvest`), que revisan
+  las reglas de Storage. La calcula
   desde el perfil vivo y la escribe solo si cambió, conservando las demás
   marcas. Un perfil sin cuenta en Authentication no hace nada.
 - `syncHarvestWorker` (`harvestWorkers.js`): con cada escritura de

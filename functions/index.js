@@ -54,7 +54,7 @@ const LOGS = "logs";
 // en `commitmentConfig/main.sender`.
 const SMTP_PASS = defineSecret("SMTP_PASS");
 
-const ROLES = ["admin", "user"];
+const ROLES = ["admin", "user", "harvest"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Error con un código que la app reconoce: va al campo `errorCode` del job.

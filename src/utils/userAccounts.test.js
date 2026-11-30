@@ -8,10 +8,13 @@ import {
   isBirthdayOn,
   isValidBirthday,
   isAdminRole,
+  isHarvestRole,
+  harvestAllows,
   lastSeenLabel,
   parseNewAccount,
   passwordResetBlock,
   roleChangeBlock,
+  roleChoiceBlock,
   roleLabel,
   sortProfiles,
   suspendBlock,
@@ -29,11 +32,34 @@ describe("roles", () => {
     expect(isAdminRole(undefined)).toBe(false);
   });
 
-  it("todo lo que no es admin se muestra como usuario", () => {
+  it("cosecha se reconoce sin distinguir mayúsculas", () => {
+    expect(isHarvestRole("harvest")).toBe(true);
+    expect(isHarvestRole("Harvest")).toBe(true);
+    expect(isHarvestRole("user")).toBe(false);
+    expect(isHarvestRole(null)).toBe(false);
+  });
+
+  it("todo lo que no es admin ni cosecha se muestra como usuario", () => {
     expect(roleLabel("Admin")).toBe("Admin");
+    expect(roleLabel("harvest")).toBe("Cosecha QR");
     expect(roleLabel("user")).toBe("Usuario");
     expect(roleLabel("supervisor")).toBe("Usuario");
     expect(roleLabel(null)).toBe("Usuario");
+  });
+});
+
+describe("rutas de una cuenta de cosecha", () => {
+  it("abre Cosecha QR y la ayuda, con sus subrutas", () => {
+    expect(harvestAllows("/harvest-qr")).toBe(true);
+    expect(harvestAllows("/ayuda")).toBe(true);
+    expect(harvestAllows("/ayuda/cosecha-qr")).toBe(true);
+  });
+
+  it("nada más, aunque empiece igual", () => {
+    expect(harvestAllows("/")).toBe(false);
+    expect(harvestAllows("/faenas")).toBe(false);
+    expect(harvestAllows("/admin/harvest-qr")).toBe(false);
+    expect(harvestAllows("/harvest-qr-otra")).toBe(false);
   });
 });
 
@@ -60,11 +86,17 @@ describe("cambiar rol", () => {
   });
 
   it("una cuenta suspendida no pasa a admin", () => {
-    expect(roleChangeBlock({ id: "u1", role: "user", disabled: true }, ME)).toMatch(/Reactiva/);
+    expect(roleChoiceBlock({ id: "u1", role: "user", disabled: true }, "admin")).toMatch(/Reactiva/);
+    expect(roleChoiceBlock({ id: "u1", role: "harvest", disabled: true }, "admin")).toMatch(/Reactiva/);
+  });
+
+  it("pero sí a otro rol", () => {
+    expect(roleChoiceBlock({ id: "u1", role: "user", disabled: true }, "harvest")).toBeNull();
+    expect(roleChoiceBlock({ id: "u1", role: "harvest" }, "admin")).toBeNull();
   });
 
   it("el resto se puede cambiar", () => {
-    expect(roleChangeBlock({ id: "u1", role: "user" }, ME)).toBeNull();
+    expect(roleChangeBlock({ id: "u1", role: "user", disabled: true }, ME)).toBeNull();
     expect(roleChangeBlock({ id: "a2", role: "admin" }, ME)).toBeNull();
   });
 });

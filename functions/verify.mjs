@@ -43,8 +43,9 @@
 //      rechace un id inválido o un respaldo que no existe. Firmar el enlace no
 //      se prueba: el emulador no tiene credenciales para firmar.
 //   8. Que `syncAccessClaim` le ponga a la cuenta la marca `appAccess` con
-//      perfil, la pase a `false` al suspenderla o borrar el perfil y la
-//      devuelva al reactivarla, sin tocar sus otras marcas.
+//      perfil, la pase a `false` al suspenderla, al darle el rol de cosecha o
+//      al borrar el perfil, y la devuelva al reactivarla, sin tocar sus otras
+//      marcas.
 //   9. Que `syncHarvestWorker` deje la ficha esencial de cada trabajador (sin
 //      la dirección ni lo demás) y su entrada en el padrón del prefijo, con el
 //      nombre y el líder vigentes; que un QR que pasa a otra persona quede con
@@ -216,6 +217,10 @@ console.log("createUser");
   const noAdmin = await request("verify-user", { email: outsider, role: "user" });
   check("si no lo pide un admin, falla", noAdmin?.errorCode === "not-admin", noAdmin);
   check("y no crea la cuenta", (await accountOf(outsider)) === null);
+
+  const harvest = await request("verify-admin", { email: `cosecha-${stamp}@terra.test`, role: "harvest" });
+  const harvestProfile = harvest?.result?.uid ? (await db.collection("users").doc(harvest.result.uid).get()).data() : null;
+  check("crea una cuenta con el rol de cosecha", harvest?.status === "done" && harvestProfile?.role === "harvest", harvest);
 
   const badRole = await request("verify-admin", { email: `rol-${stamp}@terra.test`, role: "root" });
   check("un rol desconocido falla", badRole?.errorCode === "invalid-role", badRole);
@@ -595,6 +600,10 @@ console.log("marca de acceso (syncAccessClaim)");
   check("conserva las otras marcas", (await auth.getUser(account.uid)).customClaims?.otra === "x");
   await profile.update({ disabled: false });
   check("al reactivarla, vuelve a true", (await waitForClaim(true)) === true);
+  await profile.update({ role: "harvest" });
+  check("con el rol de cosecha, queda en false", (await waitForClaim(false)) === false);
+  await profile.update({ role: "user" });
+  check("al volver a usuario, vuelve a true", (await waitForClaim(true)) === true);
   await profile.delete();
   check("al borrar el perfil, queda en false", (await waitForClaim(false)) === false);
 }

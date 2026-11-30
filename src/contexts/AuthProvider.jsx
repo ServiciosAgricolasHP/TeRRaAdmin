@@ -16,7 +16,7 @@ async function loadProfile(user) {
     return { uid: user.uid, email: user.email, role: null, access: accessOf(null) };
   }
   const data = snap.data();
-  const role = String(data.role || ROLES.SUPERVISOR).toLowerCase();
+  const role = String(data.role || ROLES.USER).toLowerCase();
   return { ...data, uid: user.uid, email: user.email, role, access: accessOf(data) };
 }
 
@@ -44,7 +44,7 @@ export function AuthProvider({ children }) {
           }
         } catch (e) {
           console.error("Failed to load profile", e);
-          setUser({ uid: fbUser.uid, email: fbUser.email, role: ROLES.SUPERVISOR, access: "ok" });
+          setUser({ uid: fbUser.uid, email: fbUser.email, role: ROLES.USER, access: "ok" });
           setSignerAlias("");
         }
       } else {
@@ -92,6 +92,8 @@ export function AuthProvider({ children }) {
 
   const hasAccess = user?.access === "ok";
   const isAdmin = hasAccess && user.role === ROLES.ADMIN;
+  // Las supervisoras de terreno: solo Cosecha QR y la ayuda.
+  const isHarvest = hasAccess && user.role === ROLES.HARVEST;
 
   // Nombre con que la persona queda en lo que firma: el alias o, si no tiene,
   // el correo. El alias deja un nombre legible en datos que lee gente de terreno.
@@ -107,7 +109,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, hasAccess, isAdmin, displayName, updateAlias, sendPasswordReset }}
+      value={{ user, loading, login, logout, hasAccess, isAdmin, isHarvest, displayName, updateAlias, sendPasswordReset }}
     >
       {children}
     </AuthContext.Provider>

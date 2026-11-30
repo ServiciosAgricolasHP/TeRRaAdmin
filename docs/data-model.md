@@ -715,7 +715,7 @@ Perfil de cada cuenta: acceso, rol y preferencias. **DocId = uid de Auth.** Se c
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | uid |
-| `role` | `"admin"` \| `"user"` | se lee en minúsculas; cualquier valor distinto de `admin` cuenta como usuario. Un admin lo cambia desde Usuarios, nunca el propio |
+| `role` | `"admin"` \| `"user"` \| `"harvest"` | se lee en minúsculas. `harvest` ("Cosecha QR") es el de las supervisoras de terreno: en TeRRa ve solo Cosecha QR y la ayuda, y las reglas le dejan solo lo de la cosecha. Cualquier otro valor cuenta como usuario. Un admin lo cambia desde Usuarios, nunca el propio |
 | `disabled` | bool? | `true` = cuenta suspendida: sin acceso a los datos. Un perfil admin no puede quedar suspendido |
 | `email` | string? | correo de la cuenta; lo escribe la app al abrirse y tiene que ser el del token |
 | `lastSeenAt` | ts? | última vez que se vio la cuenta en la app: al abrirla y, con la app abierta, al volver a ella o usarla, como mucho una vez cada 30 minutos. Las reglas exigen que sea la hora del servidor |
@@ -1061,7 +1061,7 @@ erDiagram
     }
     USERS {
         string id PK "uid"
-        string role "admin|user"
+        string role "admin|user|harvest"
         bool   disabled
         string email
         string birthday
