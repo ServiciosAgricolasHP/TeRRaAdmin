@@ -1,5 +1,6 @@
 // Capturas de la guía "Cheques y pagos" (src/screens/help/guides/cheques-y-pagos.md):
-// los próximos vencimientos, un cheque emitido, un crédito en cuotas, el menú
+// los próximos vencimientos, un cheque emitido, un crédito en cuotas, un pago
+// con IVA incluido, el menú
 // de un pago vencido, marcarlo pagado con interés, un abono a una deuda
 // personal, los adjuntos de un cheque recibido con su visor y el informe de
 // deudas.
@@ -10,9 +11,12 @@ import { chequePhoto, demoPdf } from "../demoFiles.mjs";
 const modal = (page, title) =>
   page.getByRole("heading", { name: title }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
 
-// El campo que sigue a la etiqueta que empieza con `label`.
+// El campo que sigue a la etiqueta que empieza con `label`, suelto o dentro
+// de la fila que lo junta con otro (el monto con su IVA).
 const field = (scope, label) =>
-  scope.locator(`xpath=.//label[starts-with(normalize-space(), "${label}")]/following-sibling::*[self::input or self::select][1]`);
+  scope.locator(
+    `xpath=.//label[starts-with(normalize-space(), "${label}")]/following-sibling::*[self::input or self::select or .//input][1]/descendant-or-self::*[self::input or self::select][1]`,
+  );
 
 // Cierra un formulario sin guardar, pasando por el aviso de cambios.
 async function discard(page, form) {
@@ -60,6 +64,19 @@ export async function run({ page, base, login, shot }) {
   await create.waitFor();
   await shot(page, "03-credito", credit, { pad: 0, marks: [create] });
   await discard(page, credit);
+
+  // Un pago con IVA incluido, sin guardarlo.
+  await page.getByRole("button", { name: "+ Agregar documento" }).click();
+  const vatForm = modal(page, "Agregar documento");
+  await vatForm.getByRole("button", { name: "📌 Pago comprometido" }).click();
+  await field(vatForm, "A quién se paga").fill("Agroinsumos del Sur Ltda.");
+  await field(vatForm, "Concepto").fill("Fertilizante, factura 2231");
+  await field(vatForm, "Monto").fill("1190000");
+  await field(vatForm, "Vencimiento").fill("2026-10-30");
+  const vatSelect = vatForm.getByRole("combobox", { name: "IVA" });
+  await vatForm.getByText("Neto $1.000.000").waitFor();
+  await shot(page, "10-iva", vatForm, { pad: 0, marks: [vatSelect] });
+  await discard(page, vatForm);
 
   // El menú del pago vencido.
   // El menú se cierra con cualquier desplazamiento: la fila va a la vista

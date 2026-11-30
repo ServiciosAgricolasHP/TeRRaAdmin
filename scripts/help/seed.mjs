@@ -508,12 +508,12 @@ export async function seedCommitments() {
   await put("A3", { kind: "chequeReceived", counterparty: "Frutícola Cerro Verde S.A.", concept: "Factura 1190", dueDate: "2026-10-20", amount: 2856000, bank: "001", chequeNumber: "118733" });
   await put("A4", { kind: "payment", counterparty: "Repuestos Agrícolas Sur SpA", concept: "Repuestos del tractor", dueDate: "2026-09-30", amount: 297500, status: "postponed" });
   await put("A5", {
-    kind: "personalDebt", counterparty: "Mario Fuentes", concept: "Préstamo para la cosecha", dueDate: "2026-10-25", amount: 300000,
+    kind: "personalDebt", counterparty: "Mario Fuentes", concept: "Préstamo para la cosecha", dueDate: "2026-10-25", amount: 300000, vat: "none",
     partialPayments: [{ id: "pp1", date: "2026-10-05", amount: 100000, notes: "Efectivo", createdAt: "2026-10-05T12:00:00.000Z", createdBy: null }],
   });
 
   await db.collection("commitmentSeries").doc("SR1").set({
-    kind: "installment", counterparty: "Banco del Estado", concept: "Crédito del tractor", notes: "", amount: 350000, companyId,
+    kind: "installment", counterparty: "Banco del Estado", concept: "Crédito del tractor", notes: "", amount: 350000, vat: "none", companyId,
     frequency: "monthly", firstDate: "2026-08-15", count: 12, active: true, createdAt: at, updatedAt: at,
   });
   for (let n = 1; n <= 12; n++) {
@@ -521,7 +521,7 @@ export async function seedCommitments() {
     const dueDate = `${2026 + Math.floor((month - 1) / 12)}-${String(((month - 1) % 12) + 1).padStart(2, "0")}-15`;
     const paid = n <= 2;
     await put(`SR1_${dueDate}`, {
-      kind: "installment", counterparty: "Banco del Estado", concept: "Crédito del tractor", dueDate, amount: 350000,
+      kind: "installment", counterparty: "Banco del Estado", concept: "Crédito del tractor", dueDate, amount: 350000, vat: "none",
       seriesId: "SR1", installment: { n, of: 12 }, status: paid ? "paid" : "pending", paidAt: paid ? dueDate : "",
     });
   }

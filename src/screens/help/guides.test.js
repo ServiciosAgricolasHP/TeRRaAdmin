@@ -124,6 +124,7 @@ describe("preguntas típicas", () => {
     ["gasto sin factura", "facturacion#centros-de-costo-y-gastos-informales"],
     ["anotar un cheque", "cheques-y-pagos#anotar-un-cheque-o-un-pago"],
     ["crédito en cuotas", "cheques-y-pagos#un-credito-en-cuotas-o-un-pago-recurrente"],
+    ["pago sin iva", "cheques-y-pagos#el-iva-de-un-pago"],
     ["cheque protestado", "cheques-y-pagos#aplazar-protestar-reprogramar-o-anular"],
     ["pagué con intereses", "cheques-y-pagos#marcar-un-pago-o-un-cheque-cobrado"],
     ["cuándo terminamos de pagar el crédito", "cheques-y-pagos#el-informe-de-deudas"],
