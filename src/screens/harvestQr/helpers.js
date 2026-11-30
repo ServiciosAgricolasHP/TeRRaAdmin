@@ -61,13 +61,22 @@ export const lastSyncLabel = (lastSync) => {
 // `rebuildHarvestWorkers`, functions/harvestWorkers.js).
 export function rebuildSummary(result) {
   const roster = result?.roster || {};
-  const parts = [];
-  if (roster.added) parts.push(`${roster.added} agregado(s)`);
-  if (roster.removed) parts.push(`${roster.removed} quitado(s)`);
-  if (roster.changed) parts.push(`${roster.changed} con otro dueño o nombre`);
-  if (result?.duplicated?.length) parts.push(`${result.duplicated.length} en dos fichas: ${result.duplicated.join(", ")}`);
+  const cards = result?.cards || {};
+  const count = (n) => Number(n).toLocaleString("es-CL");
+  const rosterParts = [];
+  if (roster.added) rosterParts.push(`${count(roster.added)} agregado(s)`);
+  if (roster.removed) rosterParts.push(`${count(roster.removed)} quitado(s)`);
+  if (roster.changed) rosterParts.push(`${count(roster.changed)} con otro dueño, nombre o líder`);
+  const cardParts = [];
+  if (cards.set) cardParts.push(`${count(cards.set)} escrita(s)`);
+  if (cards.removed) cardParts.push(`${count(cards.removed)} quitada(s)`);
+  const parts = [
+    `Padrones: ${rosterParts.length ? rosterParts.join(", ") : "ya estaban al día"}`,
+    `Fichas esenciales: ${cardParts.length ? cardParts.join(", ") : "ya estaban al día"}`,
+  ];
+  if (result?.duplicated?.length) parts.push(`${result.duplicated.length} código(s) en dos fichas: ${result.duplicated.join(", ")}`);
   if (result?.missingPrefixes?.length) parts.push(`sin prefijo configurado: ${result.missingPrefixes.join(", ")}`);
-  return parts.length ? `Padrones reconstruidos · ${parts.join(" · ")}` : "Padrones reconstruidos · ya estaban al día";
+  return parts.join(" · ");
 }
 
 // Por qué no terminó el job: su mensaje, o que el servidor no respondió.
