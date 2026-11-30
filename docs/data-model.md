@@ -492,6 +492,7 @@ Un vencimiento de la pantalla **Cheques y pagos**: un cheque emitido o recibido,
 | `dueDate` | string (YYYY-MM-DD) | fecha del cheque o del vencimiento; es la que dispara los avisos |
 | `issueDate` | string | opcional, solo cheques |
 | `amount` | number | CLP; el monto original del vencimiento |
+| `vat` | `"included"` | `"none"`? | si el monto trae IVA ("IVA incluido") o no ("Sin IVA"), en todo lo que no es cheque; sin el campo vale `"included"`, y un cheque no lo lleva. El monto es siempre lo que se paga: con IVA incluido, el neto es `amount / 1,19` redondeado al peso y el IVA lo que falta (`splitVat`, `utils/commitments.js`) |
 | `extra` | number? | lo que se pagó por sobre `amount` (interés por atraso u otro recargo), en cualquier tipo. Se anota al marcar pagado y vuelve a `0` al pasar a cualquier otro estado; solo cuenta con `status: "paid"` (`extraOf`). Lo pagado es `amount + extra` |
 | `counterparty` | string | beneficiario, quien entrega el cheque o acreedor (`toTitleName`) |
 | `concept`, `notes` | string | (`unshout`) |
@@ -514,7 +515,7 @@ Un crédito en cuotas (`kind: "installment"`), una deuda personal en cuotas (`ki
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
-| `kind`, `counterparty`, `concept`, `notes`, `amount`, `companyId` | | se copian a cada vencimiento. En un recurrente, `amount` es el de los vencimientos que se generen de ahí en adelante y cambia al ajustar el monto de la serie |
+| `kind`, `counterparty`, `concept`, `notes`, `amount`, `companyId`, `vat` | | se copian a cada vencimiento, también los que genera la función diaria en un recurrente. En un recurrente, `amount` es el de los vencimientos que se generen de ahí en adelante y cambia al ajustar el monto de la serie |
 | `frequency` | `"monthly"` | |
 | `firstDate` | string (YYYY-MM-DD) | primer vencimiento; los siguientes caen el mismo día de cada mes (recortado al largo del mes) |
 | `dayOfMonth` | number? | solo recurrentes: el día de pago, si se cambió después de crear la serie ("Ajustar todos los vencimientos"). Sin el campo, vale el día de `firstDate` |

@@ -10,14 +10,30 @@ import {
   canProtest,
   paidLabel,
   paidTotalOf,
+  allowsVat,
+  vatIncluded,
+  splitVat,
 } from "../../utils/commitments";
 import { bankName } from "../../utils/banks";
 import { fmtCurrency } from "../../utils/format";
 import { fmtDate } from "./helpers";
 import { StatusChip } from "./StatusChip";
 
+// El neto y el IVA del monto que se muestra, o "Sin IVA". Los cheques no
+// llevan IVA.
+function VatLine({ c, amount }) {
+  if (!allowsVat(c.kind)) return null;
+  const { net, vat } = splitVat(amount, c);
+  return (
+    <div className="text-xs font-normal text-[var(--color-muted)]">
+      {vatIncluded(c) ? `Neto ${fmtCurrency(net)} · IVA ${fmtCurrency(vat)}` : "Sin IVA"}
+    </div>
+  );
+}
+
 // Monto de una fila. Si algo abierto tiene abonos, muestra lo que falta y,
-// debajo, lo abonado del total; si se pagó con interés, el interés.
+// debajo, lo abonado del total; si se pagó con interés, el interés. El neto y
+// el IVA son los del monto que se muestra.
 function AmountCell({ c }) {
   const sign = kindMeta(c.kind).direction === "in" ? "+" : "";
   const partial = partialPaidOf(c);
@@ -28,12 +44,14 @@ function AmountCell({ c }) {
         <div className="text-xs font-normal text-[var(--color-muted)]">
           abonado {fmtCurrency(partial)} de {fmtCurrency(c.amount)}
         </div>
+        <VatLine c={c} amount={remainingOf(c)} />
       </>
     );
   }
   return (
     <>
       {sign}{fmtCurrency(c.amount)}
+      <VatLine c={c} amount={c.amount} />
       {extraOf(c) > 0 && <div className="text-xs font-normal text-[var(--color-muted)]">+ {fmtCurrency(extraOf(c))} interés</div>}
     </>
   );

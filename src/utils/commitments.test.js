@@ -38,6 +38,8 @@ import {
   counterpartyOptions,
   similarCounterparty,
   groupByCounterparty,
+  splitVat,
+  vatIncluded,
 } from "./commitments";
 
 describe("vencimientos", () => {
@@ -251,7 +253,7 @@ describe("informe de deudas", () => {
 
   it("lo que se debe va por el monto original, sin lo que se cobra ni lo anulado", () => {
     const r = buildPaymentReport(items, { today: today });
-    expect(r.totals.pending).toEqual({ count: 6, amount: 1150, extra: 0, total: 1150 });
+    expect(r.totals.pending).toMatchObject({ count: 6, amount: 1150, extra: 0, total: 1150 });
     expect(r.totals.overdue.total).toBe(500);
     expect(r.hasExtra).toBe(false);
     expect(r.paid).toEqual([]);
@@ -262,7 +264,7 @@ describe("informe de deudas", () => {
     const credit = r.debts.find((d) => d.key === "s:cr");
     expect(credit).toMatchObject({ installments: 4, nextDue: "2026-10-30", payoffDate: "2026-12-30" });
     expect(credit.pending).toMatchObject({ count: 3, total: 300 });
-    expect(credit.paid).toEqual({ count: 1, amount: 100, extra: 3, total: 103 });
+    expect(credit.paid).toMatchObject({ count: 1, amount: 100, extra: 3, total: 103 });
     const biosur = r.debts.find((d) => d.key === "c:biosur");
     expect(biosur).toMatchObject({ nextDue: "2026-10-10", payoffDate: "2026-11-05" });
     expect(biosur.overdue.total).toBe(500);
@@ -349,7 +351,7 @@ describe("informe de deudas", () => {
   it("los pagos realizados solo si se piden, por fecha de pago y con su interés", () => {
     const r = buildPaymentReport(items, { today: today, includePaid: true, paidFrom: "2026-09-01", paidTo: "2026-09-30" });
     expect(r.paid.map((c) => c.id)).toEqual(["cr_1"]);
-    expect(r.totals.paid).toEqual({ count: 1, amount: 100, extra: 3, total: 103 });
+    expect(r.totals.paid).toMatchObject({ count: 1, amount: 100, extra: 3, total: 103 });
     expect(r.hasExtra).toBe(true);
     const outOfRange = buildPaymentReport(items, { today: today, includePaid: true, paidFrom: "2026-10-01" });
     expect(outOfRange.paid).toEqual([]);
@@ -410,6 +412,44 @@ describe("informe de deudas", () => {
     expect(r.debts[0]).toMatchObject({ nextDue: "", payoffDate: "2026-09-10" });
     expect(r.debts[0].behind).toMatchObject({ count: 1, total: 200 });
     expect(r.payoffDate).toBe("2026-11-05");
+  });
+});
+
+describe("IVA", () => {
+  it("con IVA incluido, el neto es el monto dividido por 1,19 y el IVA lo que falta", () => {
+    expect(splitVat(119000, { kind: "payment" })).toEqual({ net: 100000, vat: 19000 });
+    expect(splitVat(100000, { kind: "payment", vat: "included" })).toEqual({ net: 84034, vat: 15966 });
+    expect(splitVat("50000", { kind: "installment" })).toEqual({ net: 42017, vat: 7983 });
+  });
+
+  it("sin IVA, o en un cheque, el neto es el monto entero", () => {
+    expect(splitVat(100000, { kind: "personalDebt", vat: "none" })).toEqual({ net: 100000, vat: 0 });
+    expect(splitVat(100000, { kind: "chequeIssued" })).toEqual({ net: 100000, vat: 0 });
+    expect(vatIncluded({ kind: "chequeReceived", vat: "included" })).toBe(false);
+    expect(vatIncluded({ kind: "payment" })).toBe(true);
+  });
+
+  it("el informe suma el neto y el IVA de lo que falta pagar, sin el interés", () => {
+    const r = buildPaymentReport(
+      [
+        { id: "a", kind: "payment", status: "pending", dueDate: "2026-11-01", amount: 119000, counterparty: "A" },
+        { id: "b", kind: "payment", status: "pending", dueDate: "2026-11-02", amount: 50000, vat: "none", counterparty: "B" },
+        { id: "c", kind: "chequeIssued", status: "pending", dueDate: "2026-11-03", amount: 30000, counterparty: "C" },
+        {
+          id: "d",
+          kind: "personalDebt",
+          status: "pending",
+          dueDate: "2026-11-04",
+          amount: 238000,
+          partialPayments: [{ amount: 119000 }],
+          counterparty: "D",
+        },
+        { id: "e", kind: "payment", status: "paid", paidAt: "2026-10-01", dueDate: "2026-10-01", amount: 119000, extra: 1000, counterparty: "A" },
+      ],
+      { today: "2026-10-16", includePaid: true },
+    );
+    expect(r.totals.pending).toMatchObject({ total: 318000, net: 280000, vat: 38000 });
+    expect(r.totals.paid).toMatchObject({ total: 120000, net: 100000, vat: 19000 });
   });
 });
 

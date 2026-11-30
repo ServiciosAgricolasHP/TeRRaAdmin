@@ -15,6 +15,7 @@ import {
   recurringDates,
   addDays,
   RECURRING_HORIZON_DAYS,
+  vatValue,
 } from "../utils/commitments";
 import { toTitleName, unshout } from "../utils/textCase";
 import { deleteAttachmentFiles } from "./attachments";
@@ -56,7 +57,8 @@ export const listCommitments = (opts) => commitmentsList.list(opts);
 
 // Campos editables de un vencimiento, con el texto normalizado. El estado se
 // cambia aparte (`markPaid`, `markPending`, `cancelCommitment`, etc.).
-// `amount` es el monto original; lo pagado de más se guarda al pagar.
+// `amount` es el monto original; lo pagado de más se guarda al pagar. Lo que no
+// es cheque lleva `vat` ("included" o "none").
 export function normalizeCommitment(d) {
   const cheque = isCheque(d.kind);
   return {
@@ -71,6 +73,7 @@ export function normalizeCommitment(d) {
     chequeNumber: cheque ? String(d.chequeNumber || "").trim() : "",
     companyId: d.companyId || null,
     companyLabel: d.companyId ? "" : d.companyLabel || "",
+    ...(cheque ? {} : { vat: vatValue(d) }),
   };
 }
 

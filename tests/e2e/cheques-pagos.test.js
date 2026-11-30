@@ -73,6 +73,25 @@ describe("cheques y pagos", () => {
     expect(installments.map((c) => c.installment.of)).toEqual([3, 3, 3]);
   });
 
+  it("lo que no es cheque guarda si lleva IVA, y una serie lo copia a sus vencimientos", async () => {
+    const payment = await saveCommitment({ kind: "payment", dueDate: "2026-11-01", amount: 119000, counterparty: "Ferretería Sur" });
+    expect((await get("commitments", payment.id)).vat).toBe("included");
+    await saveCommitment({ ...(await get("commitments", payment.id)), id: payment.id, vat: "none" });
+    expect((await get("commitments", payment.id)).vat).toBe("none");
+
+    const cheque = await saveCommitment({ kind: "chequeIssued", dueDate: "2026-11-01", amount: 5000, counterparty: "X", vat: "none" });
+    expect((await get("commitments", cheque.id)).vat).toBeUndefined();
+
+    const { series } = await createRecurringPlan(
+      { counterparty: "Arriendo Bodega", amount: 300000, vat: "none" },
+      { firstDate: "2026-11-05", today: "2026-11-01" },
+    );
+    expect((await get("commitmentSeries", series.id)).vat).toBe("none");
+    const months = (await all("commitments")).filter((c) => c.seriesId === series.id);
+    expect(months.length).toBeGreaterThan(0);
+    expect(months.every((c) => c.vat === "none")).toBe(true);
+  });
+
   it("abonos a una cuota y a toda la deuda; quitar uno devuelve lo que había dejado pagado", async () => {
     const { series } = await createInstallmentPlan(
       { counterparty: "Juan Pérez", amount: 100 },

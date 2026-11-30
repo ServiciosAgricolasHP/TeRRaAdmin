@@ -19,7 +19,7 @@ Arriba, las tarjetas suman lo que hay **Por pagar**, lo **Vencido sin marcar**, 
 
 1. Toca **+ Agregar documento**.
 2. Elige el tipo: **Cheque emitido**, **Cheque recibido**, **Pago comprometido** o **Deuda personal**.
-3. Completa a quién se paga (o quién entrega el cheque), el monto, la empresa y la fecha. Un cheque lleva además el banco y su número, y su fecha es la del día en que se cobra.
+3. Completa a quién se paga (o quién entrega el cheque), el monto, la empresa y la fecha. Un cheque lleva además el banco y su número, y su fecha es la del día en que se cobra. Lo que no es cheque lleva al lado del monto si trae IVA (ver [El IVA de un pago](/ayuda/cheques-y-pagos#el-iva-de-un-pago)).
 4. Toca **Guardar**.
 
 ![Un cheque emitido](help/cheques-y-pagos/02-cheque.webp)
@@ -38,6 +38,20 @@ En **+ Agregar documento**:
 El formulario muestra los vencimientos que va a crear. Toca **Crear N vencimiento(s)**.
 
 ![Un crédito de doce cuotas](help/cheques-y-pagos/03-credito.webp)
+
+## El IVA de un pago
+<!-- preguntas: pago sin iva; cuánto es el iva; neto e iva; monto con iva; iva de una factura; crédito sin iva; cuánto iva hay en lo que debemos -->
+
+Todo lo que no es un cheque lleva al lado del monto **IVA incluido** o **Sin IVA**. Por defecto va con IVA incluido. El monto es siempre lo que se paga:
+
+- Con **IVA incluido**, debajo del monto se ve su neto y su IVA (el 19% del neto).
+- Un crédito de un banco o una deuda entre personas normalmente va **Sin IVA**.
+
+![Un pago con IVA incluido](help/cheques-y-pagos/10-iva.webp)
+
+- En la lista, cada fila muestra bajo el monto su neto y su IVA, o **Sin IVA**. Si tiene abonos, los de lo que falta pagar. El **📊 Excel** de la lista los trae en columnas.
+- Un crédito en cuotas o un pago recurrente pone lo que elijas en todos sus vencimientos, también en los meses que el pago recurrente crea después. Al editar un vencimiento, el cambio queda solo en ese: para cambiar el IVA de un crédito ya anotado, edita cada cuota.
+- Lo que se paga de más por intereses no se separa en neto e IVA.
 
 ## Marcar un pago o un cheque cobrado
 <!-- preguntas: marcar un cheque cobrado; marcar pagado; pagué con intereses; pagar una cuota; cobrar un cheque -->
@@ -109,7 +123,8 @@ Nada se guarda hasta **Guardar**, y lo pagado no se toca.
 **📄 Informe de deudas** arma un documento con lo que se paga, sin los cheques recibidos: el resumen, los próximos vencimientos, los vencimientos por mes y el balance de cada deuda, con su próximo pago y la fecha en que queda pagada.
 
 - **Empresa** filtra por empresa, y **Vencimientos hasta** corta el informe en una fecha: lo de después va en una sola fila.
-- **Detalle de cada pago pendiente** suma la lista de lo pendiente, que puede ir **Agrupado por contraparte**. **Incluir pagos realizados** suma lo pagado en un rango.
+- **Detalle de cada pago pendiente** suma la lista de lo pendiente, con el neto y el IVA de cada pago, que puede ir **Agrupado por contraparte**. **Incluir pagos realizados** suma lo pagado en un rango.
+- El resumen dice cuánto **IVA** va incluido en lo pendiente.
 - Sale con **📄 Descargar PDF** o **📊 Excel**, o se imprime con **🖨 Imprimir**.
 
 ![El informe de deudas](help/cheques-y-pagos/07-informe.webp)

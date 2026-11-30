@@ -41,6 +41,29 @@ export const allowsPartialPayments = (c) => !!kindMeta(c?.kind).partialPayments;
 export const partialPaidOf = (c) => (c?.partialPayments || []).reduce((s, a) => s + (Number(a.amount) || 0), 0);
 export const remainingOf = (c) => (isOpen(c) ? Math.max(0, (Number(c.amount) || 0) - partialPaidOf(c)) : 0);
 
+// IVA de un documento que no es cheque: "IVA incluido" (`vat: "included"`, o
+// sin el campo) o "Sin IVA" (`vat: "none"`). El monto es siempre lo que se
+// paga: con IVA incluido, el neto es el monto dividido por 1,19, redondeado al
+// peso, y el IVA es lo que falta para llegar al monto. Los cheques no llevan
+// IVA.
+export const VAT_RATE = 0.19;
+export const VAT_OPTIONS = [
+  { value: "included", label: "IVA incluido" },
+  { value: "none", label: "Sin IVA" },
+];
+export const allowsVat = (kind) => !isCheque(kind);
+export const vatIncluded = (c) => allowsVat(c?.kind) && c?.vat !== "none";
+export const vatValue = (c) => (c?.vat === "none" ? "none" : "included");
+
+// El neto y el IVA de `amount` según el documento `c`. Sin IVA, el neto es el
+// monto entero.
+export function splitVat(amount, c) {
+  const total = Math.round(Number(amount) || 0);
+  if (!vatIncluded(c)) return { net: total, vat: 0 };
+  const net = Math.round(total / (1 + VAT_RATE));
+  return { net, vat: total - net };
+}
+
 // Un cheque se cobra; lo demás se paga.
 export const paidLabel = (kind) => (isCheque(kind) ? "Cobrado" : "Pagado");
 
@@ -338,13 +361,17 @@ export function debtKey(c) {
 }
 
 const byDue = (a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0);
-const blankSum = () => ({ count: 0, amount: 0, extra: 0, total: 0 });
+const blankSum = () => ({ count: 0, amount: 0, extra: 0, total: 0, net: 0, vat: 0 });
 // Lo abierto suma lo que falta pagar (descontados los abonos); lo pagado, su
-// monto original más el interés.
+// monto original más el interés. El neto y el IVA son los de ese monto, sin el
+// interés.
 function addTo(sum, c) {
   const base = isOpen(c) ? remainingOf(c) : Number(c.amount) || 0;
+  const { net, vat } = splitVat(base, c);
   sum.count += 1;
   sum.amount += base;
+  sum.net += net;
+  sum.vat += vat;
   sum.extra += extraOf(c);
   sum.total += base + extraOf(c);
 }
