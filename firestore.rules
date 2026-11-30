@@ -45,11 +45,11 @@ service cloud.firestore {
 
     // ── Colecciones de la app ──────────────────────────────────────────────
     // Lectura y escritura para cualquier cuenta con perfil. `users`, `logs`,
-    // `functionJobs`, `commitmentNotifications` y las del portal de
-    // trabajadores tienen reglas propias.
+    // `functionJobs`, `commitmentNotifications`, `harvestWorkers` y las del
+    // portal de trabajadores tienen reglas propias.
     match /{coll}/{docId} {
       allow read, write: if hasProfile()
-        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'portalPayslips', 'portalMeta', 'portalIndex']);
+        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'harvestWorkers', 'portalPayslips', 'portalMeta', 'portalIndex']);
     }
 
     // ── Perfiles ───────────────────────────────────────────────────────────
@@ -99,6 +99,13 @@ service cloud.firestore {
     // Lo escribe la función diaria (`functions/commitments.js`); la app solo
     // lo lee.
     match /commitmentNotifications/{day} {
+      allow read: if hasProfile();
+    }
+
+    // ── Ficha esencial de cada trabajador ──────────────────────────────────
+    // Lo que el escáner ve de una ficha. La escribe solo la función
+    // `syncHarvestWorker` (functions/harvestWorkers.js).
+    match /harvestWorkers/{workerId} {
       allow read: if hasProfile();
     }
 

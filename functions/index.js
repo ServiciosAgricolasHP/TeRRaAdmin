@@ -30,6 +30,7 @@ import { runCommitmentDigest, TIME_ZONE } from "./commitments.js";
 import { publishPortal, unpublishPortal } from "./portal.js";
 import { backupDownloadLink, runBackup } from "./backup.js";
 import { applyAccessClaim } from "./access.js";
+import { applyHarvestWorker, rebuildHarvestWorkers, touchesHarvestData } from "./harvestWorkers.js";
 
 // La base NO se llama `(default)`: es `hpdatabase`. Un trigger que no la
 // declara queda suscrito a una base que no existe y nunca dispara, sin dar
@@ -211,6 +212,14 @@ const handlers = {
     await assertAdmin(functionJob.requestedBy, "Solo un admin puede bajar un respaldo.");
     return backupDownloadLink(getStorage().bucket(), functionJob.params?.backupId);
   },
+
+  // Rehace desde `worker` las fichas esenciales y los padrones de los prefijos
+  // QR (`./harvestWorkers.js`) y cuenta en qué diferían. Repara lo que
+  // `syncHarvestWorker` no alcanzó a escribir.
+  async rebuildHarvestWorkers(functionJob) {
+    await assertAdmin(functionJob.requestedBy, "Solo un admin puede reconstruir los padrones.");
+    return rebuildHarvestWorkers(db);
+  },
 };
 
 export const runFunctionJob = onDocumentCreated(
@@ -298,6 +307,31 @@ export const syncAccessClaim = onDocumentWritten(
   async (event) => {
     const result = await applyAccessClaim(db, getAuth(), event.params.uid);
     if (result.changed) logger.info("syncAccessClaim", result);
+  },
+);
+
+// La ficha esencial y el padrón de los prefijos QR (`./harvestWorkers.js`), al
+// día con cada escritura de `worker/{workerId}` que los toca. Va de a una
+// (`maxInstances: 1`): liberar QR en bloque escribe muchas fichas del mismo
+// prefijo, y en paralelo competirían por su documento. Un fallo se reintenta:
+// el cálculo parte de la ficha viva, así que repetirlo deja lo mismo.
+export const syncHarvestWorker = onDocumentWritten(
+  {
+    document: "worker/{workerId}",
+    database: DATABASE,
+    region: REGION,
+    memory: "256MiB",
+    timeoutSeconds: 60,
+    maxInstances: 1,
+    retry: true,
+  },
+  async (event) => {
+    const id = event.params.workerId;
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    if (!touchesHarvestData(id, before, after)) return;
+    const result = await applyHarvestWorker(db, id, before);
+    logger.info("syncHarvestWorker", { id, ...result });
   },
 );
 

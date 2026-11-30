@@ -5,7 +5,7 @@ en la colección `functionJobs` y un trigger de Firestore lo levanta, lo ejecuta
 escribe el resultado en el mismo documento. La UI mira ese documento con un
 listener.
 
-Hay siete tipos de job:
+Hay ocho tipos de job:
 
 - `ping` verifica el plomo de punta a punta (Consola admin → Ping al backend).
 - `createUser` crea una cuenta en Authentication y su perfil en `users/{uid}`
@@ -24,6 +24,10 @@ Hay siete tipos de job:
   (`backup.js`; Consola admin → 💾 Respaldos en JSON).
 - `backupDownloadUrl` devuelve un enlace para bajar un respaldo, que vence en
   15 minutos (el botón ⬇ Bajar de esa misma tarjeta).
+- `rebuildHarvestWorkers` rehace desde `worker` las fichas esenciales y los
+  padrones de los prefijos QR, y cuenta en qué diferían
+  (`harvestWorkers.js`; Pesajes QR → IDs QR → Reconstruir padrones, solo un
+  admin).
 
 Y dos funciones programadas, que dispara Cloud Scheduler con una cuenta de
 servicio, así que tampoco necesitan invoker público:
@@ -35,13 +39,22 @@ servicio, así que tampoco necesitan invoker público:
 - `weeklyBackup` (`backup.js`): los domingos a las 3:00 de Chile genera el
   respaldo en JSON.
 
-Y un trigger sobre los perfiles:
+Y dos triggers:
 
 - `syncAccessClaim` (`access.js`): con cada escritura de `users/{uid}` le pone a
   la cuenta de Authentication la marca `appAccess` (una *custom claim*), `true`
   con perfil y sin `disabled`, que revisan las reglas de Storage. La calcula
   desde el perfil vivo y la escribe solo si cambió, conservando las demás
   marcas. Un perfil sin cuenta en Authentication no hace nada.
+- `syncHarvestWorker` (`harvestWorkers.js`): con cada escritura de
+  `worker/{workerId}` que cambia lo que ve la app de escaneo (nombre, RUT, QR,
+  líder, datos de pago) pone al día la ficha esencial (`harvestWorkers`) y la
+  entrada de sus códigos en el padrón de cada prefijo. Parte de la ficha viva,
+  así que una entrega repetida o fuera de orden deja lo mismo, y saca un código
+  del padrón solo si sigue a nombre de esa ficha: un QR que pasó a otra persona
+  queda con ella. No crea el documento de un prefijo que no existe. Va de a una
+  (`maxInstances: 1`), porque liberar QR en bloque escribe muchas fichas del
+  mismo prefijo, y reintenta si falla.
 
 Los siguientes están como TODO al final de `index.js`: restaurar una colección
 desde un respaldo y más jobs para Usuarios.

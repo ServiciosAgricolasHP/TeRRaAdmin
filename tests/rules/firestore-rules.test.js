@@ -98,6 +98,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "logs/l1"), { uid: "admin1", action: "create" });
     await setDoc(doc(db, "functionJobs/j1"), { type: "ping", status: "done", requestedBy: "admin1" });
     await setDoc(doc(db, "commitmentNotifications/2026-10-16"), { status: "sent", count: 1 });
+    await setDoc(doc(db, "harvestWorkers/11111111-1"), { name: "Ana", rut: "11111111-1", idQr: ["HP-001"] });
   });
 });
 
@@ -280,6 +281,16 @@ describe("cola del backend (functionJobs)", () => {
     await assertFails(addDoc(collection(anon(), "functionJobs"), functionJob(null)));
     await assertFails(getDoc(doc(as("sup1"), "functionJobs/j1")));
     await assertFails(updateDoc(doc(as("admin1"), "functionJobs/j1"), { status: "pending" }));
+  });
+});
+
+describe("ficha esencial (harvestWorkers)", () => {
+  it("se lee con perfil, pero nadie la escribe desde la app", async () => {
+    await assertSucceeds(getDoc(doc(as("sup1"), "harvestWorkers/11111111-1")));
+    await assertFails(getDoc(doc(anon(), "harvestWorkers/11111111-1")));
+    await assertFails(setDoc(doc(as("admin1"), "harvestWorkers/22222222-2"), { name: "Beto" }));
+    await assertFails(updateDoc(doc(as("sup1"), "harvestWorkers/11111111-1"), { name: "Otra" }));
+    await assertFails(deleteDoc(doc(as("admin1"), "harvestWorkers/11111111-1")));
   });
 });
 

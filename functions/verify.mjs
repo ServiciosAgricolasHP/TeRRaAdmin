@@ -45,6 +45,13 @@
 //   8. Que `syncAccessClaim` le ponga a la cuenta la marca `appAccess` con
 //      perfil, la pase a `false` al suspenderla o borrar el perfil y la
 //      devuelva al reactivarla, sin tocar sus otras marcas.
+//   9. Que `syncHarvestWorker` deje la ficha esencial de cada trabajador (sin
+//      la dirección ni lo demás) y su entrada en el padrón del prefijo, con el
+//      nombre y el líder vigentes; que un QR que pasa a otra persona quede con
+//      ella en cualquier orden de llegada; que una ficha unida a otra o borrada
+//      salga de los dos; que un cambio que no los toca no escriba, y que no
+//      cree un prefijo que no existe. Y que `rebuildHarvestWorkers` repare los
+//      padrones y las fichas esenciales, solo a pedido de un admin.
 //
 // **Lo que este archivo NO puede probar**: que el trigger esté suscrito a la
 // base correcta. El emulador de Firestore no soporta bases múltiples —lo dice
@@ -590,6 +597,109 @@ console.log("marca de acceso (syncAccessClaim)");
   check("al reactivarla, vuelve a true", (await waitForClaim(true)) === true);
   await profile.delete();
   check("al borrar el perfil, queda en false", (await waitForClaim(false)) === false);
+}
+
+console.log("");
+console.log("ficha esencial y padrón (syncHarvestWorker, rebuildHarvestWorkers)");
+{
+  const workers = db.collection("worker");
+  const cards = db.collection("harvestWorkers");
+  const prefix = db.collection("qrPrefixes").doc("VQ");
+  const rosterOf = async () => (await prefix.get()).data()?.padron || {};
+  // Lo escribe el trigger, así que se espera por sondeo.
+  const waitFor = async (read, ok) => {
+    const deadline = Date.now() + TIMEOUT_MS;
+    for (;;) {
+      const value = await read();
+      if (ok(value) || Date.now() > deadline) return value;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  };
+  const cardOf = async (id) => {
+    const snap = await cards.doc(id).get();
+    return snap.exists ? snap.data() : null;
+  };
+
+  await prefix.set({ label: "VQ — Verificación", active: true, padron: {} });
+  await workers.doc("11111111-1").set({
+    name: "ANA PRUEBA",
+    rut: "11111111-1",
+    idQr: ["vq-1", "VQ-2"],
+    groupLeader: ["CHILENOS", "EXTRANJEROS"],
+    bankDetails: ["11111111-1", "123456", 3, "012"],
+    paymentName: "",
+    email: "ana@terra.test",
+    address: "Calle Falsa 123",
+    pensionFund: "Modelo",
+  });
+
+  const ana = await waitFor(() => cardOf("11111111-1"), Boolean);
+  check(
+    "la ficha esencial trae nombre, RUT, QR, líder y datos de pago",
+    ana?.name === "ANA PRUEBA" && ana?.idQr?.join() === "VQ-1,VQ-2" && ana?.groupLeader?.[0] === "CHILENOS" && ana?.bankDetails?.[1] === "123456" && ana?.email === "ana@terra.test",
+    ana,
+  );
+  check("y nada más de la ficha", ana && !("address" in ana) && !("pensionFund" in ana), ana);
+  let roster = await waitFor(rosterOf, (r) => r["VQ-2"]);
+  check(
+    "el padrón del prefijo la anota con su nombre y su líder",
+    roster["VQ-1"]?.rut === "11111111-1" && roster["VQ-2"]?.name === "ANA PRUEBA" && roster["VQ-1"]?.groupLeader === "CHILENOS",
+    roster,
+  );
+  check("y el prefijo queda con la hora de escritura", !!(await prefix.get()).data()?.updatedAt);
+
+  const stamp = ana.updatedAt?.toMillis?.();
+  await workers.doc("11111111-1").update({ address: "Otra Calle 456" });
+  await new Promise((r) => setTimeout(r, 2000));
+  check("un cambio que no toca la ficha esencial no la escribe", (await cardOf("11111111-1"))?.updatedAt?.toMillis?.() === stamp);
+
+  await workers.doc("11111111-1").update({ name: "ANA MARÍA PRUEBA", groupLeader: ["EXTRANJEROS", "CHILENOS"] });
+  roster = await waitFor(rosterOf, (r) => r["VQ-1"]?.name === "ANA MARÍA PRUEBA");
+  check("el nombre y el líder nuevos llegan al padrón", roster["VQ-1"]?.name === "ANA MARÍA PRUEBA" && roster["VQ-2"]?.groupLeader === "EXTRANJEROS", roster);
+
+  // El QR VQ-1 pasa a Beto. Primero llega el alta de Beto y después la baja de
+  // Ana: la baja no se lo quita.
+  await workers.doc("22222222-2").set({ name: "BETO PRUEBA", rut: "22222222-2", idQr: ["VQ-1"], groupLeader: ["CHILENOS"] });
+  await waitFor(rosterOf, (r) => r["VQ-1"]?.rut === "22222222-2");
+  await workers.doc("11111111-1").update({ idQr: ["VQ-2"] });
+  await waitFor(() => cardOf("11111111-1"), (c) => c?.idQr?.join() === "VQ-2");
+  roster = await rosterOf();
+  check("un QR que pasa a otra persona queda con ella, aunque la baja llegue después", roster["VQ-1"]?.rut === "22222222-2", roster);
+
+  await workers.doc("22222222-2").update({ idQr: ["ZZ-1", "VQ-1"] });
+  await waitFor(() => cardOf("22222222-2"), (c) => c?.idQr?.length === 2);
+  check("no crea un prefijo que no existe", !(await db.collection("qrPrefixes").doc("ZZ").get()).exists);
+
+  await workers.doc("11111111-1").update({ mergedInto: "22222222-2" });
+  roster = await waitFor(rosterOf, (r) => !r["VQ-2"]);
+  check("una ficha unida a otra sale del padrón", !roster["VQ-2"] && roster["VQ-1"]?.rut === "22222222-2", roster);
+  check("y pierde su ficha esencial", (await waitFor(() => cardOf("11111111-1"), (c) => c === null)) === null);
+
+  await workers.doc("22222222-2").delete();
+  roster = await waitFor(rosterOf, (r) => !r["VQ-1"]);
+  check("una ficha borrada sale del padrón", !roster["VQ-1"], roster);
+  check("y pierde su ficha esencial", (await waitFor(() => cardOf("22222222-2"), (c) => c === null)) === null);
+
+  // La reparación: un padrón y una ficha esencial que quedaron mal.
+  await workers.doc("33333333-3").set({ name: "CARLA PRUEBA", rut: "33333333-3", idQr: ["VQ-3"], groupLeader: [] });
+  await waitFor(rosterOf, (r) => r["VQ-3"]);
+  await prefix.update({ padron: { "VQ-9": { rut: "99999999-9", name: "NADIE" } } });
+  await cards.doc("99999999-9").set({ name: "NADIE" });
+  await workers.doc("44444444-4").set({ name: "DANI PRUEBA", rut: "44444444-4", idQr: ["ZZ-5"], groupLeader: [] });
+  await waitFor(() => cardOf("44444444-4"), Boolean);
+  const rebuild = (requestedBy) =>
+    enqueue({ type: "rebuildHarvestWorkers", requestedBy }).then((ref) => waitForResolution(ref));
+  check("reconstruir lo pide solo un admin", (await rebuild("verify-user"))?.errorCode === "not-admin");
+  const rebuilt = await rebuild("verify-admin");
+  roster = await rosterOf();
+  check(
+    "reconstruir deja el padrón como dicen las fichas",
+    rebuilt?.status === "done" && roster["VQ-3"]?.rut === "33333333-3" && !roster["VQ-9"],
+    { result: rebuilt?.result, roster },
+  );
+  check("cuenta lo que cambió", rebuilt?.result?.roster?.added === 1 && rebuilt?.result?.roster?.removed === 1, rebuilt?.result);
+  check("y borra la ficha esencial que sobraba", (await cardOf("99999999-9")) === null);
+  check("avisa los prefijos sin documento", rebuilt?.result?.missingPrefixes?.join() === "ZZ", rebuilt?.result?.missingPrefixes);
 }
 
 console.log("");

@@ -55,6 +55,7 @@ export const MAIN_COLLECTIONS = [
   { id: "indicators", group: "Otros registros", label: "Indicadores", note: "" },
   { id: "harvestWeights", group: "Otros registros", label: "Pesajes QR", note: "la escribe la app de escaneo; acá solo se lee" },
   { id: "qrPrefixes", group: "Otros registros", label: "Prefijos QR", note: "1 por código físico" },
+  { id: "harvestWorkers", group: "Otros registros", label: "Fichas esenciales", note: "1 por trabajador; la escribe una Cloud Function" },
 
   // Sistema
   { id: "users", group: "Sistema", label: "Perfiles de usuario", note: "id del documento = UID de Firebase" },
