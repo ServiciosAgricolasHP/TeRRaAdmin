@@ -1,5 +1,6 @@
 // Ayudas que comparten las piezas de Pesajes QR: el contador de lecturas, el
-// alto de toque y las fechas de la sincronización.
+// alto de toque, las fechas de la sincronización y el aviso de reconstruir los
+// padrones.
 
 // Contador de lecturas que ve el admin junto al título. Permite verificar que
 // las listas compartidas salen de la caché ("desde caché" = 0 lecturas).
@@ -55,3 +56,20 @@ export const lastSyncLabel = (lastSync) => {
   if (days.length <= 3) return days.join(", ");
   return `${days[0]} al ${days[days.length - 1]} · ${days.length} días`;
 };
+
+// El aviso de "Reconstruir padrones" con lo que difería (el resultado del job
+// `rebuildHarvestWorkers`, functions/harvestWorkers.js).
+export function rebuildSummary(result) {
+  const roster = result?.roster || {};
+  const parts = [];
+  if (roster.added) parts.push(`${roster.added} agregado(s)`);
+  if (roster.removed) parts.push(`${roster.removed} quitado(s)`);
+  if (roster.changed) parts.push(`${roster.changed} con otro dueño o nombre`);
+  if (result?.duplicated?.length) parts.push(`${result.duplicated.length} en dos fichas: ${result.duplicated.join(", ")}`);
+  if (result?.missingPrefixes?.length) parts.push(`sin prefijo configurado: ${result.missingPrefixes.join(", ")}`);
+  return parts.length ? `Padrones reconstruidos · ${parts.join(" · ")}` : "Padrones reconstruidos · ya estaban al día";
+}
+
+// Por qué no terminó el job: su mensaje, o que el servidor no respondió.
+export const rebuildFailure = (outcome) =>
+  outcome?.status === "timeout" ? "el servidor no respondió a tiempo." : outcome?.error || "el servidor devolvió un error.";
