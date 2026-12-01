@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { AgGridReact } from "ag-grid-react";
 import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import {
-  qrPrefixesService,
   workersService,
   listGroupLeaders,
 } from "../services";
@@ -96,6 +95,7 @@ import { useCycleTransports } from "./cycleDetail/useCycleTransports";
 import { useEmploymentGroups } from "./cycleDetail/useEmploymentGroups";
 import ScreenLoader from "../components/ScreenLoader";
 import { listWorkers } from "../services/workersService";
+import { listQrPrefixes } from "../services/qrPrefixesList";
 import { GridCellsContext } from "./cycleDetail/GridCellsContext";
 import { attempt } from "../utils/attempt";
 import { readStored, writeStored } from "../utils/browserStorage";
@@ -202,12 +202,11 @@ export default function CycleDetail() {
 
   const { closed, cycleWrite, guardedWrite, readOnly, wdWrite } = useCycleWriteGuard({ cycle, id, toast });
 
-  // Prefijos QR (`qrPrefixes`): pocos documentos que cambian poco, en caché
-  // persistida con TTL de 1 h. Dicen qué labores alimenta la app de escaneo
-  // antes de que llegue el primer pesaje.
+  // Prefijos QR (`qrPrefixes`), de su lista sincronizada (`listQrPrefixes`):
+  // dicen qué labores alimenta la app de escaneo antes de que llegue el primer
+  // pesaje.
   useEffect(() => {
-    qrPrefixesService
-      .list({ order: ["label", "asc"], cache: true, persist: true, ttl: 60 * 60 * 1000 })
+    listQrPrefixes()
       .then(setQrPrefixes)
       .catch(() => { /* si falla, la pantalla sigue sin el candado QR */ });
   }, []);

@@ -84,8 +84,10 @@ export const harvestWeightsService = createService("harvestWeight", "harvestWeig
 // Config/puente entre un prefijo de QR físico y el (faena, ciclo, labor)
 // vigente al que debe sincronizarse. Doc id = el prefijo (ej. "HP"). El
 // ciclo/labor vigente se reapunta a mano cada vez que se abre un ciclo nuevo
-// — deliberadamente semi-manual, ver HarvestQr.jsx.
-export const qrPrefixesService = createService("qrPrefix", "qrPrefixes");
+// — deliberadamente semi-manual, ver HarvestQr.jsx. Las pantallas los leen de
+// la lista sincronizada (`listQrPrefixes`, services/qrPrefixesList.js), que
+// las escrituras de este servicio corrigen en su lugar.
+export const qrPrefixesService = createAdditiveService("qrPrefix", "qrPrefixes");
 
 // Libro de precios — registro contable independiente de faenas/labores y sus
 // precios (histórico, incluye faenas "dummy" que no viven en `faenas`). No
