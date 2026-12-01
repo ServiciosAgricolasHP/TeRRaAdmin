@@ -28,7 +28,7 @@ Las reglas de este repo, para personas y agentes. Lo de una sola pantalla está 
   - `test`: los tests de unidad, **sin `.env`** (un test que arrastra `src/firebase.js` falla con `auth/invalid-api-key`: se mockea `../firebase`; para reproducirlo, `VITE_FIREBASE_API_KEY= npx vitest run`), los e2e y las reglas, contra el emulador.
   - `smoke`: la prueba de humo (`npm run test:smoke`, ver Tests), con el Chrome que trae la imagen de GitHub.
 - `.github/workflows/deploy.yml` — push a `main` → build → publica `dist/` en la rama `gh-pages`.
-- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
+- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. La única función HTTP es `harvestLookup`, la consulta pública de los visores de la cosecha, abierta sin el binding `allUsers` que la org policy prohíbe. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
 
 ### Commits
 
@@ -468,6 +468,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Empresa | `company` | `companies` |
 | Cheques y pagos | `commitment` | `commitments` |
 | Tarea del backend (Cloud Functions) | `functionJob` | `functionJobs` |
+| Consulta pública de la cosecha (lo que ven los visores sin sesión) | `harvestLookup` | una función HTTP; lee `harvestWorkers` y `harvestWeights` |
 | Respaldo en JSON | `backup` | `backups` |
 | Agenda telefónica / contacto de la agenda | `phoneBook` / `phoneContact` | `phoneContacts` |
 | Ayuda / guía de la ayuda | `help` / `helpGuide` | |

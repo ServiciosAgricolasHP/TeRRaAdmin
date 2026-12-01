@@ -646,7 +646,7 @@ Cargar a mano acepta **varios pesajes de una**: el trabajador, la fecha, el pref
 
 Los dos pueden no coincidir, y está bien: un pesaje cargado a mano el jueves para el martes tiene `dateKey` del martes y `dateInsert` del jueves. El docId es autoId aleatorio, así que **sin `dateInsert` no hay orden posible** — por eso la carga manual de TeRRa también lo escribe. `createdAt` lo pone el servicio base. `updatedAt` lo ponen el servicio base y el escáner: las copias de los días en cada teléfono se ponen al día con él (consulta por `prefix`, `dateKey` y `updatedAt`, con su índice compuesto).
 
-Esta colección también la lee el visor externo **cosechasAgrofrutos** (junto con `qrPrefixes` y `catalogs`): es contrato público, no se cambia su forma sin migrar a ese consumidor.
+Esta colección también la lee la consulta pública `harvestLookup` (`functions/harvestLookup.js`), que le contesta al visor externo **cosechasAgrofrutos** con `rut`, `dateKey`, `prefix`, `amount`, `weightProcess`, `weightType` y `paid` de cada pesaje: un cambio en uno de esos campos se lleva también a la función.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId (lo pone la app de scan) |
@@ -686,7 +686,7 @@ Puente entre un prefijo de QR físico y el (faena, ciclo, labor) al que hay que 
 | `updatedAt` | ts | lo pone cada escritura de TeRRa y de la función del padrón. La copia que comparten las pantallas se pone al día con él (`listQrPrefixes`, `services/qrPrefixesList.js`); lo que un escáner de una versión anterior escribe en el padrón sin él entra con la carga completa, cada semana. El escáner guarda también su copia de los prefijos con su padrón y la pone al día con él |
 
 ### `harvestWorkers`
-La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no lee `worker` (las reglas no filtran campos, y la ficha trae la dirección, la AFP y la salud). **DocId = el de `worker`.** La escribe solo la función `syncHarvestWorker` (`functions/harvestWorkers.js`) con cada escritura de la ficha que cambia uno de estos campos; el job `rebuildHarvestWorkers` la rehace entera. Una ficha borrada o unida a otra (`mergedInto`) no tiene. Se lee con perfil.
+La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no lee `worker` (las reglas no filtran campos, y la ficha trae la dirección, la AFP y la salud). **DocId = el de `worker`.** La escribe solo la función `syncHarvestWorker` (`functions/harvestWorkers.js`) con cada escritura de la ficha que cambia uno de estos campos; el job `rebuildHarvestWorkers` la rehace entera. Una ficha borrada o unida a otra (`mergedInto`) no tiene. Se lee con perfil. La consulta pública `harvestLookup` la lee para buscar a una persona por RUT o por QR y para armar el grupo de un líder, y devuelve solo el nombre, el RUT (parcial, salvo cuando se buscó por RUT) y los códigos.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `rut` | string | el RUT actual de la ficha, o su id si no lo tiene |
