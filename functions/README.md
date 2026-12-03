@@ -1,9 +1,10 @@
 # Cloud Functions — TeRRaAdmin
 
-Backend de `arandanos-hp`. **No se invoca por HTTP**: se le escribe un documento
-en la colección `functionJobs` y un trigger de Firestore lo levanta, lo ejecuta y
-escribe el resultado en el mismo documento. La UI mira ese documento con un
-listener.
+Backend de `arandanos-hp`. **La app no lo invoca por HTTP**: se le escribe un
+documento en la colección `functionJobs` y un trigger de Firestore lo levanta, lo
+ejecuta y escribe el resultado en el mismo documento. La UI mira ese documento
+con un listener. La única función HTTP es `harvestLookup`, la consulta pública de
+los visores de la cosecha (abajo).
 
 Hay ocho tipos de job:
 
@@ -56,6 +57,20 @@ Y dos triggers:
   queda con ella. No crea el documento de un prefijo que no existe. Va de a una
   (`maxInstances: 1`), porque liberar QR en bloque escribe muchas fichas del
   mismo prefijo, y reintenta si falla.
+
+Y una función HTTP pública:
+
+- `harvestLookup` (`harvestLookup.js`): la consulta de los visores de la
+  cosecha que no inician sesión (cosechasAgrofrutos). Contesta una persona por
+  RUT o por QR con sus pesajes, los líderes de grupo habilitados y el grupo de
+  uno, con solo lo que muestra el visor: nunca datos de pago, correo, quién pesó
+  ni el padrón, y el RUT parcial (`12.345.***-K`) salvo cuando se buscó por RUT.
+  Lee `harvestWorkers`, `harvestWeights` (con el índice compuesto
+  `rut + dateKey`), `qrPrefixes`, `catalogs` y `groupLeader`. Como la puede
+  llamar cualquiera, se cuida sola: un tope de consultas por IP y otro por
+  instancia (como mucho dos), cada respuesta un minuto en memoria y un máximo de
+  pesajes por consulta; las cifras están al principio de `harvestLookup.js`.
+  Cómo queda abierta, en "Una función pública".
 
 Los siguientes están como TODO al final de `index.js`: restaurar una colección
 desde un respaldo y más jobs para Usuarios.
@@ -123,6 +138,35 @@ bloquea. Es el único camino que no pelea contra una restricción de plataforma.
 
 De yapa, el patrón da cosas que un callable no: el progreso de un job largo es un
 campo más del documento que la UI ya está mirando, y el job queda registrado.
+
+## Una función pública
+
+La org policy bloquea el binding `allUsers`, no el acceso público en sí: Cloud
+Run puede apagar la revisión de invoker de un servicio, y así lo deja abierto sin
+ese binding. Es lo que usa `harvestLookup`:
+
+1. En el código va con `invoker: "private"`, así el deploy no intenta el binding
+   `allUsers`, que fallaría.
+2. Después de su **primer** deploy, la cuenta dueña apaga la revisión una vez
+   desde Cloud Shell (https://shell.cloud.google.com/?project=arandanos-hp), que
+   ya trae `gcloud`. El servicio de Cloud Run se llama como la función, en
+   minúsculas:
+
+   ```bash
+   gcloud run services update harvestlookup --no-invoker-iam-check --region us-central1 --project arandanos-hp
+   ```
+
+3. Los deploys siguientes la mantienen abierta: no se repite.
+
+Con la revisión encendida responde 403 con una página HTML; abierta, un JSON:
+
+```bash
+curl "https://us-central1-arandanos-hp.cloudfunctions.net/harvestLookup?leaders=1"
+```
+
+CORS solo frena a los navegadores, así que una función pública no confía en él:
+contesta lo mínimo y pone sus propios topes. Las demás funciones siguen sin
+invoker público.
 
 ## Región y base — no tocar sin leer esto
 
@@ -218,8 +262,8 @@ npm run functions:verify     # desde la raíz del repo
 
 Levanta los emuladores de **functions, firestore, auth y storage** con el
 project id `demo-terra-test` y corre `functions/verify.mjs`, que encola jobs y
-espera el resultado igual que lo hace la Consola. Sale con código ≠ 0 si algo
-falla.
+espera el resultado igual que lo hace la Consola, y le pide a `harvestLookup`
+por HTTP. Sale con código ≠ 0 si algo falla.
 
 La primera vez, el emulador de Storage baja su runtime mientras las funciones
 cargan, y la carga puede pasar de 10 s: el emulador avisa *"Failed to load
@@ -231,7 +275,9 @@ minutos y factura. El prefijo `demo-` es la misma barrera que usan los tests e2e
 — el SDK nunca contacta servidores de Google, así que no hay forma de tocar
 `arandanos-hp` desde acá.
 
-**Un job nuevo no se deploya sin sumarle sus chequeos a `verify.mjs`.**
+**Un job nuevo no se deploya sin sumarle sus chequeos a `verify.mjs`.** Tampoco
+un cambio de `harvestLookup`. El emulador abre CORS a cualquier sitio, así que
+la lista de sitios de esa función se prueba aparte.
 
 > **Lo que la verificación local NO puede probar**: que el trigger esté suscrito a
 > la base correcta. El emulador de Firestore todavía no soporta bases múltiples

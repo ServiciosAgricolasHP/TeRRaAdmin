@@ -2,7 +2,7 @@ import { useState, useEffect, useEffectEvent, useMemo } from "react";
 import { useToast } from "../contexts/ToastContext";
 import { qrPrefixesService, cyclesService } from "../services";
 import { syncJobs } from "../services/jobLists";
-import { countedList } from "../services/cache";
+import { syncQrPrefixes } from "../services/qrPrefixesList";
 import { useAuth } from "../contexts/AuthContext";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { readsLabel, TAP, lastSyncLabel, dayMonth } from "./harvestQr/helpers";
@@ -74,10 +74,11 @@ export default function HarvestQr() {
   const reload = async () => {
     setLoading(true);
     const { error: err } = await attempt(async () => {
-      // `qrPrefixes` va sin caché: son pocos documentos y es la configuración
-      // que hay que reapuntar al abrir un ciclo, así que se muestra al día.
+      // Los prefijos son la configuración que hay que reapuntar al abrir un
+      // ciclo, así que su lista sincronizada se pone al día sin esperar el
+      // minuto (`fresh`).
       const [px, jobsResult] = await Promise.all([
-        countedList(qrPrefixesService, { order: ["label", "asc"] }),
+        syncQrPrefixes({ fresh: true }),
         isHarvest ? { data: [], reads: 0 } : syncJobs(),
       ]);
       setPrefixes(px.data);

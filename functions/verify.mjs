@@ -8,9 +8,10 @@
 // hace que el SDK nunca contacte servidores de Google, la misma barrera que
 // usan los tests e2e (ver AGENTS.md → Tests).
 //
-// El backend se invoca escribiendo un documento, así que acá no hay ningún
-// endpoint que golpear: se encola un job y se espera el resultado, exactamente
-// como lo hace la Consola. Lo que se fija:
+// Casi todo el backend se invoca escribiendo un documento: se encola un job y
+// se espera el resultado, exactamente como lo hace la Consola. La consulta
+// pública de la cosecha es la excepción: se le pide por HTTP al emulador de
+// functions. Lo que se fija:
 //
 //   1. Que la función cargue, registre su trigger y resuelva un job de punta a
 //      punta, dejando marcas de inicio y fin.
@@ -53,6 +54,14 @@
 //      salga de los dos; que un cambio que no los toca no escriba, y que no
 //      cree un prefijo que no existe. Y que `rebuildHarvestWorkers` repare los
 //      padrones y las fichas esenciales, solo a pedido de un admin.
+//  10. Que `harvestLookup` conteste por RUT (completo) y por QR (parcial) con
+//      solo lo que ve el visor de cada pesaje, nunca datos de pago, correo,
+//      quién pesó ni el padrón; que junte los pesajes del id de la ficha y de
+//      su RUT legal, filtre por fechas, liste los líderes habilitados y arme
+//      el grupo de uno con quién está y quién estuvo, como sea que se haya
+//      escrito el líder; que rechace lo que no entiende, guarde la respuesta
+//      un minuto, responda CORS solo al visor y corte a una IP que pasa su
+//      tope.
 //
 // **Lo que este archivo NO puede probar**: que el trigger esté suscrito a la
 // base correcta. El emulador de Firestore no soporta bases múltiples —lo dice
@@ -70,6 +79,15 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { runCommitmentDigest } from "./commitments.js";
 import { backupIdOf, runBackup } from "./backup.js";
+import {
+  CLIENT_LIMIT,
+  createRateLimiter,
+  createTtlCache,
+  LOOKUP_ORIGINS,
+  maskRut,
+  normalizeRut,
+  parseLookup,
+} from "./harvestLookup.js";
 
 const PROJECT = "demo-terra-test";
 const DATABASE = "hpdatabase";
@@ -709,6 +727,209 @@ console.log("ficha esencial y padrón (syncHarvestWorker, rebuildHarvestWorkers)
   check("cuenta lo que cambió", rebuilt?.result?.roster?.added === 1 && rebuilt?.result?.roster?.removed === 1, rebuilt?.result);
   check("y borra la ficha esencial que sobraba", (await cardOf("99999999-9")) === null);
   check("avisa los prefijos sin documento", rebuilt?.result?.missingPrefixes?.join() === "ZZ", rebuilt?.result?.missingPrefixes);
+}
+
+console.log("");
+console.log("consulta pública de la cosecha (harvestLookup)");
+{
+  // Las piezas puras.
+  check(
+    "normaliza el RUT",
+    normalizeRut("12.345.678-k") === "12345678-K" &&
+      normalizeRut("12345678k") === "12345678-K" &&
+      normalizeRut("123456789-B") === "123456789-B" &&
+      normalizeRut("abc") === "",
+  );
+  check(
+    "enmascara el RUT",
+    maskRut("12345678-K") === "12.345.***-K" && maskRut("1234567-8") === "1.234.***-8" && maskRut("123456789-B") === "123.456.***-B",
+    [maskRut("12345678-K"), maskRut("1234567-8"), maskRut("123456789-B")],
+  );
+  check(
+    "entiende la consulta",
+    JSON.stringify(parseLookup({ rut: ["12.345.678-5", "1-9"], from: "2026-02-01" })) ===
+      JSON.stringify({ kind: "rut", rut: "12345678-5", from: "2026-02-01", to: "" }) &&
+      parseLookup({ qr: " hp-12 " })?.code === "HP-12" &&
+      parseLookup({ leader: " chilenos " })?.leader === "CHILENOS" &&
+      parseLookup({ leaders: "1" })?.kind === "leaders",
+  );
+  check(
+    "rechaza lo que no entiende",
+    [{}, { qr: "HP12" }, { rut: "12345678-5", from: "ayer" }, { rut: "12345678-5", from: "2026-03-01", to: "2026-02-01" }, { leader: "" }, { rut: { a: "1" } }].every(
+      (q) => parseLookup(q) === null,
+    ),
+  );
+  {
+    const allow = createRateLimiter({ limit: 2, windowMs: 1000, maxKeys: 2 });
+    const calls = [allow("a", 0), allow("a", 10), allow("a", 20), allow("b", 30), allow("c", 40), allow("a", 1000), allow("c", 1100)];
+    check("el tope corta en la ventana, vuelve en la siguiente y no crece sin fin", calls.join() === "true,true,false,true,false,true,true", calls);
+  }
+  {
+    const cache = createTtlCache({ ttlMs: 1000, maxEntries: 2 });
+    cache.set("a", 1, 0);
+    cache.set("b", 2, 0);
+    const fresh = cache.get("a", 500);
+    cache.set("c", 3, 600);
+    check("la memoria vence y suelta la entrada más vieja", fresh === 1 && cache.get("a", 700) === undefined && cache.get("b", 1000) === undefined && cache.get("c", 1000) === 3);
+  }
+
+  // La función, contra el emulador. Todo en serie: la memoria y los topes son
+  // de cada instancia.
+  const base = `http://${process.env.FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5001"}/${PROJECT}/us-central1/harvestLookup`;
+  const ask = async (params, { method = "GET", headers = {} } = {}) => {
+    const res = await fetch(`${base}?${new URLSearchParams(params)}`, { method, headers });
+    const text = await res.text();
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+    return { status: res.status, body, text, headers: res.headers };
+  };
+
+  const cards = db.collection("harvestWorkers");
+  const weights = db.collection("harvestWeights");
+  await db.collection("qrPrefixes").doc("VL").set({
+    label: "VL — Consulta",
+    active: true,
+    qualityMap: { 5: 1 },
+    padron: { "VL-7": { rut: "14141414-4", name: "LUCIA CONSULTA", groupLeader: "LIDER CONSULTA" } },
+  });
+  await db.collection("catalogs").doc("qualities").set({ entries: [{ value: 0, label: "Exportación" }, { value: 1, label: "IQF" }] });
+  await db.collection("groupLeader").doc("liderConsultaId").set({ name: "LIDER CONSULTA", habilitado: true });
+  await db.collection("groupLeader").doc("Lider Viejo").set({ habilitado: false });
+  await cards.doc("14141414-4").set({
+    rut: "14141414-4",
+    name: "LUCIA CONSULTA",
+    idQr: ["VL-7"],
+    groupLeader: ["LIDER CONSULTA"],
+    bankDetails: ["14141414-4", "14141414", "3", "012"],
+    paymentName: "",
+    email: "lucia@terra.test",
+  });
+  // Una ficha con id de cédula provisoria y su RUT legal, y otra con el líder
+  // escrito en minúsculas.
+  await cards.doc("15151515-B").set({ rut: "16161616-6", name: "TOMAS CONSULTA", idQr: ["VL-8"], groupLeader: ["Otro Lider", "Lider Consulta"] });
+  await cards.doc("18181818-8").set({ rut: "18181818-8", name: "PEDRO CONSULTA", idQr: [], groupLeader: ["lider consulta"] });
+  const weightDoc = (rut, dateKey, amount, extra = {}) =>
+    weights.add({
+      rut,
+      dateKey,
+      amount,
+      prefix: "VL",
+      idQr: "VL-7",
+      weightProcess: 5,
+      weightType: 0,
+      paid: false,
+      supervisor: "sup@terra.test",
+      createdBy: "uid-supervisora",
+      dateInsert: Timestamp.now(),
+      ...extra,
+    });
+  await weightDoc("14141414-4", "2026-01-05", 3.5);
+  await weightDoc("14141414-4", "2026-01-20", 2, { paid: true });
+  await weightDoc("15151515-B", "2026-01-06", 4);
+  await weightDoc("16161616-6", "2026-01-07", 1.5);
+  await weightDoc("17171717-7", "2026-01-05", 9);
+
+  const byRut = await ask({ rut: "14.141.414-4" });
+  check("busca por RUT escrito con puntos", byRut.status === 200 && byRut.body?.worker?.name === "LUCIA CONSULTA", { status: byRut.status, body: byRut.body });
+  check("por RUT trae el RUT completo y los códigos", byRut.body?.worker?.rut === "14141414-4" && byRut.body?.worker?.idQr?.join() === "VL-7", byRut.body?.worker);
+  check(
+    "trae sus pesajes y solo los suyos",
+    byRut.body?.weights?.length === 2 && byRut.body.weights.every((w) => ["2026-01-05", "2026-01-20"].includes(w.dateKey)),
+    byRut.body?.weights,
+  );
+  check(
+    "de cada pesaje, solo lo que ve el visor",
+    byRut.body?.weights?.every((w) => Object.keys(w).sort().join() === "amount,dateKey,paid,prefix,weightProcess,weightType"),
+    byRut.body?.weights?.[0],
+  );
+  check("nunca datos de pago, correo, quién pesó ni el padrón", !/bankDetails|lucia@terra\.test|sup@terra\.test|uid-supervisora|padron/.test(byRut.text), byRut.text);
+  check(
+    "trae la faena con sus mapas y los catálogos",
+    byRut.body?.prefixes?.VL?.label === "VL — Consulta" && byRut.body.prefixes.VL.qualityMap?.["5"] === 1 && byRut.body?.catalogs?.qualities?.length === 2,
+    { prefixes: byRut.body?.prefixes, catalogs: byRut.body?.catalogs },
+  );
+  check("guarda la respuesta un minuto en el navegador", byRut.headers.get("cache-control") === "private, max-age=60", byRut.headers.get("cache-control"));
+
+  const ranged = await ask({ rut: "14141414-4", from: "2026-01-10", to: "2026-01-31" });
+  check("filtra por fechas", ranged.body?.weights?.length === 1 && ranged.body.weights[0].dateKey === "2026-01-20", ranged.body?.weights);
+
+  const byQr = await ask({ qr: "vl-7" });
+  check("busca por QR escrito en minúsculas", byQr.status === 200 && byQr.body?.worker?.name === "LUCIA CONSULTA" && byQr.body?.weights?.length === 2, byQr.body);
+  check("por QR el RUT va parcial", byQr.body?.worker?.rut === "14.141.***-4", byQr.body?.worker?.rut);
+
+  const byLegal = await ask({ rut: "16161616-6" });
+  const byId = await ask({ rut: "15151515-B" });
+  check(
+    "encuentra la ficha por su RUT legal, con los pesajes de sus dos RUT",
+    byLegal.body?.worker?.name === "TOMAS CONSULTA" && byLegal.body?.weights?.length === 2,
+    byLegal.body,
+  );
+  check("y por el id de la ficha", byId.body?.worker?.name === "TOMAS CONSULTA" && byId.body?.weights?.length === 2, byId.body);
+
+  const unknown = await ask({ rut: "19191919-1" });
+  check("un RUT sin ficha da 404", unknown.status === 404 && unknown.body?.error === "notFound", { status: unknown.status, body: unknown.body });
+  const bad = [];
+  for (const params of [{ rut: "abc" }, { qr: "VL7" }, { rut: "14141414-4", from: "ayer" }, {}]) bad.push(await ask(params));
+  check("una consulta que no se entiende da 400", bad.every((r) => r.status === 400 && r.body?.error === "badRequest"), bad.map((r) => r.status));
+  const post = await ask({ leaders: "1" }, { method: "POST" });
+  check("solo acepta GET", post.status === 405, post.status);
+
+  const leaders = await ask({ leaders: "1" });
+  check(
+    "lista los líderes habilitados",
+    leaders.body?.leaders?.includes("LIDER CONSULTA") && !leaders.body.leaders.includes("LIDER VIEJO"),
+    leaders.body,
+  );
+  const group = await ask({ leader: "lider consulta" });
+  const member = Object.fromEntries((group.body?.workers || []).map((w) => [w.name, w]));
+  check(
+    "el grupo trae a quien está y a quien estuvo, como sea que se escribió el líder",
+    group.body?.workers?.length === 3 &&
+      member["LUCIA CONSULTA"]?.status === "active" &&
+      member["PEDRO CONSULTA"]?.status === "active" &&
+      member["TOMAS CONSULTA"]?.status === "past",
+    group.body,
+  );
+  check(
+    "en el grupo el RUT va parcial y no trae nada más",
+    group.body?.workers?.every((w) => Object.keys(w).sort().join() === "name,rut,status") && member["TOMAS CONSULTA"]?.rut === "16.161.***-6",
+    group.body?.workers,
+  );
+  const disabled = await ask({ leader: "LIDER VIEJO" });
+  check("el grupo de un líder deshabilitado da 404", disabled.status === 404, disabled.status);
+
+  // El emulador abre CORS a cualquier sitio (`enableCors`), así que la lista
+  // de sitios se prueba aparte.
+  const fromViewer = await ask({ leaders: "1" }, { headers: { Origin: "https://serviciosagricolashp.github.io" } });
+  check(
+    "responde CORS al visor",
+    fromViewer.headers.get("access-control-allow-origin") === "https://serviciosagricolashp.github.io",
+    fromViewer.headers.get("access-control-allow-origin"),
+  );
+  const allows = (origin) => LOOKUP_ORIGINS.some((o) => (o instanceof RegExp ? o.test(origin) : o === origin));
+  check(
+    "CORS deja al visor y al servidor local, no a otro sitio",
+    allows("https://serviciosagricolashp.github.io") &&
+      allows("http://localhost:5173") &&
+      allows("http://127.0.0.1:4173") &&
+      !allows("https://otro.example") &&
+      !allows("http://localhost.otro.example") &&
+      !allows("https://serviciosagricolashp.github.io.otro.example"),
+  );
+
+  await cards.doc("14141414-4").update({ name: "LUCIA CAMBIADA" });
+  const again = await ask({ rut: "14.141.414-4" });
+  check("la misma consulta sale de la memoria durante un minuto", again.body?.worker?.name === "LUCIA CONSULTA", again.body?.worker);
+
+  const burst = [];
+  for (let i = 0; i <= CLIENT_LIMIT.limit; i += 1) {
+    burst.push((await ask({ leaders: "1" }, { headers: { "X-Forwarded-For": "203.0.113.7" } })).status);
+  }
+  check("una IP que pasa su tope recibe 429", burst[0] === 200 && burst.at(-1) === 429, burst.join(","));
 }
 
 console.log("");

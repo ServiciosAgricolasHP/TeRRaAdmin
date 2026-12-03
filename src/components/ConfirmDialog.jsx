@@ -3,7 +3,8 @@ import Modal from "./Modal";
 import { ProgressBar } from "./ProgressBar";
 
 // `progress` ({ label, done, total }) muestra la barra de avance mientras
-// `busy`, para una confirmación que dispara algo largo.
+// `busy`, para una confirmación que dispara algo largo. Mientras `busy`, el ✕,
+// Escape y el clic afuera no la cierran.
 export default function ConfirmDialog({ open, title = "Confirmar", message, onConfirm, onCancel, confirmLabel = "Confirmar", cancelLabel = "Cancelar", danger = false, busy = false, progress = null }) {
   // Enter confirma, salvo con el foco en uno de los botones del diálogo: ahí
   // Enter hace el clic de ese botón (en "Cancelar", cancela).
@@ -22,7 +23,7 @@ export default function ConfirmDialog({ open, title = "Confirmar", message, onCo
   return (
     <Modal
       open={open}
-      onClose={onCancel}
+      onClose={() => !busy && onCancel?.()}
       title={title}
       size="sm"
       footer={

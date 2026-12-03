@@ -10,6 +10,9 @@
 // callable necesitaría. Las restricciones de plataforma están en AGENTS.md
 // (Despliegue).
 //
+// La única función que se llama por HTTP es `harvestLookup`, la consulta
+// pública de los visores de la cosecha, al final de este archivo.
+//
 // === Autorización ===
 //
 // La decide la regla de Firestore sobre quién puede crear un doc en
@@ -19,6 +22,7 @@
 
 import { randomBytes } from "node:crypto";
 import { onDocumentCreated, onDocumentWritten } from "firebase-functions/v2/firestore";
+import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions/v2";
@@ -31,6 +35,7 @@ import { publishPortal, unpublishPortal } from "./portal.js";
 import { backupDownloadLink, runBackup } from "./backup.js";
 import { applyAccessClaim } from "./access.js";
 import { applyHarvestWorker, rebuildHarvestWorkers, touchesHarvestData } from "./harvestWorkers.js";
+import { createHarvestLookup, LOOKUP_ORIGINS } from "./harvestLookup.js";
 
 // La base NO se llama `(default)`: es `hpdatabase`. Un trigger que no la
 // declara queda suscrito a una base que no existe y nunca dispara, sin dar
@@ -333,6 +338,27 @@ export const syncHarvestWorker = onDocumentWritten(
     const result = await applyHarvestWorker(db, id, before);
     logger.info("syncHarvestWorker", { id, ...result });
   },
+);
+
+// La consulta pública de los visores de la cosecha (`./harvestLookup.js`). Es
+// la única función HTTP: va como `invoker: "private"`, para que el deploy no
+// intente el binding `allUsers` que la org policy prohíbe, y su servicio de
+// Cloud Run tiene apagada la revisión de invoker, que la deja abierta (ver
+// functions/README.md). Pocas instancias, con varias consultas cada una: así
+// sus topes en memoria valen para casi todo el tráfico, y un abuso no
+// multiplica el costo.
+export const harvestLookup = onRequest(
+  {
+    region: REGION,
+    invoker: "private",
+    cors: LOOKUP_ORIGINS,
+    cpu: 1,
+    memory: "512MiB",
+    concurrency: 20,
+    maxInstances: 2,
+    timeoutSeconds: 30,
+  },
+  createHarvestLookup(db),
 );
 
 // Aviso diario de los vencimientos de Cheques y pagos (`./commitments.js`).

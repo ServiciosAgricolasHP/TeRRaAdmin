@@ -98,7 +98,7 @@ el id/workerId, nunca el campo `rut`.
 | `birthDate` | string (YYYY-MM-DD)? | |
 | `pensionFund` | string? | nombre de la AFP |
 | `healthInsurance` | string? | "Fonasa" o el nombre de la Isapre |
-| `updatedAt` | timestamp | lo pone el servicio en cada escritura de TeRRa. La lista de trabajadores del navegador se pone al día con él (`listWorkers`, `services/workersService.js`). Lo que se escribe sin él (el escáner, si vuelve a usarse, o una edición a mano en la consola de Firebase) entra con la carga completa, cada 30 días; un alta o una eliminación hecha en otro equipo, con el conteo de la siguiente puesta al día |
+| `updatedAt` | timestamp | lo pone el servicio en cada escritura de TeRRa. La lista de trabajadores del navegador se pone al día con él (`listWorkers`, `services/workersService.js`). El escáner con sesión también lo pone, con `updatedBy`. Lo que se escribe sin él (un escáner de una versión anterior, o una edición a mano en la consola de Firebase) entra con la carga completa, cada 30 días; un alta o una eliminación hecha en otro equipo, con el conteo de la siguiente puesta al día |
 
 **Búsqueda**: `findWorkerByRut()` resuelve por **las dos vías** — primero el docId, y si no hay, por el campo `rut`. Un rut que se escribió en otro documento (`workday.workerRut`, `harvestWeights.rut`, items de nómina) puede ser cualquiera de los dos según cuándo se creó, así que buscar solo por docId pierde a los que corrigieron su cédula. Quien necesite **escribir** contra el trabajador encontrado tiene que usar el `.id` del doc devuelto, nunca el rut con el que buscó.
 
@@ -644,9 +644,9 @@ Cargar a mano acepta **varios pesajes de una**: el trabajador, la fecha, el pref
 
 **El día de cosecha y el momento de creación son dos campos distintos.** `dateKey` es el día de TRABAJO (`YYYY-MM-DD`, horario chileno) y es lo único que define a qué día pertenece la producción — por eso una carga a mano de ayer cae donde corresponde. `dateInsert` es cuándo se creó el registro, y sirve solo para **ordenar los pesajes dentro de un día**: la app de scan deriva de ahí el "N° de pesaje del día" al leer, en vez de guardarlo al escribir (un correlativo asignado al escribir necesitaría conocer los pesajes que otro teléfono creó offline y todavía no subió).
 
-Los dos pueden no coincidir, y está bien: un pesaje cargado a mano el jueves para el martes tiene `dateKey` del martes y `dateInsert` del jueves. El docId es autoId aleatorio, así que **sin `dateInsert` no hay orden posible** — por eso la carga manual de TeRRa también lo escribe. `createdAt`/`updatedAt` los pone el servicio base y son auditoría, no contrato con el scan.
+Los dos pueden no coincidir, y está bien: un pesaje cargado a mano el jueves para el martes tiene `dateKey` del martes y `dateInsert` del jueves. El docId es autoId aleatorio, así que **sin `dateInsert` no hay orden posible** — por eso la carga manual de TeRRa también lo escribe. `createdAt` lo pone el servicio base. `updatedAt` lo ponen el servicio base y el escáner: las copias de los días en cada teléfono se ponen al día con él (consulta por `prefix`, `dateKey` y `updatedAt`, con su índice compuesto).
 
-Esta colección también la lee el visor externo **cosechasAgrofrutos** (junto con `qrPrefixes` y `catalogs`): es contrato público, no se cambia su forma sin migrar a ese consumidor.
+Esta colección también la lee la consulta pública `harvestLookup` (`functions/harvestLookup.js`), que le contesta al visor externo **cosechasAgrofrutos** con `rut`, `dateKey`, `prefix`, `amount`, `weightProcess`, `weightType` y `paid` de cada pesaje: un cambio en uno de esos campos se lleva también a la función.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId (lo pone la app de scan) |
@@ -663,10 +663,12 @@ Esta colección también la lee el visor externo **cosechasAgrofrutos** (junto c
 > Asignar un QR en **Gestión QRs** ofrece además anotar ese código en los pesajes de esa persona y ese prefijo que no tienen ninguno (manuales, o escaneados antes de que existiera el campo). Es cosmético: ningún pesaje cambia de dueño.
 >
 > **Un QR por cosecha por persona.** El prefijo *es* la cosecha, así que asignarle `XX-21` a quien tiene `XX-19` le suelta el 19 y lo devuelve al pozo — en el mismo `update`, no en dos pasos. Códigos de prefijos distintos conviven sin problema. Los pesajes que ya anotaron el código viejo **no se tocan**: siguen siendo de esa persona por `rut`, y buscar el código liberado los encuentra igual.
-| `supervisor` | string? | quién estuvo en el pesaje, como **texto libre**: la app de scan lo hace tipear y lo capitaliza, así que dos personas pueden escribirlo distinto. En una carga a mano es el alias (o correo) de quien la cargó. **No se sobrescribe al editar** — un pesaje escaneado conserva su supervisor real; quién editó está en `logs`. Para atribuir de verdad, cruzar con `deviceId` |
+| `supervisor` | string? | quién cargó el pesaje: el alias (o correo) de la cuenta con la sesión, en el escáner y en una carga a mano. Los pesajes de un escáner de una versión anterior lo traen como **texto libre** tipeado en el teléfono. **No se sobrescribe al editar** — un pesaje escaneado conserva su supervisor real; quién editó está en `logs` |
+| `createdBy` | string? | uid de la cuenta que lo cargó (escáner con sesión o carga a mano) |
+| `updatedAt` | ts? | lo ponen el escáner y TeRRa en cada escritura. Lo que llega sin él (un escáner de una versión anterior) entra en la copia del día del teléfono por el conteo |
 | `paid` | bool? | lo escribe el scan; la app admin no lo lee ni lo escribe |
 | `dateInsert` | ts | cuándo se creó el registro. **No es el día de cosecha** (eso es `dateKey`). Única forma de ordenar los pesajes de un día entre sí |
-| `deviceId` | string? | identifica el **teléfono**, no a la persona: se genera al primer uso y vive en AsyncStorage, así que una reinstalación lo cambia. Sirve para responder "¿todos estos pesajes salieron del mismo aparato?" cuando `supervisor` no alcanza |
+| `deviceId` | string? | identifica el **teléfono**, no a la persona: se genera al primer uso y vive en AsyncStorage, así que una reinstalación lo cambia. Sirve para responder "¿todos estos pesajes salieron del mismo aparato?" |
 
 ### `qrPrefixes`
 Puente entre un prefijo de QR físico y el (faena, ciclo, labor) al que hay que sincronizar sus pesajes. **DocId = el prefijo** (ej. `"HP"`). El ciclo/labor vigente se reapunta a mano cada vez que se abre un ciclo nuevo — deliberadamente semi-manual.
@@ -681,10 +683,10 @@ Puente entre un prefijo de QR físico y el (faena, ciclo, labor) al que hay que 
 | `lastSync` | `{ at, days, written }`? | última corrida de "Sincronizar" para este prefijo. `days` son los días que **realmente tenían pesajes**, no el rango elegido en el formulario: un rango de todo el mes puede haber sincronizado tres días sueltos. Solo lo escribe esa acción — editar un pesaje suelto no lo mueve, porque no sincroniza un rango. |
 | `active` | bool | |
 | `padron` | `{ [código]: { rut, name, groupLeader } }` | quién tiene cada código del prefijo, para que la app de escaneo resuelva un QR sin señal (una lectura por prefijo). `rut` es el id de la ficha y `groupLeader`, su líder vigente. Es una copia de `worker.idQr`: la pone al día la función `syncHarvestWorker` con cada escritura de una ficha que cambia sus códigos, su nombre o su líder, y "Reconstruir padrones" (job `rebuildHarvestWorkers`) la rehace entera. Una entrada puede venir sin `groupLeader`: lo suma el próximo cambio de la ficha o la reconstrucción |
-| `updatedAt` | ts | lo pone cada escritura de TeRRa y de la función del padrón |
+| `updatedAt` | ts | lo pone cada escritura de TeRRa y de la función del padrón. La copia que comparten las pantallas se pone al día con él (`listQrPrefixes`, `services/qrPrefixesList.js`); lo que un escáner de una versión anterior escribe en el padrón sin él entra con la carga completa, cada semana. El escáner guarda también su copia de los prefijos con su padrón y la pone al día con él |
 
 ### `harvestWorkers`
-La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no lee `worker` (las reglas no filtran campos, y la ficha trae la dirección, la AFP y la salud). **DocId = el de `worker`.** La escribe solo la función `syncHarvestWorker` (`functions/harvestWorkers.js`) con cada escritura de la ficha que cambia uno de estos campos; el job `rebuildHarvestWorkers` la rehace entera. Una ficha borrada o unida a otra (`mergedInto`) no tiene. Se lee con perfil.
+La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no lee `worker` (las reglas no filtran campos, y la ficha trae la dirección, la AFP y la salud). **DocId = el de `worker`.** La escribe solo la función `syncHarvestWorker` (`functions/harvestWorkers.js`) con cada escritura de la ficha que cambia uno de estos campos; el job `rebuildHarvestWorkers` la rehace entera. Una ficha borrada o unida a otra (`mergedInto`) no tiene. Se lee con perfil. La consulta pública `harvestLookup` la lee para buscar a una persona por RUT o por QR y para armar el grupo de un líder, y devuelve solo el nombre, el RUT (parcial, salvo cuando se buscó por RUT) y los códigos.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `rut` | string | el RUT actual de la ficha, o su id si no lo tiene |

@@ -2,8 +2,9 @@ import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
-import { ensureGroupLeaders, listGroupLeaders, qrPrefixesService } from "../../services";
+import { ensureGroupLeaders, listGroupLeaders } from "../../services";
 import { listEmployments } from "../../services/employmentsService";
+import { listQrPrefixes } from "../../services/qrPrefixesList";
 import { signerName } from "../../services/signer";
 import { assignGroupLeaders } from "../../services/workersService";
 import { errorText } from "../../utils/errorText";
@@ -57,7 +58,8 @@ export function usePayrollChecks({
     const [l, e, q] = await Promise.all([
       attempt(() => listGroupLeaders()),
       attempt(() => listEmployments()),
-      qrSync ? attempt(() => qrPrefixesService.list({ order: ["label", "asc"] })) : { value: null },
+      // Los prefijos, puestos al día: la última sincronización decide un aviso.
+      qrSync ? attempt(() => listQrPrefixes({ fresh: true })) : { value: null },
     ]);
     if (l.value) setLeaders(l.value);
     if (e.value) setEmployments(e.value);
