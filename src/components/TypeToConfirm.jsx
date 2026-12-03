@@ -5,8 +5,9 @@ import { ProgressBar } from "./ProgressBar";
 // Confirmación reforzada: el botón se habilita al escribir `word`, sin
 // distinguir mayúsculas. Lo que se explica va en `message` o, con más de un
 // párrafo, en `children`. `progress` (`{ label, done, total }`) se muestra
-// mientras `busy`; sin `total`, la barra queda indeterminada. `section` es la
-// del registro de lecturas, para el modal que lee datos por su cuenta.
+// mientras `busy`; sin `total`, la barra queda indeterminada. Mientras `busy`,
+// el ✕, Escape y el clic afuera no lo cierran. `section` es la del registro de
+// lecturas, para el modal que lee datos por su cuenta.
 export function TypeToConfirm({ word, title, message, children, confirmLabel, busy, progress, section, onConfirm, onCancel }) {
   const [typed, setTyped] = useState("");
   const armed = typed.trim().toUpperCase() === String(word).toUpperCase();
@@ -14,7 +15,7 @@ export function TypeToConfirm({ word, title, message, children, confirmLabel, bu
   return (
     <Modal
       open
-      onClose={onCancel}
+      onClose={() => !busy && onCancel()}
       title={title}
       size="sm"
       section={section}

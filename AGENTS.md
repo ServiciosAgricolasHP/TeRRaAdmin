@@ -269,6 +269,7 @@ Se consulta con `firebase firestore:databases:get hpdatabase`.
   - El modal no guarda la copia inicial: la arma cada formulario, con `useState(valores)` en el primer render, desde las props, o en el mismo bloque `useValuesChanged` que llena el formulario al abrir.
   - Escape cierra solo el modal de arriba, y el clic afuera cuenta solo si también empezó afuera: arrastrar una selección desde un campo hasta el fondo no cierra.
   - Conectado en las fichas y formularios de edición: trabajador (y el alta desde el selector de trabajadores), Cheques y pagos, anticipos y bonos, faena, subfaena, ciclo y labor, anotación del día, bonos, configuración del día y líderes por defecto de la grilla, vuelta, transportista, quincena, gasto informal, notas de una factura, prefijo QR, pesaje, ficha de Agenda y Cuentas, link, Libro de Precios, cuenta nueva, saludos, perfil e indicadores. En la grilla móvil del ciclo cada campo se guarda al salir de él, así que solo avisa por lo que se está escribiendo.
+- **Un modal no se cierra mientras trabaja.** Con una acción en curso, el ✕, Escape y el clic afuera no hacen nada, como el "Cancelar", que queda apagado: `onClose={() => !busy && onClose()}`. `ConfirmDialog` y `TypeToConfirm` lo hacen solos con `busy`.
 
 ### Exportar, copiar e imprimir
 
