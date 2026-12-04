@@ -2,6 +2,8 @@ import { useState } from "react";
 import { entityLabelEs } from "../../utils/auditLabels";
 import {
   birthdayLabel,
+  closeSessionsBlock,
+  devicesOf,
   isAdminRole,
   lastSeenLabel,
   passwordResetBlock,
@@ -53,7 +55,9 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
   const roleBlock = roleChangeBlock(profile, myUid);
   const suspendBlockReason = suspendBlock(profile, myUid);
   const resetBlock = passwordResetBlock(profile);
-  const reasons = isMe ? [resetBlock] : [roleBlock, suspendBlockReason, resetBlock];
+  const devices = devicesOf(profile);
+  const closeBlock = devices.length > 0 ? closeSessionsBlock(profile) : null;
+  const reasons = isMe ? [resetBlock, closeBlock] : [roleBlock, suspendBlockReason, resetBlock, closeBlock];
 
   const copyUid = async () => {
     await attempt(async () => {
@@ -103,6 +107,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
       {birthdayLabel(profile.birthday) && (
         <div className="text-xs text-[var(--color-muted)]">Cumpleaños: {birthdayLabel(profile.birthday)}</div>
       )}
+      {devices.length > 0 && <DeviceList devices={devices} />}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {!isMe && (
@@ -120,6 +125,11 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
         </ActionButton>
         <ActionButton onClick={onGreetings}>Saludos</ActionButton>
         <ActionButton onClick={onBirthday}>Cumpleaños</ActionButton>
+        {devices.length > 0 && (
+          <ActionButton onClick={() => onAction("closeSessions")} disabled={!!closeBlock} danger>
+            Cerrar sesiones
+          </ActionButton>
+        )}
       </div>
 
       {reasons.filter(Boolean).map((r) => (
@@ -127,6 +137,30 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
           {r}
         </p>
       ))}
+    </div>
+  );
+}
+
+// Los teléfonos donde la cuenta usó la app de escaneo, del más reciente al más
+// antiguo. Más de uno en los últimos días se marca: una cuenta se usa en un
+// solo teléfono a la vez.
+function DeviceList({ devices }) {
+  const recent = devices.filter((d) => d.recent).length;
+  return (
+    <div className="mt-1 text-xs text-[var(--color-muted)]">
+      <div className={recent > 1 ? "font-semibold text-[var(--color-warning)]" : undefined}>
+        Teléfonos: {recent} {recent === 1 ? "usado" : "usados"} en los últimos 30 días
+      </div>
+      <ul className="mt-0.5 space-y-0.5">
+        {devices.map((d) => (
+          <li key={d.id} className={`flex min-w-0 flex-wrap gap-x-1 ${d.recent ? "" : "opacity-60"}`}>
+            <span className="truncate font-medium text-[var(--color-text)]">{d.model}</span>
+            {d.appVersion && <span>· v{d.appVersion}</span>}
+            <span className="whitespace-nowrap">· {lastSeenLabel(d.lastSeen)}</span>
+            {d.active && <Badge tone="accent">En uso</Badge>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

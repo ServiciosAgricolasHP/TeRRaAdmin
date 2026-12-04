@@ -4,6 +4,8 @@ import {
   birthdayLabel,
   birthdayOf,
   birthdayParts,
+  closeSessionsBlock,
+  devicesOf,
   daysInMonthOf,
   isBirthdayOn,
   isValidBirthday,
@@ -223,5 +225,36 @@ describe("cumpleaños", () => {
   it("el día del cumpleaños; el 29 de febrero, el 28 en los años no bisiestos", () => {
     expect([isBirthdayOn("10-20", "2026-10-20"), isBirthdayOn("10-20", "2026-10-21"), isBirthdayOn("", "2026-10-20")]).toEqual([true, false, false]);
     expect([isBirthdayOn("02-29", "2027-02-28"), isBirthdayOn("02-29", "2028-02-28"), isBirthdayOn("02-29", "2028-02-29"), isBirthdayOn("02-29", "2100-02-28"), isBirthdayOn("02-29", "2000-02-28")]).toEqual([true, false, true, true, false]);
+  });
+});
+describe("teléfonos de la app de escaneo", () => {
+  const ts = (iso) => ({ toMillis: () => new Date(iso).getTime() });
+  const now = new Date("2026-12-04T12:00:00Z");
+  const profile = {
+    activeDevice: "b",
+    devices: {
+      a: { model: "Motorola Edge", appVersion: "1.1", lastSeenAt: ts("2026-10-01T10:00:00Z") },
+      b: { model: "Samsung SM-A566B", appVersion: "1.2", lastSeenAt: ts("2026-12-04T11:55:00Z") },
+      c: { signedInAt: ts("2026-12-01T09:00:00Z") },
+    },
+  };
+
+  it("lista del más reciente al más antiguo, con el activo y los recientes", () => {
+    const list = devicesOf(profile, now);
+    expect(list.map((d) => d.id)).toEqual(["b", "c", "a"]);
+    expect(list[0]).toMatchObject({ model: "Samsung SM-A566B", appVersion: "1.2", active: true, recent: true });
+    expect(list[1]).toMatchObject({ model: "Teléfono", active: false, recent: true });
+    expect(list[2]).toMatchObject({ active: false, recent: false });
+  });
+
+  it("sin teléfonos, una lista vacía", () => {
+    expect(devicesOf({}, now)).toEqual([]);
+    expect(devicesOf(null, now)).toEqual([]);
+  });
+
+  it("cerrar las sesiones no se repite", () => {
+    expect(closeSessionsBlock({ activeDevice: "b" })).toBeNull();
+    expect(closeSessionsBlock({})).toBeNull();
+    expect(closeSessionsBlock({ activeDevice: null })).toMatch(/ya está cerrada/);
   });
 });

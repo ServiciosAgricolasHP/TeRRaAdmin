@@ -32,6 +32,14 @@ function confirmCopy({ kind, profile }) {
           message: `${who} deja de ver los datos de TeRRa de inmediato y, al entrar, ve un aviso. Puedes reactivarla cuando quieras.`,
         };
   }
+  if (kind === "closeSessions") {
+    return {
+      title: "Cerrar sesión en todos los teléfonos",
+      label: "Cerrar sesiones",
+      danger: true,
+      message: `${who} deja de pesar en la app de escaneo en todos sus teléfonos apenas tengan señal. Lo que quede por subir sube antes de que se cierre la sesión. Para volver a usarla, se inicia sesión otra vez en un teléfono.`,
+    };
+  }
   return {
     title: "Restablecer contraseña",
     label: "Enviar correo",
@@ -47,7 +55,7 @@ export default function Users() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  // { kind: "suspend" | "reset", profile }
+  // { kind: "suspend" | "reset" | "closeSessions", profile }
   const [action, setAction] = useState(null);
   const [roleOf, setRoleOf] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -94,6 +102,10 @@ export default function Users() {
       if (kind === "reset") {
         await sendPasswordReset(profile.email);
         toast.success(`Correo enviado a ${profile.email}`);
+      } else if (kind === "closeSessions") {
+        await usersService.update(profile.id, { activeDevice: null });
+        patch(profile.id, { activeDevice: null });
+        toast.success(`${nameOf(profile)}: sesión cerrada en todos los teléfonos`);
       } else {
         const disabled = profile.disabled !== true;
         await usersService.update(profile.id, { disabled });
@@ -114,7 +126,7 @@ export default function Users() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
           <p className="text-sm text-[var(--color-muted)]">
-            Cuentas con acceso a TeRRa: rol, suspensión, contraseña, saludos y cumpleaños.
+            Cuentas con acceso a TeRRa: rol, suspensión, contraseña, saludos, cumpleaños y los teléfonos de la app de escaneo.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

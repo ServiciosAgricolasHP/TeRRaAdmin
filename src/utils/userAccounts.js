@@ -1,6 +1,8 @@
 // Cuentas de TeRRa: el perfil `users/{uid}` decide el acceso y el rol.
 // Los permisos de este archivo son los mismos que aplica `firestore.rules`.
 
+import { millisOf } from "./syncedList";
+
 export const ROLE_OPTIONS = [
   { value: "user", label: "Usuario", description: "Todo TeRRa, menos las pantallas de admin." },
   {
@@ -101,6 +103,36 @@ export function lastSeenLabel(date, now = new Date()) {
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}-${mm}-${date.getFullYear()}`;
+}
+
+// Los teléfonos donde la cuenta usó la app de escaneo (`devices` del perfil),
+// del usado más recientemente al más antiguo: `{ id, model, appVersion,
+// lastSeen, active, recent }`. `lastSeen` es un Date o null, `active` dice si
+// es el teléfono activo (`activeDevice`, el único donde se pesa con la cuenta)
+// y `recent`, si se usó en los últimos `RECENT_DEVICE_DAYS` días.
+export const RECENT_DEVICE_DAYS = 30;
+
+export function devicesOf(profile, now = new Date()) {
+  const span = RECENT_DEVICE_DAYS * 24 * 60 * 60 * 1000;
+  return Object.entries(profile?.devices || {})
+    .map(([id, d]) => {
+      const ms = millisOf(d?.lastSeenAt) || millisOf(d?.signedInAt);
+      return {
+        id,
+        model: d?.model || "Teléfono",
+        appVersion: d?.appVersion || "",
+        lastSeen: ms ? new Date(ms) : null,
+        active: profile.activeDevice === id,
+        recent: !!ms && now.getTime() - ms <= span,
+      };
+    })
+    .sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0));
+}
+
+// Por qué no se puede cerrar la sesión de la cuenta en todos los teléfonos, o
+// null. `activeDevice: null` es que ya está cerrada.
+export function closeSessionsBlock(profile) {
+  return profile?.activeDevice === null ? "La sesión ya está cerrada en todos los teléfonos." : null;
 }
 
 // Primero la cuenta propia, después los admins, los usuarios activos y las
