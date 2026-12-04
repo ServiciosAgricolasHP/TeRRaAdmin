@@ -56,8 +56,9 @@
 //      padrones y las fichas esenciales, solo a pedido de un admin.
 //  10. Que `harvestLookup` conteste por RUT (completo) y por QR (parcial) con
 //      solo lo que ve el visor de cada pesaje, nunca datos de pago, correo,
-//      quién pesó ni el padrón; que junte los pesajes del id de la ficha y de
-//      su RUT legal, filtre por fechas, liste los líderes habilitados y arme
+//      quién pesó ni el padrón; que salte los pesajes eliminados en la app de
+//      escaneo, junte los pesajes del id de la ficha y de su RUT legal, filtre
+//      por fechas, liste los líderes habilitados y arme
 //      el grupo de uno con quién está y quién estuvo, como sea que se haya
 //      escrito el líder; que rechace lo que no entiende, guarde la respuesta
 //      un minuto, responda CORS solo al visor y corte a una IP que pasa su
@@ -832,6 +833,8 @@ console.log("consulta pública de la cosecha (harvestLookup)");
   await weightDoc("15151515-B", "2026-01-06", 4);
   await weightDoc("16161616-6", "2026-01-07", 1.5);
   await weightDoc("17171717-7", "2026-01-05", 9);
+  // Uno eliminado en la app de escaneo: queda anulado y la consulta lo salta.
+  await weightDoc("14141414-4", "2026-01-21", 50, { voidedAt: Timestamp.now(), voidedBy: "uid-supervisora" });
 
   const byRut = await ask({ rut: "14.141.414-4" });
   check("busca por RUT escrito con puntos", byRut.status === 200 && byRut.body?.worker?.name === "LUCIA CONSULTA", { status: byRut.status, body: byRut.body });
@@ -841,6 +844,7 @@ console.log("consulta pública de la cosecha (harvestLookup)");
     byRut.body?.weights?.length === 2 && byRut.body.weights.every((w) => ["2026-01-05", "2026-01-20"].includes(w.dateKey)),
     byRut.body?.weights,
   );
+  check("no trae los pesajes eliminados en la app de escaneo", !byRut.body?.weights?.some((w) => w.amount === 50), byRut.body?.weights);
   check(
     "de cada pesaje, solo lo que ve el visor",
     byRut.body?.weights?.every((w) => Object.keys(w).sort().join() === "amount,dateKey,paid,prefix,weightProcess,weightType"),

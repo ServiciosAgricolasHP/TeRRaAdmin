@@ -253,6 +253,7 @@ export function WeightsExplorer({ prefixes, jobById }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-[var(--color-muted)]">
             {busy ? "Leyendo…" : `${fmt(view.count)} pesajes · ${view.workersCount} trabajadores · ${view.daysCount} días`}
+            {!busy && view.voided > 0 ? ` · ${fmt(view.voided)} eliminado(s) en el escáner` : ""}
             {!busy && fetchedAt ? ` · ${agoLabel(fetchedAt)}` : ""}
             {!busy && isAdmin && reads != null ? ` ${readsLabel(reads)}` : ""}
           </span>

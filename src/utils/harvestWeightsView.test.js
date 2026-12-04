@@ -60,6 +60,15 @@ describe("weightsView", () => {
     ]);
   });
 
+  it("no muestra ni suma los eliminados en la app de escaneo, y los cuenta", () => {
+    const withVoided = [...weights, { id: "v1", rut: "w1", dateKey: "2026-10-01", prefix: "P1", amount: 50, weightProcess: 0, weightType: 0, voidedAt: { seconds: 1 } }];
+    const v = weightsView(withVoided, base);
+    expect(v.count).toBe(4);
+    expect(v.voided).toBe(1);
+    expect(v.detail.map((d) => d.id)).not.toContain("v1");
+    expect(v.comboList[0].qty).toBe(14);
+  });
+
   it("filtra por prefijo", () => {
     const v = weightsView(weights, { ...base, prefixFilter: "P2" });
     expect(v.detail.map((d) => d.id)).toEqual(["p3"]);

@@ -6,6 +6,8 @@ import { writeWorkdays } from "./workdayBatches";
 import { logAction } from "./logger";
 import { comboKey, mapHarvestCodes, workdayDocId, getDayCombos } from "../utils/cosechaCombos";
 import { workerByRutResolver } from "../utils/workerRut";
+import { liveHarvestWeights, staleHarvestWorkdays } from "../utils/harvestSync";
+import { listCycleWorkdays } from "./workdayCycles";
 
 // Una jornada es el agregado de (trabajador × día × combo). Al guardar un
 // pesaje se conocen las claves afectadas —la de antes y la de después—, así
@@ -32,7 +34,7 @@ async function syncWorkdayKeys(prefixDoc, target, keys) {
     const weights = await harvestWeightsService.list({
       wheres: [["prefix", "==", prefixDoc.id], ["dateKey", ">=", date], ["dateKey", "<=", date]],
     });
-    for (const w of weights) {
+    for (const w of liveHarvestWeights(weights)) {
       if (!w.rut || !w.dateKey) continue;
       const { x, y } = mapHarvestCodes(prefixDoc, w);
       const gk = `${w.rut}__${w.dateKey}__${comboKey(x, y)}`;
@@ -156,12 +158,16 @@ export async function mirrorWeightToWorkdays(prefixes, keys) {
 //   que no está ahí, como uno que el escáner creó hoy, se busca aparte.
 // - Agrega al ciclo los días y a la labor las personas que faltan, para que
 //   las jornadas se vean en la grilla.
+// - Los pesajes eliminados en la app de escaneo (`voidedAt`) no cuentan.
 // - Lee cada jornada por su id, en tandas de 25: una que ya está en una
 //   nómina no se toca.
+// - Borra las jornadas que escribió antes en el rango y que quedaron sin
+//   pesajes, salvo las liquidadas, que van con las bloqueadas.
 // - Escribe las jornadas en lotes y deja un solo registro, `harvestSync`.
 //
 // `onProgress({ stage, done, total })`: "cycle", "weights", "workers",
-// "attach", "check" y "write" (estas dos, con `done` y `total`), y "save".
+// "attach", "check", "stale" y "write" ("check" y "write", con `done` y
+// `total`), y "save".
 export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = () => {} }) {
   onProgress({ stage: "cycle" });
   const fresh = prefix.cycleId ? await cyclesService.getById(prefix.cycleId) : null;
@@ -178,7 +184,7 @@ export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = (
   // Sin `qualityMap`/`containerMap` el mapeo es identidad: los catálogos usan
   // la misma numeración que la app de escaneo.
   const groups = new Map();
-  for (const w of weights) {
+  for (const w of liveHarvestWeights(weights)) {
     if (!w.rut || !w.dateKey) continue;
     const { x, y } = mapHarvestCodes(prefix, w);
     const ck = comboKey(x, y);
@@ -237,6 +243,30 @@ export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = (
   }
   const blocked = keys.filter((k) => existing.get(k.docId)?.payrollId).map((k) => `${k.g.rut} · ${k.g.dateKey}`);
 
+  // Las jornadas que esta sincronización escribió antes en el rango y que ya
+  // no salen de ningún grupo: sus pesajes se eliminaron en la app de escaneo o
+  // cambiaron de calidad o envase. Salen de la copia del ciclo que comparte
+  // con Nómina (`listCycleWorkdays`) y se vuelven a leer por su id antes de
+  // borrarlas: una ya liquidada no se toca.
+  onProgress({ stage: "stale" });
+  const staleIds = staleHarvestWorkdays(await listCycleWorkdays([fresh.id], { fresh: true }), {
+    prefix: prefix.id,
+    laborId: labor.id,
+    from: dateFrom,
+    to: dateTo,
+    keep: new Set(keys.map((k) => k.docId)),
+  });
+  const deletes = [];
+  for (let i = 0; i < staleIds.length; i += 25) {
+    const part = staleIds.slice(i, i + 25);
+    const docs = await Promise.all(part.map((id) => workdaysService.getById(id)));
+    docs.forEach((d, j) => {
+      if (!d) return;
+      if (d.payrollId) blocked.push(`${d.workerRut} · ${d.date}`);
+      else deletes.push(part[j]);
+    });
+  }
+
   const zeroPriceDays = new Set();
   const sets = [];
   for (const { g, docId } of keys) {
@@ -265,8 +295,8 @@ export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = (
       },
     });
   }
-  onProgress({ stage: "write", done: 0, total: sets.length });
-  await writeWorkdays({ sets, onProgress: (done, total) => onProgress({ stage: "write", done, total }) });
+  onProgress({ stage: "write", done: 0, total: sets.length + deletes.length });
+  await writeWorkdays({ sets, deletes, onProgress: (done, total) => onProgress({ stage: "write", done, total }) });
 
   onProgress({ stage: "save" });
   await qrPrefixesService.update(prefix.id, {
@@ -276,6 +306,7 @@ export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = (
     weightsRead: weights.length,
     groups: groups.size,
     written: sets.length,
+    removed: deletes.length,
     daysAdded,
     workersAdded: workersToAdd.length,
     unknownRuts,
@@ -292,6 +323,7 @@ export async function syncPrefixRange({ prefix, dateFrom, dateTo, onProgress = (
       from: dateFrom,
       to: dateTo,
       written: result.written,
+      removed: result.removed,
       blocked: blocked.length,
       daysAdded,
       workersAdded: result.workersAdded,
