@@ -732,6 +732,8 @@ Perfil de cada cuenta: acceso, rol y preferencias. **DocId = uid de Auth.** Se c
 | `greetings` | `{ [slot]: string }`? | saludos personalizados por ranura (`GREETING_SLOTS` en `utils/greetings.js`); los edita un admin desde Usuarios. Texto vacío = sin saludo |
 | `faenaLayout` | `{ groups, faenaGroup, faenaColor }` | layout de la pantalla Faenas |
 | `faenaLayoutUpdatedAt` | ts | |
+| `devices` | `{ [deviceId]: { model, appVersion, signedInAt, lastSeenAt } }`? | los teléfonos donde la cuenta usó la app de escaneo, con el mismo `deviceId` que anota cada pesaje. Los escribe la propia cuenta desde la app: `signedInAt` al iniciar sesión y `lastSeenAt` al abrirla y, con la app abierta, al volver a ella, como mucho una vez cada 30 minutos. Usuarios los muestra en la tarjeta de la cuenta |
+| `activeDevice` | string \| null? | el `deviceId` del único teléfono donde se pesa con la cuenta: el último donde inició sesión. Un teléfono que ve otro, o `null`, sube lo que le queda por subir y cierra la sesión. `null` lo pone un admin desde Usuarios ("Cerrar sesiones"); sin el campo, el primer teléfono que abre la app lo toma |
 | `createdAt`, `createdBy` | ts?, string? | los escribe el job `createUser` al crear el perfil desde Usuarios; un perfil creado en la consola no los tiene |
 
 ### `functionJobs`

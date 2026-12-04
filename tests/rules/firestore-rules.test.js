@@ -185,6 +185,28 @@ describe("perfiles (users)", () => {
     );
   });
 
+  it("la app de escaneo anota los teléfonos de la propia cuenta y el activo", async () => {
+    const db = as("harv1");
+    await assertSucceeds(
+      updateDoc(doc(db, "users/harv1"), {
+        activeDevice: "dev-1",
+        "devices.dev-1": { model: "Samsung SM-A566B", appVersion: "1.2", signedInAt: serverTimestamp(), lastSeenAt: serverTimestamp() },
+      }),
+    );
+    await assertSucceeds(updateDoc(doc(db, "users/harv1"), { "devices.dev-1.lastSeenAt": serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, "users/harv1"), { activeDevice: null }));
+    await assertFails(updateDoc(doc(db, "users/harv1"), { devices: "dev-1" }));
+    await assertFails(updateDoc(doc(as("sup1"), "users/harv1"), { activeDevice: "dev-2" }));
+  });
+
+  it("el admin cierra la sesión de una cuenta en todos los teléfonos", async () => {
+    const admin = as("admin1");
+    await assertSucceeds(updateDoc(doc(admin, "users/harv1"), { activeDevice: null, ...stamp("admin1") }));
+    await assertFails(updateDoc(doc(admin, "users/harv1"), { activeDevice: "dev-9", ...stamp("admin1") }));
+    await assertFails(updateDoc(doc(admin, "users/harv1"), { "devices.dev-1": null, ...stamp("admin1") }));
+    await assertFails(updateDoc(doc(as("sup1"), "users/harv1"), { activeDevice: null, ...stamp("sup1") }));
+  });
+
   it("el cumpleaños lo carga un admin, como MM-DD o vacío", async () => {
     const admin = as("admin1");
     await assertSucceeds(updateDoc(doc(admin, "users/sup1"), { birthday: "12-31", ...stamp("admin1") }));
