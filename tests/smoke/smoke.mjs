@@ -175,6 +175,14 @@ const FLOWS = [
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
       await page.waitForTimeout(800);
       await closeTop(page, summary);
+      // La ficha, con sus datos bancarios.
+      await seen(page.getByText("Transportes Ríos Ltda."))
+        .locator("xpath=ancestor::*[@role='button'][1]")
+        .getByRole("button", { name: "Editar", exact: true })
+        .click();
+      const edit = modal(page, "Editar transportista");
+      await edit.getByText("Datos bancarios").waitFor();
+      await closeTop(page, edit);
     },
   },
   {

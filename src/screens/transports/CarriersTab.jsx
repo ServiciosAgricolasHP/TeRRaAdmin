@@ -10,6 +10,7 @@ import { unpricedTripsByCarrier } from "../../utils/unpricedTrips";
 import { attempt } from "../../utils/attempt";
 import { paymentSplit } from "./fortnights";
 import { errorText } from "../../utils/errorText";
+import { carrierBankLine, carrierBankText } from "../../utils/carrierBank";
 
 // ============================================================
 // PESTAÑA TRANSPORTISTAS
@@ -116,6 +117,13 @@ export function CarriersTab({ onViewTrips }) {
     });
     return arr;
   }, [carriers, showInactive, typeFilter, sortBy, metricsByCarrier]);
+
+  // Los datos bancarios como para pegarlos en la transferencia.
+  const copyBank = async (c) => {
+    const { error: err } = await attempt(() => navigator.clipboard.writeText(carrierBankText(c.bank, c.name)));
+    if (err) toast.error("No se pudieron copiar los datos bancarios");
+    else toast.success(`Datos bancarios de ${c.alias} copiados`);
+  };
 
   const handleSave = async (data) => {
     if (edit && edit !== "new") {
@@ -281,6 +289,25 @@ export function CarriersTab({ onViewTrips }) {
                     </div>
                   )}
 
+                  {c.bank ? (
+                    <div className="mt-1 truncate text-[10px] text-[var(--color-muted)]" title={carrierBankText(c.bank, c.name)}>
+                      🏦 {carrierBankLine(c.bank)}
+                    </div>
+                  ) : (
+                    !isOwn && !isInactive && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEdit(c);
+                        }}
+                        className="mt-1 min-h-[32px] text-[11px] text-[var(--color-accent)] hover:underline"
+                      >
+                        🏦 Agregar datos bancarios
+                      </button>
+                    )
+                  )}
+
                   <div className="mt-2 flex flex-wrap gap-1 text-[10px]">
                     {(c.vehicles || []).map((v) => (
                       <span key={v.alias} className="inline-flex items-center gap-0.5 rounded bg-[var(--color-surface-2)] px-1.5 py-0.5">
@@ -309,6 +336,15 @@ export function CarriersTab({ onViewTrips }) {
                     >
                       🚚 Vueltas
                     </button>
+                    {c.bank && (
+                      <button
+                        onClick={() => copyBank(c)}
+                        className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+                        title="Copiar los datos bancarios para la transferencia"
+                      >
+                        📋 Datos
+                      </button>
+                    )}
                     <button
                       onClick={() => setEdit(c)}
                       className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"

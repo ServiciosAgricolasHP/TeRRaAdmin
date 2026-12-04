@@ -360,6 +360,7 @@ Transportistas (propios o contratados).
 | `defaultRate` | number | |
 | `vehicles` | `[{alias, plate?, capacity?, notes?}]` | |
 | `notes` | string? | |
+| `bank` | `{ holderRut, holderName, bankCode, accountType, accountNumber, email }` \| null | a quién se le transfiere: RUT del titular sin puntos, banco y tipo de cuenta con los códigos de `utils/banks.js` (`accountType` number, como en `worker.bankDetails`), número y correo para el aviso. Sin titular, se transfiere a nombre del transportista. `null` = sin datos bancarios. Se edita en la ficha del transportista (`cleanCarrierBank`, `utils/carrierBank.js`) |
 | `active` | bool | soft delete |
 | `createdAt/By`, `updatedAt/By` | ts, string | toda escritura de TeRRa pone `updatedAt`, también desactivar y reactivar. La copia que comparten las pantallas se pone al día con él (`carriersService.listAll`) |
 
