@@ -14,6 +14,7 @@ const STAGE_LABELS = {
   workers: "Buscando trabajadores…",
   attach: "Agregando días y trabajadores al ciclo…",
   check: "Revisando jornadas ya liquidadas…",
+  stale: "Buscando jornadas que quedaron sin pesajes…",
   write: "Escribiendo jornadas…",
   save: "Guardando el resultado…",
 };
@@ -37,7 +38,10 @@ export function SyncModal({ prefix, cycle, onClose, onSynced }) {
     if (err) toast.error("No se pudo sincronizar: " + errorText(err));
     if (value) {
       setResult(value);
-      toast.success(`Sincronizado: ${value.written} jornada(s) actualizadas desde ${value.weightsRead} pesaje(s)`);
+      toast.success(
+        `Sincronizado: ${value.written} jornada(s) actualizadas desde ${value.weightsRead} pesaje(s)` +
+          (value.removed ? ` · ${value.removed} sin pesajes, eliminada(s)` : ""),
+      );
       onSynced?.();
     }
     setBusy(false);
@@ -82,6 +86,7 @@ export function SyncModal({ prefix, cycle, onClose, onSynced }) {
             <div>Pesajes leídos: {result.weightsRead}</div>
             <div>Combinaciones trabajador/día: {result.groups}</div>
             <div>Jornadas escritas: {result.written}</div>
+            {result.removed > 0 && <div>Jornadas sin pesajes, eliminadas: {result.removed}</div>}
             {result.daysAdded.length > 0 && (
               <div>Días agregados al ciclo: {result.daysAdded.length} ({result.daysAdded.join(", ")})</div>
             )}

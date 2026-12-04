@@ -647,6 +647,8 @@ Cargar a mano acepta **varios pesajes de una**: el trabajador, la fecha, el pref
 Los dos pueden no coincidir, y está bien: un pesaje cargado a mano el jueves para el martes tiene `dateKey` del martes y `dateInsert` del jueves. El docId es autoId aleatorio, así que **sin `dateInsert` no hay orden posible** — por eso la carga manual de TeRRa también lo escribe. `createdAt` lo pone el servicio base. `updatedAt` lo ponen el servicio base y el escáner: las copias de los días en cada teléfono se ponen al día con él (consulta por `prefix`, `dateKey` y `updatedAt`, con su índice compuesto).
 
 Esta colección también la lee la consulta pública `harvestLookup` (`functions/harvestLookup.js`), que le contesta al visor externo **cosechasAgrofrutos** con `rut`, `dateKey`, `prefix`, `amount`, `weightProcess`, `weightType` y `paid` de cada pesaje: un cambio en uno de esos campos se lleva también a la función.
+
+**Un pesaje eliminado en la app de escaneo queda anulado, no se borra**: lleva `voidedAt`, `voidedBy` y `voidedByName`, y la supervisora lo ve como "eliminado". La sincronización hacia `workdays`, el explorador de Pesajes QR (que solo cuenta cuántos hay) y `harvestLookup` lo saltan (`isVoidedWeight`, `utils/harvestSync.js`). Restaurarlo le quita los tres campos. Una corrección desde el escáner escribe solo lo que cambia (`amount`, `weightProcess`, `weightType`), con `previous`, `updatedBy`, `updatedByName` y `editId`, y conserva `supervisor` y `createdBy`.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId (lo pone la app de scan) |
@@ -669,6 +671,10 @@ Esta colección también la lee la consulta pública `harvestLookup` (`functions
 | `paid` | bool? | lo escribe el scan; la app admin no lo lee ni lo escribe |
 | `dateInsert` | ts | cuándo se creó el registro. **No es el día de cosecha** (eso es `dateKey`). Única forma de ordenar los pesajes de un día entre sí |
 | `deviceId` | string? | identifica el **teléfono**, no a la persona: se genera al primer uso y vive en AsyncStorage, así que una reinstalación lo cambia. Sirve para responder "¿todos estos pesajes salieron del mismo aparato?" |
+| `voidedAt`, `voidedBy`, `voidedByName` | ts?, string?, string? | el pesaje se eliminó en la app de escaneo: cuándo, el uid y el alias (o correo) de la cuenta. Con `voidedAt` el pesaje no cuenta en ningún lado |
+| `updatedBy`, `updatedByName` | string?, string? | uid y alias (o correo) de la cuenta que lo corrigió o eliminó en la app de escaneo |
+| `previous` | map? | lo que tenían `amount`, `weightProcess` o `weightType` antes de la última corrección desde el escáner, solo con los campos que cambió |
+| `editId` | string? | id de la última corrección desde el escáner: con él el teléfono sabe que llegó al servidor |
 
 ### `qrPrefixes`
 Puente entre un prefijo de QR físico y el (faena, ciclo, labor) al que hay que sincronizar sus pesajes. **DocId = el prefijo** (ej. `"HP"`). El ciclo/labor vigente se reapunta a mano cada vez que se abre un ciclo nuevo — deliberadamente semi-manual.
@@ -1098,7 +1104,7 @@ erDiagram
 - **transport.paymentId ↔ transportPayment.tripIds**: misma idea de tag bidireccional para transportistas. Lo mismo un nivel más arriba con **transportPayment.payrollId ↔ transportPayroll.paymentIds**.
 - **Totales denormalizados (transporte)**: `transportPayments.total` y `transportPayrolls.total` son sumas guardadas, no calculadas al leer. El detalle imprimible suma las vueltas **en vivo**, mientras que el Balance de quincenas y la tarjeta de la quincena leen el campo — si divergen, es que algo escribió una vuelta sin propagar hacia arriba. La propagación vive en `transportsService.js` (`recalcPaymentTotal` → `recalcFortnightTotal`), disparada desde `tripsService.create/update/remove`, **no en las pantallas**. Los docs con `status: "paid"` quedan congelados y no se recalculan.
 - **advance.amountPaid ↔ advance.payments[]**: `amountPaid` es la suma de `payments[]` y el `status` se deriva de comparar contra `amount`. Revertir una nómina filtra de `payments[]` las entradas de esa nómina y recalcula ambos — por eso el array no queda ordenado por fecha.
-- **qrPrefix → harvestWeights → workdays**: los pesajes los escribe una app externa contra un prefijo de QR; el prefijo dice a qué (ciclo, labor) sincronizarlos. La sincronización agrupa por (trabajador, día, combo) y escribe/actualiza `workdays` — flujo de una sola dirección. La app admin escribe `harvestWeights` solo por la vía manual de Cosecha QR → Pesajes, que no dispara la sincronización: queda a cargo del operador.
+- **qrPrefix → harvestWeights → workdays**: los pesajes los escribe una app externa contra un prefijo de QR; el prefijo dice a qué (ciclo, labor) sincronizarlos. La sincronización agrupa por (trabajador, día, combo), sin los pesajes anulados, y escribe/actualiza `workdays`; borra las jornadas que escribió en el rango y quedaron sin pesajes, salvo las ya liquidadas — flujo de una sola dirección. La app admin escribe `harvestWeights` solo por la vía manual de Cosecha QR → Pesajes, que no dispara la sincronización: queda a cargo del operador.
 - **costCenter → informalExpenses**: gastos sin respaldo tributario, deliberadamente separados de `dteDocuments` para no contaminar la data fiscal.
 - **company → dteDocuments** (`companyId`): los DTE cuelgan de una empresa. El docId es **determinístico** (no autoId) → reimportar el mismo período es idempotente; el "replace por período" borra huérfanos y preserva `paymentStatus`/`payments` existentes.
 - **commitmentSeries → commitments** (`seriesId`): un crédito crea todas sus cuotas de una; un recurrente se extiende día a día desde `generatedUntil`. Cada vencimiento se marca pagado o anulado por separado.

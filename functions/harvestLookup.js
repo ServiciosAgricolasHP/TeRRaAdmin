@@ -28,8 +28,10 @@ const GROUP_LEADERS = "groupLeader";
 const CATALOGS = "catalogs";
 
 // Lo que ve el visor de un pesaje: el día, la faena, los kilos, la calidad y
-// el envase (con la numeración del escáner) y si ya se pagó.
+// el envase (con la numeración del escáner) y si ya se pagó. `voidedAt` se lee
+// solo para saltar los pesajes eliminados en la app de escaneo.
 const WEIGHT_FIELDS = ["dateKey", "prefix", "amount", "weightProcess", "weightType", "paid"];
+const READ_FIELDS = [...WEIGHT_FIELDS, "voidedAt"];
 export const MAX_WEIGHTS = 10_000;
 const MAX_GROUP = 3_000;
 
@@ -280,8 +282,12 @@ export function createHarvestLookup(db) {
     query = ruts.length > 1 ? query.where("rut", "in", ruts) : query.where("rut", "==", ruts[0]);
     if (from) query = query.where("dateKey", ">=", from);
     if (to) query = query.where("dateKey", "<=", to);
-    const snap = await query.select(...WEIGHT_FIELDS).limit(MAX_WEIGHTS + 1).get();
-    const weights = snap.docs.slice(0, MAX_WEIGHTS).map((doc) => weightOf(doc.data())).filter((w) => w.dateKey);
+    const snap = await query.select(...READ_FIELDS).limit(MAX_WEIGHTS + 1).get();
+    const weights = snap.docs
+      .slice(0, MAX_WEIGHTS)
+      .filter((doc) => !doc.data()?.voidedAt)
+      .map((doc) => weightOf(doc.data()))
+      .filter((w) => w.dateKey);
     return { weights, truncated: snap.size > MAX_WEIGHTS };
   }
 

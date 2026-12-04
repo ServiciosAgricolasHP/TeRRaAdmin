@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isPrefixSyncing, qrLockedLaborsOf } from "./harvestSync";
+import { isPrefixSyncing, isVoidedWeight, liveHarvestWeights, qrLockedLaborsOf, staleHarvestWorkdays } from "./harvestSync";
 
 const pfx = (over = {}) => ({ id: "HP", cycleId: "c1", laborId: "l1", label: "Huerto", ...over });
 
@@ -63,5 +63,40 @@ describe("qrLockedLaborsOf", () => {
     expect(qrLockedLaborsOf([], "c1").size).toBe(0);
     expect(qrLockedLaborsOf([pfx()], null).size).toBe(0);
     expect(qrLockedLaborsOf().size).toBe(0);
+  });
+});
+
+describe("liveHarvestWeights", () => {
+  it("salta los pesajes eliminados en el escáner", () => {
+    const weights = [{ id: "a" }, { id: "b", voidedAt: { seconds: 1 } }, { id: "c", voidedAt: null }];
+    expect(liveHarvestWeights(weights).map((w) => w.id)).toEqual(["a", "c"]);
+    expect(isVoidedWeight(weights[1])).toBe(true);
+    expect(liveHarvestWeights()).toEqual([]);
+  });
+});
+
+describe("staleHarvestWorkdays", () => {
+  const wd = (over = {}) => ({ id: "w1", harvestSynced: true, harvestPrefix: "HP", laborId: "l1", date: "2026-12-02", ...over });
+  const opts = { prefix: "HP", laborId: "l1", from: "2026-12-01", to: "2026-12-03", keep: new Set(["w1"]) };
+
+  it("devuelve las jornadas sincronizadas que quedaron sin grupo", () => {
+    expect(staleHarvestWorkdays([wd(), wd({ id: "w2" })], opts)).toEqual(["w2"]);
+  });
+
+  it("no toca jornadas de otro prefijo, otra labor, fuera del rango ni escritas a mano", () => {
+    const workdays = [
+      wd({ id: "x1", harvestPrefix: "SE" }),
+      wd({ id: "x2", laborId: "l2" }),
+      wd({ id: "x3", date: "2026-11-30" }),
+      wd({ id: "x4", date: "2026-12-04" }),
+      wd({ id: "x5", harvestSynced: false }),
+      { id: "x6", laborId: "l1", date: "2026-12-02", comboKey: "_piso" },
+    ];
+    expect(staleHarvestWorkdays(workdays, opts)).toEqual([]);
+  });
+
+  it("los bordes del rango cuentan", () => {
+    const workdays = [wd({ id: "a", date: "2026-12-01" }), wd({ id: "b", date: "2026-12-03" })];
+    expect(staleHarvestWorkdays(workdays, opts)).toEqual(["a", "b"]);
   });
 });

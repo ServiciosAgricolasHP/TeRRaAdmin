@@ -1,5 +1,6 @@
 import { comboKey, containerLabel, mapHarvestCodes, qualityLabel } from "./cosechaCombos";
 import { workerByRutResolver } from "./workerRut";
+import { isVoidedWeight } from "./harvestSync";
 
 // El explorador de pesajes de Pesajes QR: la búsqueda por QR, los totales
 // por combo calidad/envase y las agrupaciones por trabajador y por día.
@@ -37,8 +38,9 @@ export function resolveQrSearch(search, workers, weights) {
 }
 
 // Los pesajes que pasan el prefijo y la búsqueda (o el QR resuelto), con los
-// totales por combo y las agrupaciones por trabajador y por día. El prefijo se
-// filtra también acá porque la consulta puede venir sin él. Se agrupa por
+// totales por combo y las agrupaciones por trabajador y por día; `voided`
+// cuenta los eliminados en la app de escaneo, que no se muestran. El prefijo
+// se filtra también acá porque la consulta puede venir sin él. Se agrupa por
 // persona, con el RUT vigente de su ficha (`rutOf`), no por el RUT que guardó
 // el pesaje: el id, el RUT legal y uno anterior son la misma persona.
 export function weightsView(weights, { catalogs, prefixById, prefixFilter, qrMatch, rutOf, search, workerNames }) {
@@ -48,6 +50,7 @@ export function weightsView(weights, { catalogs, prefixById, prefixFilter, qrMat
   const byDay = new Map();
   const detail = [];
   let count = 0;
+  let voided = 0;
   const days = new Set();
   const ruts = new Set();
 
@@ -55,6 +58,12 @@ export function weightsView(weights, { catalogs, prefixById, prefixFilter, qrMat
     if (!w.dateKey) continue;
     const prefixId = w.prefix || "—";
     if (prefixFilter && prefixId !== prefixFilter) continue;
+    // Los eliminados en la app de escaneo no se muestran ni se suman: solo se
+    // cuentan, para decir cuántos quedaron fuera.
+    if (isVoidedWeight(w)) {
+      voided += 1;
+      continue;
+    }
 
     const rut = w.rut || "—";
     const name = workerNames.get(rut) || "";
@@ -101,6 +110,7 @@ export function weightsView(weights, { catalogs, prefixById, prefixFilter, qrMat
   return {
     comboList,
     count,
+    voided,
     daysCount: days.size,
     workersCount: ruts.size,
     byWorker: [...byWorker.values()].sort((a, b) => (a.name || a.rut).localeCompare(b.name || b.rut)),
