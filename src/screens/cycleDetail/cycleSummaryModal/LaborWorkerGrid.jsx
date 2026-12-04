@@ -13,6 +13,9 @@ import { WorkerGridTable } from "./WorkerGridTable";
 // ============================================================
 // Muestra lo mismo que la grilla de CycleDetail, de solo lectura y preparada
 // para imprimir o capturar. Tiene su propio ref y sus botones (📋 / 📥 / 🖨).
+// "Ocultar RUT" y "Ocultar montos" la dejan como asistencia para mandarla a
+// terceros: valen para lo que se ve, se copia y se imprime, y apagan el
+// 📊 XLSX, que va con RUT y montos.
 // Al imprimir, `thead { display: table-header-group }` repite el encabezado
 // en cada hoja cuando la tabla pasa de una página.
 export function LaborWorkerGrid({
@@ -37,6 +40,9 @@ export function LaborWorkerGrid({
   // la grilla, los totales y el XLSX.
   const [hiddenRuts, setHiddenRuts] = useState(() => new Set());
   const [filterOpen, setFilterOpen] = useState(false);
+  const [hideRut, setHideRut] = useState(false);
+  const [hideAmounts, setHideAmounts] = useState(false);
+  const censored = hideRut || hideAmounts;
   const workers = useMemo(
     () => allWorkers.filter((w) => !hiddenRuts.has(w.rut)),
     [allWorkers, hiddenRuts],
@@ -104,8 +110,35 @@ export function LaborWorkerGrid({
               {workers.length}/{allWorkers.length} visibles
             </span>
           )}
+          {hideAmounts && (
+            <span className="ml-2 rounded bg-[var(--color-accent-soft)] px-1.5 py-0.5 text-[10px] font-normal text-[var(--color-accent)]">
+              asistencia
+            </span>
+          )}
         </h3>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap justify-end gap-1">
+          <button
+            onClick={() => setHideRut((v) => !v)}
+            className={`rounded-md border px-2 py-1 text-xs ${
+              hideRut
+                ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                : "border-[var(--color-border)] bg-[var(--color-surface-2)] hover:bg-[var(--color-accent-soft)]"
+            }`}
+            title="Saca el RUT de cada persona de la grilla, la imagen y la impresión"
+          >
+            {hideRut ? "✓ " : ""}Ocultar RUT
+          </button>
+          <button
+            onClick={() => setHideAmounts((v) => !v)}
+            className={`rounded-md border px-2 py-1 text-xs ${
+              hideAmounts
+                ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                : "border-[var(--color-border)] bg-[var(--color-surface-2)] hover:bg-[var(--color-accent-soft)]"
+            }`}
+            title="La deja como asistencia: sin montos, pisos ni precios"
+          >
+            {hideAmounts ? "✓ " : ""}Ocultar montos
+          </button>
           <button
             onClick={() => setFilterOpen((v) => !v)}
             className={`rounded-md border px-2 py-1 text-xs ${
@@ -126,9 +159,13 @@ export function LaborWorkerGrid({
           </button>
           <button
             onClick={handleXlsx}
-            disabled={busy === "xlsx"}
+            disabled={busy === "xlsx" || censored}
             className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
-            title="Exportar a Excel (columnas numéricas listas para sumar)"
+            title={
+              censored
+                ? "El Excel va con RUT y montos: para exportarlo, vuelve a mostrarlos"
+                : "Exportar a Excel (columnas numéricas listas para sumar)"
+            }
           >
             {busy === "xlsx" ? "..." : "📊 XLSX"}
           </button>
@@ -218,6 +255,8 @@ export function LaborWorkerGrid({
               dates={dates}
               dayPrices={dayPrices}
               displayName={displayName}
+              hideAmounts={hideAmounts}
+              hideRut={hideRut}
               labor={labor}
               redDates={redDates}
               titles={titles}
@@ -276,6 +315,8 @@ export function LaborWorkerGrid({
               dates={dates}
               dayPrices={dayPrices}
               displayName={displayName}
+              hideAmounts={hideAmounts}
+              hideRut={hideRut}
               labor={labor}
               redDates={redDates}
               titles={titles}
