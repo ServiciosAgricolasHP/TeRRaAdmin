@@ -146,6 +146,16 @@ export function carrierSummaryGroups({ payments, fortnightsById = new Map(), tri
   return groups;
 }
 
+// Los grupos que se muestran: con `hidePaid`, sin las quincenas donde todos
+// los resúmenes del transportista están pagados, aunque la quincena siga
+// abierta por los de otros. Un resumen con abonos que llegan al total sigue
+// pendiente hasta que se marca pagado. Lo suelto y las vueltas sin resumen van
+// siempre.
+export function visibleCarrierGroups(groups, { hidePaid = false } = {}) {
+  if (!hidePaid) return groups;
+  return groups.filter((g) => g.kind !== "fortnight" || !g.summaries.every((s) => s.isPaid));
+}
+
 export function carrierSummaryTotals(groups) {
   return {
     total: sumOf(groups, (g) => g.total),

@@ -3,7 +3,7 @@ import Modal from "../../components/Modal";
 import { useCaptureActions } from "../../hooks/useCaptureActions";
 import { localIsoDate } from "../../utils/dates";
 import { fmtCurrency } from "../../utils/format";
-import { carrierSummaryGroups, carrierSummaryTotals } from "../../utils/carrierSummary";
+import { carrierSummaryGroups, carrierSummaryTotals, visibleCarrierGroups } from "../../utils/carrierSummary";
 import { carrierFiles } from "../../utils/transportAttachments";
 import { CarrierFilesModal } from "./carrierSummaryModal/CarrierFilesModal";
 import { useCarrierSummaryData } from "./carrierSummaryModal/useCarrierSummaryData";
@@ -39,11 +39,11 @@ const monthAgo = () => {
 // "2026-10-23" → "23-10-2026".
 const dmy = (iso) => String(iso || "").split("-").reverse().join("-");
 
-function scopeLabelOf({ includePaid, from, to }) {
-  const base = "Lo pendiente y las quincenas abiertas";
-  if (!includePaid) return base;
+function scopeLabelOf({ includePaid, from, to }, hidePaid) {
+  const hidden = hidePaid ? ", sin las quincenas ya pagadas" : "";
+  if (!includePaid) return `Lo pendiente y las quincenas abiertas${hidden}`;
   const paid = from && to ? `del ${dmy(from)} al ${dmy(to)}` : from ? `desde el ${dmy(from)}` : to ? `hasta el ${dmy(to)}` : "";
-  return `Lo pendiente, las quincenas abiertas y ${paid ? `lo pagado ${paid}` : "todo lo pagado"}`;
+  return `Lo pendiente, las quincenas abiertas y ${paid ? `lo pagado ${paid}` : "todo lo pagado"}${hidden}`;
 }
 
 const toggleClass = (on) =>
@@ -54,12 +54,16 @@ const footerButton = "rounded-md border border-[var(--color-border)] px-3 py-1.5
 // Resumen de un transportista para mirar, copiar o imprimir: sus quincenas,
 // sus resúmenes sin quincena y sus vueltas sin resumen, con lo pagado y lo
 // pendiente (`utils/carrierSummary.js`). Por defecto trae lo pendiente y las
-// quincenas abiertas; "Incluir pagados" suma lo pagado en un rango. Se monta
-// solo mientras está abierto.
+// quincenas abiertas, sin las que ya tiene pagadas; "Incluir pagados" suma lo
+// pagado en un rango y muestra esas quincenas. Cada quincena se abre para ver
+// sus vueltas, una por una o todas juntas. Se monta solo mientras está
+// abierto.
 export function CarrierSummaryModal({ carrier, onClose }) {
   const { busy, copy, download, print } = useCaptureActions();
-  const [showFortnightTrips, setShowFortnightTrips] = useState(false);
+  // Las quincenas abiertas, por la clave de su grupo.
+  const [openFortnights, setOpenFortnights] = useState(() => new Set());
   const [includePaid, setIncludePaid] = useState(false);
+  const [hidePaid, setHidePaid] = useState(true);
   const [from, setFrom] = useState(monthAgo);
   const [to, setTo] = useState(() => localIsoDate());
   const [titles, setTitles] = useState(() => loadTitles(carrier.id));
@@ -69,10 +73,23 @@ export function CarrierSummaryModal({ carrier, onClose }) {
 
   const scope = includePaid ? { includePaid, from, to } : { includePaid: false, from: "", to: "" };
   const { data, loading } = useCarrierSummaryData(carrier.id, scope);
-  const groups = useMemo(() => (data ? carrierSummaryGroups(data) : []), [data]);
+  const allGroups = useMemo(() => (data ? carrierSummaryGroups(data) : []), [data]);
+  const groups = useMemo(() => visibleCarrierGroups(allGroups, { hidePaid }), [allGroups, hidePaid]);
+  const hiddenCount = allGroups.length - groups.length;
   const totals = useMemo(() => carrierSummaryTotals(groups), [groups]);
   const files = useMemo(() => carrierFiles(data?.allPayments), [data]);
   const refs = data ? { faenaById: data.faenaById, subfaenaById: data.subfaenaById, cycleById: data.cycleById } : {};
+
+  const fortnightKeys = groups.filter((g) => g.kind === "fortnight").map((g) => g.key);
+  const allOpen = fortnightKeys.length > 0 && fortnightKeys.every((k) => openFortnights.has(k));
+  const toggleAll = () => setOpenFortnights(allOpen ? new Set() : new Set(fortnightKeys));
+  const toggleFortnight = (key) =>
+    setOpenFortnights((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const title = titles.main || DEFAULT_TITLE;
   const subtitle = titles.subtitle ?? (carrier.name || carrier.alias || "");
@@ -114,14 +131,26 @@ export function CarrierSummaryModal({ carrier, onClose }) {
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         <button
-          onClick={() => setShowFortnightTrips((v) => !v)}
-          className={toggleClass(showFortnightTrips)}
-          title="Suma las vueltas de cada quincena. Los resúmenes sin quincena y las vueltas sin resumen van siempre con sus vueltas."
+          onClick={toggleAll}
+          disabled={fortnightKeys.length === 0}
+          className={`${toggleClass(allOpen)} disabled:opacity-50`}
+          title="Abre las vueltas de todas las quincenas. Cada una se abre también por separado, tocándola en la tabla. Los resúmenes sin quincena y las vueltas sin resumen van siempre con sus vueltas."
         >
-          {showFortnightTrips ? "✓ " : ""}🚚 Detalle de quincenas
+          {allOpen ? "✓ " : ""}🚚 Detalle de quincenas
         </button>
         <button
-          onClick={() => setIncludePaid((v) => !v)}
+          onClick={() => setHidePaid((v) => !v)}
+          className={toggleClass(hidePaid)}
+          title="Deja fuera las quincenas donde todos sus resúmenes ya están pagados, aunque la quincena siga abierta"
+        >
+          {hidePaid ? "✓ " : ""}Ocultar quincenas pagadas{hidePaid && hiddenCount > 0 ? ` (${hiddenCount})` : ""}
+        </button>
+        <button
+          onClick={() => {
+            // Pedir lo pagado es para verlo: también sus quincenas.
+            if (!includePaid) setHidePaid(false);
+            setIncludePaid((v) => !v);
+          }}
           className={toggleClass(includePaid)}
           title="Suma lo ya pagado dentro de un rango de fechas"
         >
@@ -181,9 +210,11 @@ export function CarrierSummaryModal({ carrier, onClose }) {
         <div className="py-8 text-center text-sm text-[var(--color-muted)]">Cargando...</div>
       ) : groups.length === 0 ? (
         <div className="rounded-md border border-dashed border-[var(--color-border)] py-8 text-center text-sm text-[var(--color-muted)]">
-          {includePaid
-            ? "No hay nada pendiente ni pagado en ese rango."
-            : "No hay nada pendiente. Con \"Incluir pagados\" se ve lo ya pagado."}
+          {hiddenCount > 0
+            ? `No hay nada pendiente. ${hiddenCount === 1 ? "Su quincena pagada está oculta" : `Sus ${hiddenCount} quincenas pagadas están ocultas`}: se ven sin "Ocultar quincenas pagadas".`
+            : includePaid
+              ? "No hay nada pendiente ni pagado en ese rango."
+              : "No hay nada pendiente. Con \"Incluir pagados\" se ve lo ya pagado."}
         </div>
       ) : (
         <PrintableCarrierSummary
@@ -192,10 +223,11 @@ export function CarrierSummaryModal({ carrier, onClose }) {
           title={title}
           subtitle={subtitle}
           dateLine={`al ${dmy(localIsoDate())}`}
-          scopeLabel={scopeLabelOf(scope)}
+          scopeLabel={scopeLabelOf(scope, hidePaid && hiddenCount > 0)}
           groups={groups}
           totals={totals}
-          showFortnightTrips={showFortnightTrips}
+          openFortnights={openFortnights}
+          onToggleFortnight={toggleFortnight}
           refs={refs}
         />
       )}
