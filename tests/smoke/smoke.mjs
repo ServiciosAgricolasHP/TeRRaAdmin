@@ -93,6 +93,11 @@ const FLOWS = [
       await seen(page.getByRole("button", { name: "📊 Resumen ciclo" })).click();
       const summary = modal(page, /Resumen ciclo —/);
       await seen(summary.getByText("TOTAL GENERAL")).waitFor(LOAD);
+      // La grilla por trabajador como asistencia, y de vuelta completa.
+      const hideAmounts = summary.getByRole("button", { name: "Ocultar montos" }).first();
+      await hideAmounts.click();
+      await seen(summary.getByText("asistencia", { exact: true })).waitFor();
+      await hideAmounts.click();
       await summary.getByRole("button", { name: "Para cobrar", exact: true }).click();
       await page.waitForTimeout(800);
       await closeTop(page, summary);
@@ -175,6 +180,14 @@ const FLOWS = [
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
       await page.waitForTimeout(800);
       await closeTop(page, summary);
+      // La ficha, con sus datos bancarios.
+      await seen(page.getByText("Transportes Ríos Ltda."))
+        .locator("xpath=ancestor::*[@role='button'][1]")
+        .getByRole("button", { name: "Editar", exact: true })
+        .click();
+      const edit = modal(page, "Editar transportista");
+      await edit.getByText("Datos bancarios").waitFor();
+      await closeTop(page, edit);
     },
   },
   {

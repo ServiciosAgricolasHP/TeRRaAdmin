@@ -7,14 +7,20 @@ import { cellH, cell } from "./tableStyles";
 // el piso al pie. LaborWorkerGrid la dibuja en línea o dentro del Modal
 // "Ampliar"; según `expanded` hay una sola instancia montada, así el ref
 // apunta siempre a la activa.
-export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrices, displayName, labor, redDates, titles, unit, workers }) {
+//
+// `hideRut` saca el RUT de cada persona. `hideAmounts` la deja como
+// asistencia: sin montos, pisos ni precios; cada día dice la cantidad en
+// cosecha y trato, ✓ en el resto (con las horas extras en tratoHE), y el pie,
+// cuántas personas trabajaron.
+export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrices, displayName, hideAmounts, hideRut, labor, redDates, titles, unit, workers }) {
   // Sumas por columna (día) — pie de tabla.
   const dayTotals = new Map();
-  for (const d of dates) dayTotals.set(d, { qty: 0, amount: 0, jornadas: 0, overtimeHours: 0, pisoAmount: 0 });
+  for (const d of dates) dayTotals.set(d, { qty: 0, amount: 0, jornadas: 0, overtimeHours: 0, pisoAmount: 0, people: 0 });
   for (const w of workers) {
     for (const [d, c] of w.byDate.entries()) {
       const t = dayTotals.get(d);
       if (!t) continue;
+      if (c.qty || c.amount || c.pisoAmount) t.people += 1;
       t.qty += c.qty;
       t.amount += c.amount;
       t.jornadas += c.jornadas;
@@ -41,6 +47,7 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
   // día con trabajo es una) y el monto lleva "(X HE)" si hubo horas extras.
   const renderCell = (c) => {
     if (!c || (!c.qty && !c.amount && !c.pisoAmount)) return null;
+    if (hideAmounts) return attendanceCell(c);
     const lines = [];
     const t = labor?.type;
     if (c.pisoAmount > 0 && !c.qty && !c.jornadas) {
@@ -94,6 +101,24 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
     return <>{lines}</>;
   };
 
+  // La celda como asistencia: la cantidad en cosecha y trato, ✓ en el resto.
+  const attendanceCell = (c) => {
+    const t = labor?.type;
+    if ((t === "cosecha" || t === "trato") && c.qty) {
+      return (
+        <div style={{ fontWeight: 600 }}>
+          {fmtNumber(c.qty)}
+          {t === "cosecha" && containerName ? ` ${containerName.toLowerCase()}` : ""}
+        </div>
+      );
+    }
+    return (
+      <div style={{ fontWeight: 600 }}>
+        ✓{t === "tratoHE" && c.overtimeHours > 0 ? ` (${fmtNumber(c.overtimeHours)} HE)` : ""}
+      </div>
+    );
+  };
+
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
@@ -123,7 +148,7 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
                 return (
                   <th key={d} style={cellStyle}>
                     <div>{dateLabel(d)}</div>
-                    {(() => {
+                    {!hideAmounts && (() => {
                       // Precio + unidad configurado para ese día (ej. "$300/árbol",
                       // "$45/saco"). Vacío si no hay precio o si es tratoHE.
                       const priceLine = formatLaborDayPrice(labor, d, dayPrices, catalogs);
@@ -141,7 +166,9 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
               {labor?.type === "tratoHE" && (
                 <th style={{ ...cellH, textAlign: "right", background: "#7eb0d8", whiteSpace: "nowrap" }}>Total HE</th>
               )}
-              <th style={{ ...cellH, textAlign: "right", background: "#7eb0d8", whiteSpace: "nowrap" }}>Total $</th>
+              {!hideAmounts && (
+                <th style={{ ...cellH, textAlign: "right", background: "#7eb0d8", whiteSpace: "nowrap" }}>Total $</th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -149,7 +176,9 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
               <tr key={w.rut}>
                 <td style={{ ...cell, fontWeight: 600 }}>
                   <div>{w.name}</div>
-                  <div style={{ fontSize: 9, color: "#777", fontFamily: "ui-monospace, monospace" }}>{w.rut}</div>
+                  {!hideRut && (
+                    <div style={{ fontSize: 9, color: "#777", fontFamily: "ui-monospace, monospace" }}>{w.rut}</div>
+                  )}
                 </td>
                 {dates.map((d) => (
                   <td key={d} style={{ ...cell, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>
@@ -166,9 +195,11 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
                     {w.totals.overtimeHours > 0 ? `${fmtNumber(w.totals.overtimeHours)} HE` : ""}
                   </td>
                 )}
-                <td style={{ ...cell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-                  {fmtCurrency(w.totals.amount)}
-                </td>
+                {!hideAmounts && (
+                  <td style={{ ...cell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                    {fmtCurrency(w.totals.amount)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -186,6 +217,16 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
                 const amtLine = isHE && t.overtimeHours > 0
                   ? `${fmtCurrency(t.amount)} (${fmtNumber(t.overtimeHours)} HE)`
                   : fmtCurrency(t.amount);
+                if (hideAmounts) {
+                  return (
+                    <td key={d} style={{ ...cell, textAlign: "center", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>
+                      {showQty && <div>{fmtNumber(t.qty)}</div>}
+                      <div style={{ fontSize: showQty ? 9 : 11, color: "#333" }}>
+                        {t.people} {t.people === 1 ? "persona" : "personas"}
+                      </div>
+                    </td>
+                  );
+                }
                 return (
                   <td key={d} style={{ ...cell, textAlign: "center", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>
                     {showQty && <div>{fmtNumber(t.qty)}</div>}
@@ -203,11 +244,13 @@ export function WorkerGridTable({ anyPiso, catalogs, containers, dates, dayPrice
                   {grand.overtimeHours > 0 ? `${fmtNumber(grand.overtimeHours)} HE` : ""}
                 </td>
               )}
-              <td style={{ ...cell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-                {fmtCurrency(grand.amount)}
-              </td>
+              {!hideAmounts && (
+                <td style={{ ...cell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                  {fmtCurrency(grand.amount)}
+                </td>
+              )}
             </tr>
-          {anyPiso && grand.pisoAmount > 0 && (
+          {!hideAmounts && anyPiso && grand.pisoAmount > 0 && (
             <tr style={{ background: "#fce4d6" }}>
               <td style={{ ...cell, fontWeight: 700, color: "#b45309" }} colSpan={dates.length + 1}>
                 🪙 Total pisos

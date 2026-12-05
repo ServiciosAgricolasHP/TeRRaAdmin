@@ -7,6 +7,12 @@ import Select from "../../components/Select";
 import { validateVehicleAlias, CARRIER_TYPES } from "../../services/carriersService";
 import { useToast } from "../../contexts/ToastContext";
 import { errorText } from "../../utils/errorText";
+import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, CASH_BANK_CODE, rutWithoutDv } from "../../utils/banks";
+import { carrierBankError, carrierBankForm, withCuentaRut } from "../../utils/carrierBank";
+import { normalizeRut, validateRut } from "../../utils/rutUtils";
+
+const BANK_OPTIONS = BANKS.filter((b) => b.code !== CASH_BANK_CODE).map((b) => ({ value: b.code, label: b.name }));
+const ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPES.map((t) => ({ value: String(t.value), label: t.label }));
 
 export function CarrierEditModal({ open, onClose, carrier, onSave }) {
   const toast = useToast();
@@ -16,6 +22,8 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
   const [defaultRate, setDefaultRate] = useState(0);
   const [vehicles, setVehicles] = useState([]);
   const [notes, setNotes] = useState("");
+  // Datos bancarios: a quién se le transfiere (`utils/carrierBank.js`).
+  const [bank, setBank] = useState(() => carrierBankForm(null));
   const [error, setError] = useState("");
 
   if (useValuesChanged([open, carrier], { onMount: true }) && open) {
@@ -25,8 +33,13 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
     setDefaultRate(carrier?.defaultRate || 0);
     setVehicles(carrier?.vehicles ? [...carrier.vehicles] : []);
     setNotes(carrier?.notes || "");
+    setBank(carrierBankForm(carrier?.bank));
     setError("");
   }
+
+  const setBankField = (field, value) => setBank((b) => ({ ...b, [field]: value }));
+  const cuentaRutNumber =
+    bank.accountType === String(ACCOUNT_TYPE_RUT) && validateRut(bank.holderRut) ? rutWithoutDv(normalizeRut(bank.holderRut)) : "";
 
   const addVehicle = () => {
     const a = prompt("Alias del vehículo (ej: furgon, bus):");
@@ -47,8 +60,10 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
   const handleSubmit = async () => {
     if (!alias.trim()) return setError("Alias requerido");
     if (!name.trim()) return setError("Nombre requerido");
+    const bankError = carrierBankError(bank);
+    if (bankError) return setError(bankError);
     try {
-      await onSave({ alias, name, type, defaultRate, vehicles, notes });
+      await onSave({ alias, name, type, defaultRate, vehicles, notes, bank });
     } catch (err) {
       setError(errorText(err, "Error al guardar"));
     }
@@ -62,8 +77,9 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
       defaultRate: carrier?.defaultRate || 0,
       vehicles: carrier?.vehicles || [],
       notes: carrier?.notes,
+      bank: carrierBankForm(carrier?.bank),
     },
-    { alias, name, type, defaultRate, vehicles, notes },
+    { alias, name, type, defaultRate, vehicles, notes, bank },
   );
 
   return (
@@ -101,6 +117,56 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
         )}
         <div className="col-span-2">
           <TextField label="Notas" value={notes} onChange={setNotes} />
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-medium">
+            Datos bancarios <span className="text-xs font-normal text-[var(--color-muted)]">(opcional)</span>
+          </h3>
+          <button
+            type="button"
+            onClick={() => setBank((b) => withCuentaRut(b))}
+            disabled={!validateRut(bank.holderRut)}
+            className="min-h-[32px] rounded border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
+            title="Cuenta RUT del Banco Estado, con el RUT del titular"
+          >
+            Cuenta RUT
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label="RUT del titular"
+            value={bank.holderRut}
+            onChange={(v) => setBankField("holderRut", v)}
+            placeholder="12.345.678-9"
+          />
+          <TextField
+            label="Titular"
+            value={bank.holderName}
+            onChange={(v) => setBankField("holderName", v)}
+            placeholder={name || "Nombre del titular"}
+          />
+          <Select label="Banco" value={bank.bankCode} onChange={(v) => setBankField("bankCode", v)} options={BANK_OPTIONS} />
+          <Select
+            label="Tipo de cuenta"
+            value={bank.accountType}
+            onChange={(v) => setBankField("accountType", v)}
+            options={ACCOUNT_TYPE_OPTIONS}
+          />
+          <TextField
+            label="N° de cuenta"
+            value={bank.accountNumber}
+            onChange={(v) => setBankField("accountNumber", v)}
+            placeholder={cuentaRutNumber || "Número de cuenta"}
+          />
+          <TextField
+            label="Correo"
+            value={bank.email}
+            onChange={(v) => setBankField("email", v)}
+            placeholder="Para el aviso de la transferencia"
+          />
         </div>
       </div>
 

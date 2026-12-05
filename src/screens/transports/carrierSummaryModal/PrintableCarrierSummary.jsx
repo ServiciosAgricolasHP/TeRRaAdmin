@@ -11,10 +11,11 @@ const money = { textAlign: "right", fontVariantNumeric: "tabular-nums" };
 // Lo que se ve, se copia, se descarga y se imprime del resumen de un
 // transportista: el encabezado, una fila por grupo (quincena, sin quincena y
 // vueltas sin resumen) con sus totales y, debajo, las vueltas de los
-// resúmenes sin quincena y de las vueltas sin resumen. Las de cada quincena
-// van solo con `showFortnightTrips`.
+// resúmenes sin quincena y de las vueltas sin resumen. Las de una quincena
+// van si está en `openFortnights`; tocar su nombre la abre o la cierra
+// (`onToggleFortnight`).
 export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSummary(
-  { carrier, title, subtitle, dateLine, scopeLabel, groups, totals, showFortnightTrips, refs },
+  { carrier, title, subtitle, dateLine, scopeLabel, groups, totals, openFortnights, onToggleFortnight, refs },
   ref,
 ) {
   // En el teléfono el logo es más chico y sin el espacio que lo equilibra a la
@@ -53,7 +54,21 @@ export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSumma
             {groups.map((g) => (
               <tr key={g.key}>
                 <td style={cell}>
-                  {g.title}
+                  {g.kind === "fortnight" ? (
+                    <button
+                      type="button"
+                      onClick={() => onToggleFortnight(g.key)}
+                      title={openFortnights.has(g.key) ? "Ocultar sus vueltas" : "Ver sus vueltas"}
+                      style={{ font: "inherit", color: "inherit", background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
+                    >
+                      <span data-export-hide="" style={{ color: "#15803d", fontWeight: 700 }}>
+                        {openFortnights.has(g.key) ? "▾ " : "▸ "}
+                      </span>
+                      {g.title}
+                    </button>
+                  ) : (
+                    g.title
+                  )}
                   <GroupStatusChip group={g} />
                 </td>
                 <td style={cell}>{groupPeriodLabel(g)}</td>
@@ -79,7 +94,7 @@ export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSumma
       </div>
 
       {groups
-        .filter((g) => showFortnightTrips || g.kind !== "fortnight")
+        .filter((g) => g.kind !== "fortnight" || openFortnights.has(g.key))
         .map((g) => <CarrierGroupTable key={g.key} group={g} refs={refs} />)}
     </div>
   );

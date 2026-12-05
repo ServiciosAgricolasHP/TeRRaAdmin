@@ -6,6 +6,7 @@ import { createAdditiveService } from "./firestoreBase";
 import { createSyncedList } from "./syncedList";
 import { cacheKey, getCache, mergeListItem } from "./cache";
 import { toTitleName, unshout } from "../utils/textCase";
+import { cleanCarrierBank } from "../utils/carrierBank";
 
 const COLLECTION = "carriers";
 
@@ -47,7 +48,7 @@ export const carriersService = {
     return includeInactive ? out : out.filter((c) => c.active !== false);
   },
 
-  async createCarrier({ alias, name, type, defaultRate = 0, vehicles = [], notes = "" }) {
+  async createCarrier({ alias, name, type, defaultRate = 0, vehicles = [], notes = "", bank = null }) {
     return base.create({
       // Nombre y alias como título (utils/textCase.js). Los alias de vehículos
       // no: las vueltas los guardan como texto y dejarían de calzar.
@@ -57,6 +58,7 @@ export const carriersService = {
       defaultRate: Number(defaultRate) || 0,
       vehicles: vehicles.map(normalizeVehicle).filter(Boolean),
       notes: unshout(notes || ""),
+      bank: cleanCarrierBank(bank),
       active: true,
     }, { additive: true });
   },
@@ -68,6 +70,7 @@ export const carriersService = {
     if ("notes" in data) data.notes = unshout(data.notes || "");
     if ("vehicles" in data) data.vehicles = (data.vehicles || []).map(normalizeVehicle).filter(Boolean);
     if ("defaultRate" in data) data.defaultRate = Number(data.defaultRate) || 0;
+    if ("bank" in data) data.bank = cleanCarrierBank(data.bank);
     return base.update(id, data, { additive: true });
   },
 

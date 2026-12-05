@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { paymentInRange, carrierSummaryPayments, carrierSummaryGroups, carrierSummaryTotals } from "./carrierSummary";
+import {
+  paymentInRange,
+  carrierSummaryPayments,
+  carrierSummaryGroups,
+  carrierSummaryTotals,
+  visibleCarrierGroups,
+} from "./carrierSummary";
 
 const trip = (id, date, amount, extra = {}) => ({ id, date, qty: 1, amount, status: "pending", paymentId: null, ...extra });
 const payment = (id, extra = {}) => ({ id, status: "pending", tripIds: [], abonos: [], payrollId: null, ...extra });
@@ -128,5 +134,27 @@ describe("carrierSummaryGroups", () => {
       trips: [trip("A", "2026-10-01", 1000, { paymentId: "PX" }), trip("B", "2026-10-02", 1000, { status: "paid" })],
     });
     expect(out).toEqual([]);
+  });
+});
+describe("visibleCarrierGroups", () => {
+  const paid = { isPaid: true };
+  const pending = { isPaid: false };
+  const groups = [
+    // Quincena pagada, y una abierta por otros con su resumen pagado.
+    { key: "QP", kind: "fortnight", fortnightStatus: "paid", summaries: [paid] },
+    { key: "QO", kind: "fortnight", fortnightStatus: "open", summaries: [paid, paid] },
+    // Abierta con un resumen pendiente, aunque sus abonos cubran el total.
+    { key: "QA", kind: "fortnight", fortnightStatus: "open", summaries: [paid, pending] },
+    { key: "loose", kind: "loose", summaries: [paid] },
+    { key: "unlinked", kind: "unlinked", summaries: [] },
+  ];
+
+  it("oculta las quincenas con todos sus resúmenes pagados, sin mirar si la quincena sigue abierta", () => {
+    expect(visibleCarrierGroups(groups, { hidePaid: true }).map((g) => g.key)).toEqual(["QA", "loose", "unlinked"]);
+  });
+
+  it("sin la opción van todas", () => {
+    expect(visibleCarrierGroups(groups, { hidePaid: false })).toBe(groups);
+    expect(visibleCarrierGroups(groups)).toBe(groups);
   });
 });
