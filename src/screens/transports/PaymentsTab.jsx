@@ -58,7 +58,7 @@ export function PaymentsTab() {
     const { error: err } = await attempt(async () => {
       const paymentsPromise = showHistoricPaid
         ? paymentsService.listAll()
-        : paymentsService.listSince(isoDateNDaysAgo(DEFAULT_HISTORY_DAYS));
+        : paymentsService.listRecent(isoDateNDaysAgo(DEFAULT_HISTORY_DAYS));
       const [list, fa, sub, cyc, tp] = await Promise.all([
         paymentsPromise,
         listJobs(),
@@ -81,7 +81,8 @@ export function PaymentsTab() {
     if (err) throw err;
   };
 
-  // Se vuelve a leer al mostrar u ocultar los pagados antiguos.
+  // Se vuelve a leer al mostrar u ocultar los pagados antiguos. Los pendientes
+  // van siempre todos, así la lista cuadra con el balance.
   const reloadForFilter = useEffectEvent(() => reload());
   useEffect(() => {
     reloadForFilter();
@@ -171,10 +172,10 @@ export function PaymentsTab() {
             checked={showHistoricPaid}
             onChange={(e) => setShowHistoricPaid(e.target.checked)}
           />
-          <span>ver histórico completo</span>
+          <span>ver pagados antiguos</span>
           {!showHistoricPaid && (
             <span className="ml-1 text-[var(--color-muted)]">
-              (por defecto últimos {DEFAULT_HISTORY_DAYS} días)
+              (por defecto, los pagados de los últimos {DEFAULT_HISTORY_DAYS} días)
             </span>
           )}
         </label>

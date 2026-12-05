@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { Timestamp, deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../../src/firebase";
 import { fortnightsService, paymentsService, tripsService } from "../../src/services/transportsService";
 import { syncFortnights, syncTransportPayments, syncTrips } from "../../src/services/transportLists";
@@ -54,6 +54,18 @@ describe("los resúmenes de transporte y las quincenas en el navegador", () => {
 
     const { data } = await syncTransportPayments({ fresh: true });
     expect(data.map((p) => p.id)).toEqual(["r1"]);
+  });
+
+  it("Resúmenes trae los pendientes de cualquier fecha y solo los pagados desde el corte", async () => {
+    const at = (iso) => Timestamp.fromDate(new Date(`${iso}T12:00:00Z`));
+    const old = { createdAt: at("2026-03-10"), updatedAt: serverTimestamp(), abonos: [], payrollId: null, tripIds: [] };
+    await setDoc(doc(db, "transportPayments", "pendienteViejo"), { ...old, carrierId: "c1", status: "pending" });
+    await setDoc(doc(db, "transportPayments", "pagadoViejo"), { ...old, carrierId: "c1", status: "paid", paidAt: at("2026-04-01") });
+    await setDoc(doc(db, "transportPayments", "pagadoReciente"), { ...old, carrierId: "c1", status: "paid", paidAt: at("2026-10-01") });
+
+    const ids = (await paymentsService.listRecent("2026-09-01")).map((p) => p.id).sort();
+    expect(ids).toEqual(["pagadoReciente", "pendienteViejo"]);
+    expect((await paymentsService.listAll()).length).toBe(3);
   });
 
   it("Transportes filtra la copia de vueltas y la pone al día cada vez que la pide", async () => {

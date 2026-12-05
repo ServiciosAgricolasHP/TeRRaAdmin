@@ -19,7 +19,7 @@ import { removeListItem } from "./cache";
 import { deleteAttachmentFiles } from "./attachments";
 import { FORTNIGHTS, PAYMENTS, TRIPS, listFortnights, listTransportPayments, listTrips } from "./transportLists";
 import { localIsoDate } from "../utils/dates";
-import { millisOf } from "../utils/syncedList";
+import { recentPayments } from "../utils/paymentsList";
 import { toTitleName, unshout } from "../utils/textCase";
 
 // Las listas salen de las copias sincronizadas (services/transportLists.js),
@@ -315,11 +315,11 @@ export const paymentsService = {
     return [...(await listTransportPayments(FRESH))];
   },
 
-  // Resúmenes creados desde `sinceDate` (filtra por createdAt; uno sin
-  // createdAt queda afuera).
-  async listSince(sinceDate) {
+  // Todos los resúmenes sin pagar y los pagados desde `sinceDate`
+  // (`recentPayments`, utils/paymentsList.js).
+  async listRecent(sinceDate) {
     const since = (sinceDate instanceof Date ? sinceDate : new Date(sinceDate)).getTime();
-    return (await listTransportPayments(FRESH)).filter((p) => p.createdAt && millisOf(p.createdAt) >= since);
+    return recentPayments(await listTransportPayments(FRESH), since);
   },
 
   async getById(id) {
