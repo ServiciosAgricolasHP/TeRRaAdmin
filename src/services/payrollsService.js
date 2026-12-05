@@ -16,6 +16,7 @@ import {
 import { mergeCycleDetails, inChosenCycles, stillFreeWorkdays, withPaidPeriods } from "../utils/payrollItem";
 import { pruneSnapshot, syncSnapshotAmounts } from "./payrollSnapshots";
 import { payoutTotalOf } from "../utils/advancePayouts";
+import { withoutReadmitted, withRemovedKeys } from "../utils/payrollRemoval";
 import { applyReviewChange } from "../utils/payrollChecks/payrollChecks";
 
 export const PAYROLL_STATUSES = [
@@ -340,33 +341,47 @@ export function recalcPayrollAggregates(items) {
   };
 }
 
+// Saca personas de una nómina pendiente en una sola pasada: suelta sus
+// jornadas, devuelve sus anticipos y bonos, deja sin entregar lo que la nómina
+// les entregaba, y escribe la nómina y su JSON una vez. La nómina las recuerda
+// en `removedWorkerKeys`: Recalcular y "✎ Editar ciclos" no las vuelven a
+// traer. Con `keepCashPaid`, quien ya cobró el efectivo (`cashPaidRuts`, como
+// está guardado ahora) se queda. Devuelve los items de quienes salieron.
 // `onProgress(paso, hechas, total)` avisa el paso en curso: "untag" (las
 // jornadas, cuántas van), "advances", "payroll" y "snapshot".
-export async function removeWorkerFromPayroll(payrollId, workerRut, onProgress) {
+export async function removeWorkersFromPayroll(payrollId, ruts, { keepCashPaid = false, onProgress } = {}) {
   const p = await payrollsService.getById(payrollId);
   if (!p) throw new Error("Nómina no encontrada");
   assertEditable(p);
   const items = Array.isArray(p.items) ? p.items : [];
-  const item = items.find((it) => it.rut === workerRut);
-  if (!item) throw new Error(`Trabajador ${workerRut} no está en esta nómina`);
+  const wanted = new Set(ruts || []);
+  const paid = new Set(keepCashPaid ? p.cashPaidRuts || [] : []);
+  const leaving = items.filter((it) => wanted.has(it.rut) && !paid.has(it.rut));
+  if (!leaving.length) {
+    throw new Error(wanted.size === 1 ? `Trabajador ${[...wanted][0]} no está en esta nómina` : "Esas personas ya no están en esta nómina.");
+  }
 
-  await untagWorkdaysFromPayroll(item.workdayIds || [], (done, total) => onProgress?.("untag", done, total));
-  const payoutIds = (item.payoutApplications || []).map((p) => p.advanceId);
-  if ((item.advanceIds || []).length || payoutIds.length) onProgress?.("advances");
-  if ((item.advanceIds || []).length) await restoreAdvancesFromPayroll(item.advanceIds, payrollId);
-  // Lo que la nómina le entregaba vuelve a quedar sin entregar.
+  const workdayIds = leaving.flatMap((it) => it.workdayIds || []);
+  await untagWorkdaysFromPayroll(workdayIds, (done, total) => onProgress?.("untag", done, total));
+  const advanceIds = leaving.flatMap((it) => it.advanceIds || []);
+  const payoutIds = leaving.flatMap((it) => (it.payoutApplications || []).map((x) => x.advanceId));
+  if (advanceIds.length || payoutIds.length) onProgress?.("advances");
+  if (advanceIds.length) await restoreAdvancesFromPayroll(advanceIds, payrollId);
   if (payoutIds.length) await clearAdvancePayouts(payoutIds, payrollId);
 
-  const newItems = items.filter((it) => it.rut !== workerRut);
+  const out = new Set(leaving.map((it) => it.rut));
+  const newItems = items.filter((it) => !out.has(it.rut));
   const aggregates = recalcPayrollAggregates(newItems);
   onProgress?.("payroll");
-  await payrollsService.update(payrollId, aggregates);
+  await payrollsService.update(payrollId, { ...aggregates, removedWorkerKeys: withRemovedKeys(p.removedWorkerKeys, leaving) });
   onProgress?.("snapshot");
-  await pruneSnapshot(payrollId, {
-    items: newItems,
-    aggregates,
-    releasedWorkdayIds: item.workdayIds || [],
-  });
+  await pruneSnapshot(payrollId, { items: newItems, aggregates, releasedWorkdayIds: workdayIds });
+  return leaving;
+}
+
+// Saca a una persona (`removeWorkersFromPayroll`).
+export function removeWorkerFromPayroll(payrollId, workerRut, onProgress) {
+  return removeWorkersFromPayroll(payrollId, [workerRut], { onProgress });
 }
 
 // Agrega ciclos a una nómina pendiente ya creada (sacarlos es recalcular sin
@@ -381,7 +396,8 @@ export async function removeWorkerFromPayroll(payrollId, workerRut, onProgress) 
 // (`mergeCycleDetails`). Pasa al agregar las labores que faltaban de un ciclo,
 // o días puntuales de una persona en un ciclo que ya estaba. Con `workdays`
 // (las jornadas que se agregan), el período de esos ciclos crece hasta
-// cubrirlas.
+// cubrirlas. Quien queda en `items` deja de estar entre los sacados
+// (`removedWorkerKeys`).
 export async function addCyclesToPayroll(payrollId, { items, cycleDetailsToAdd = [], workdays = [] }) {
   const p = await payrollsService.getById(payrollId);
   if (!p) throw new Error("Nómina no encontrada");
@@ -392,7 +408,14 @@ export async function addCyclesToPayroll(payrollId, { items, cycleDetailsToAdd =
   const cycleIds = [...(p.cycleIds || []), ...nuevos.map((c) => c.id)];
   const cycleLabels = [...(p.cycleLabels || []), ...nuevos.map((c) => c.label)];
   const cycleDetails = withPaidPeriods(mergeCycleDetails(p.cycleDetails || [], cycleDetailsToAdd), workdays, { extend: true });
-  await payrollsService.update(payrollId, { ...aggregates, cycleIds, cycleLabels, cycleDetails });
+  const removedWorkerKeys = withoutReadmitted(p.removedWorkerKeys, items);
+  await payrollsService.update(payrollId, {
+    ...aggregates,
+    cycleIds,
+    cycleLabels,
+    cycleDetails,
+    ...(removedWorkerKeys ? { removedWorkerKeys } : {}),
+  });
   return aggregates;
 }
 

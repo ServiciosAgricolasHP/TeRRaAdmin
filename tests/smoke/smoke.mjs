@@ -166,6 +166,12 @@ const FLOWS = [
       const files = modal(page, /^Adjuntos · /);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
+      await detail.getByRole("button", { name: /✂ Editar contenido/ }).click();
+      await detail.getByRole("button", { name: "✕ Sacar grupo" }).first().click();
+      const confirm = modal(page, "Sacar el grupo de la nómina");
+      await seen(confirm.getByText(/^¿Sacar el grupo /)).waitFor();
+      await confirm.getByRole("button", { name: "Cancelar" }).click();
+      await confirm.waitFor({ state: "detached" });
       // El detalle tiene su propio fondo y no se cierra con Escape.
       await detail.getByRole("button", { name: "Cerrar", exact: true }).first().click();
       await detail.waitFor({ state: "detached" });

@@ -74,10 +74,18 @@ export function normalizeLeader(s) {
   return String(s || "").trim().toUpperCase();
 }
 
+// El grupo de una persona de la nómina: su líder normalizado o, sin líder,
+// "Sin líder".
+export const NO_LEADER = "Sin líder";
+
+export function leaderOf(item) {
+  return normalizeLeader(item?.groupLeader) || NO_LEADER;
+}
+
 export function groupCashByLeader(cashItems) {
   const groups = new Map();
   for (const it of cashItems) {
-    const leader = normalizeLeader(it.groupLeader) || "Sin líder";
+    const leader = leaderOf(it);
     if (!groups.has(leader)) groups.set(leader, { leader, items: [], total: 0 });
     const g = groups.get(leader);
     g.items.push(it);

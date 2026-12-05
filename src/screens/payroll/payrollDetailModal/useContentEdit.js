@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fmtCurrency } from "../../../utils/format";
-import { removeWorkerFromPayroll, addWorkdaysToPayroll } from "../../../services/payrollsService";
+import { removeWorkersFromPayroll, addWorkdaysToPayroll } from "../../../services/payrollsService";
 import { liveProfileOf } from "../../../services/payrollRecalc";
 import { workdaysService } from "../../../services";
 import { listPendingForWorkers } from "../../../services/advancesService";
@@ -13,6 +13,7 @@ import { attempt } from "../../../utils/attempt";
 import { progressOf } from "./progressSteps";
 import { errorText } from "../../../utils/errorText";
 import { localIsoDate } from "../../../utils/dates";
+import { groupRemovalBlock, groupRemovalMessage, groupRemovalOf } from "../../../utils/payrollRemoval";
 
 // Lo que pasó con la plata al agregar algo a una nómina, para el aviso.
 function additionSummary(lead, added = []) {
@@ -28,7 +29,7 @@ function additionSummary(lead, added = []) {
   return parts.join(" ");
 }
 
-// Los pasos de sacar y de agregar a una persona, con el tramo de la barra de
+// Los pasos de sacar personas y de agregar a una, con el tramo de la barra de
 // cada uno (`progressOf`). Sacar deshace: lleva el gato que persigue su cola.
 const REMOVE_STEPS = {
   untag: { step: "Soltando sus jornadas...", unit: "Jornadas", from: 5, to: 60 },
@@ -44,9 +45,9 @@ const ADD_STEPS = {
   snapshot: { step: "Guardando el JSON de la nómina...", from: 85, to: 85 },
 };
 
-// "✂ Editar contenido" de una nómina pendiente: sacar a un trabajador y
-// agregar los días de una persona. Los ciclos y labores se cambian con
-// "✎ Editar ciclos" (`usePayrollRecalc`).
+// "✂ Editar contenido" de una nómina pendiente: sacar a un trabajador o a un
+// grupo entero y agregar los días de una persona. Los ciclos y labores se
+// cambian con "✎ Editar ciclos" (`usePayrollRecalc`).
 export function useContentEdit({ cycleDetails, cycles, faenas, items, onChanged, payroll, subfaenas, toast }) {
   // Modo edición: sacar un trabajador, agregar personas y editar los ciclos.
   // Solo con la nómina pendiente.
@@ -55,36 +56,67 @@ export function useContentEdit({ cycleDetails, cycles, faenas, items, onChanged,
   const [editBusy, setEditBusy] = useState(false);
   // El gato con la barra (`ProgressOverlay`) mientras saca o agrega.
   const [editProgress, setEditProgress] = useState(null);
-  const [confirmRemove, setConfirmRemove] = useState(null); // { target, message }
+  // { title, message, ruts, group }: `group` es el plan de "✕ Sacar grupo"
+  // (`groupRemovalOf`), o null al sacar a una persona.
+  const [confirmRemove, setConfirmRemove] = useState(null);
   const handleRemoveWorker = (item) => {
     if (!isPending || editBusy) return;
     const label = `${item.name || item.rut} (${fmtCurrency(item.amount || 0)})`;
     setConfirmRemove({
-      target: item,
-      message: `¿Sacar a ${label} de esta nómina?\n\nSe liberan sus jornadas y se restauran sus anticipos aplicados. Se puede volver a sumar con "+ Agregar persona".`,
+      title: "Sacar trabajador de la nómina",
+      ruts: [item.rut],
+      group: null,
+      message: `¿Sacar a ${label} de esta nómina?\n\nSe liberan sus jornadas y se restauran sus anticipos aplicados. Recalcular no la vuelve a traer; se puede volver a sumar con "+ Agregar persona".`,
     });
   };
-  const doRemoveWorker = async (item) => {
+  // Todo el grupo `leader` (`leaderOf`), menos quien ya cobró el efectivo.
+  const handleRemoveGroup = (leader) => {
+    if (!isPending || editBusy) return;
+    const plan = groupRemovalOf(items, leader, payroll.cashPaidRuts);
+    const block = groupRemovalBlock(plan);
+    if (block) {
+      toast.error(block);
+      return;
+    }
+    setConfirmRemove({
+      title: "Sacar el grupo de la nómina",
+      ruts: plan.remove.map((it) => it.rut),
+      group: plan,
+      message: groupRemovalMessage(plan),
+    });
+  };
+  const doRemoveWorkers = async ({ ruts, group }) => {
     setEditBusy(true);
     const show = (info) => setEditProgress(info && { ...info, undo: true });
     show({ step: REMOVE_STEPS.untag.step, detail: "", percent: 2 });
-    const { error: err } = await attempt(async () => {
-      await removeWorkerFromPayroll(payroll.id, item.rut, (key, done, total) => {
-        const info = progressOf(REMOVE_STEPS, key, done, total);
-        if (info) show(info);
+    const { value: leaving, error: err } = await attempt(async () => {
+      const out = await removeWorkersFromPayroll(payroll.id, ruts, {
+        keepCashPaid: !!group,
+        onProgress: (key, done, total) => {
+          const info = progressOf(REMOVE_STEPS, key, done, total);
+          if (info) show(info);
+        },
       });
       show({ step: "Actualizando...", detail: "", percent: 95 });
       await onChanged?.();
       show({ step: "Listo ✓", detail: "", percent: 100 });
+      return out;
     });
-    if (err) toast.error(`Error al sacar el trabajador: ${errorText(err)}`);
+    if (err) toast.error(`${group ? "Error al sacar el grupo" : "Error al sacar el trabajador"}: ${errorText(err)}`);
+    else if (group) {
+      const stayed = ruts.length - leaving.length;
+      toast.success(
+        `Se sacó el grupo ${group.leader}: ${leaving.length} ${leaving.length === 1 ? "persona" : "personas"}.` +
+          (stayed > 0 ? ` ${stayed} ya ${stayed === 1 ? "había cobrado su efectivo y se quedó" : "habían cobrado su efectivo y se quedaron"}.` : ""),
+      );
+    }
     setTimeout(() => setEditProgress(null), err ? 0 : 400);
     setEditBusy(false);
   };
   const confirmRemoveAction = () => {
     const cr = confirmRemove;
     setConfirmRemove(null);
-    if (cr) doRemoveWorker(cr.target);
+    if (cr) doRemoveWorkers(cr);
   };
 
   // Agregar los días puntuales de una persona, de cualquier ciclo abierto,
@@ -187,6 +219,7 @@ export function useContentEdit({ cycleDetails, cycles, faenas, items, onChanged,
     editMode,
     editProgress,
     handleAddWorkerDays,
+    handleRemoveGroup,
     handleRemoveWorker,
     isPending,
     setAddWorkerOpen,
