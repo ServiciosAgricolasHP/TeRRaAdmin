@@ -33,7 +33,7 @@ const FORTNIGHT_COL_W = 92;
 
 const CARRIER_COL_W = 150;
 
-export function FortnightBalanceSummary({ carriers, fortnights, payments }) {
+export function FortnightBalanceSummary({ carriers, fortnights, payments, onChanged }) {
   const [expanded, setExpanded] = useState(true);
   const { busy, copy, download, print } = useCaptureActions();
   const printRef = useRef(null);
@@ -468,6 +468,7 @@ export function FortnightBalanceSummary({ carriers, fortnights, payments }) {
         <CarrierSummaryModal
           carrier={carriers.find((c) => c.id === detalle.carrierId) || { id: detalle.carrierId, alias: detalle.alias, name: detalle.name }}
           onClose={() => setDetalle(null)}
+          onChanged={onChanged}
         />
       )}
     </div>

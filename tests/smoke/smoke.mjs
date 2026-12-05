@@ -25,6 +25,7 @@ import {
   seedDayNote,
   seedDemo,
   seedEmployments,
+  seedFortnight,
   seedHarvestQr,
   seedInfoAndLinks,
   seedLaborTypes,
@@ -184,6 +185,11 @@ const FLOWS = [
       await seen(page.getByText("Transportes Ríos Ltda.")).click(LOAD);
       const summary = modal(page, "📊 Resumen — Ríos");
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
+      // La quincena se abre encima, con Ríos destacado.
+      await summary.getByRole("button", { name: /^Quincena 1-15 de Octubre/ }).click();
+      const fortnight = modal(page, "📅 Quincena 1-15 de Octubre");
+      await seen(fortnight.locator("tr[data-highlighted]").getByText("Ríos")).waitFor(LOAD);
+      await closeTop(page, fortnight);
       await page.waitForTimeout(800);
       await closeTop(page, summary);
       // La ficha, con sus datos bancarios.
@@ -229,7 +235,7 @@ const browserPath = findBrowser();
 await clearDemo();
 await seedDemo();
 for (const seed of [
-  seedLaborTypes, seedCashWorkers, seedAdvances, seedTransports, seedDayNote, seedWorkerDetails, seedEmployments,
+  seedLaborTypes, seedCashWorkers, seedAdvances, seedTransports, seedFortnight, seedDayNote, seedWorkerDetails, seedEmployments,
   seedBilling, seedCommitments, seedHarvestQr, seedPayrollHistory, seedInfoAndLinks, seedAdmin,
 ]) {
   await seed();

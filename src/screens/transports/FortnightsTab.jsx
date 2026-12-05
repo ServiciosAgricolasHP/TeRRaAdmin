@@ -1,16 +1,14 @@
 import { useMemo, useState, useEffect, useEffectEvent } from "react";
-import ConfirmDialog from "../../components/ConfirmDialog";
 import { useCarriers } from "../../contexts/CarriersContext";
 import { fortnightsService, paymentsService, tripsService } from "../../services/transportsService";
 import { listCycles, listJobs, listSubjobs } from "../../services/jobLists";
 import { useToast } from "../../contexts/ToastContext";
 import { fmtCurrency } from "../../utils/format";
 import { FortnightCreateModal } from "./FortnightCreateModal";
-import { FortnightDetailModal } from "./FortnightDetailModal";
-import { FortnightMetaEditModal } from "./FortnightMetaEditModal";
+import { FortnightDetail } from "./FortnightDetail";
 import { FortnightBalanceSummary } from "./FortnightBalanceSummary";
-import { compareFortnightPeriod, payPaymentMessage, paymentSplit } from "./fortnights";
-import { TypeToConfirmModal } from "./TypeToConfirmModal";
+import { compareFortnightPeriod } from "./fortnights";
+import { looseSummariesOf } from "../../utils/carrierSummary";
 import ScreenLoader from "../../components/ScreenLoader";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
@@ -41,10 +39,7 @@ export function FortnightsTab() {
   const [pendingTrips, setPendingTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
-  const [editingId, setEditingId] = useState(null);
   const [detailId, setDetailId] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null);
-  const [confirmPay, setConfirmPay] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -78,58 +73,7 @@ export function FortnightsTab() {
   const subfaenaById = useMemo(() => new Map(subfaenas.map((s) => [s.id, s])), [subfaenas]);
   const cycleById = useMemo(() => new Map(cycles.map((c) => [c.id, c])), [cycles]);
 
-  const looseSummaries = useMemo(
-    () => payments.filter((p) => p.status !== "paid" && !p.payrollId),
-    [payments],
-  );
-
-  // Las confirmaciones de pago dicen lo que falta pagar: lo abonado ya se pagó.
-  const askMarkFortnightPaid = (fortnight) => {
-    const ids = fortnight.paymentIds || [];
-    const pending = ids.reduce((s, pid) => s + paymentSplit(paymentsById.get(pid)).pending, 0);
-    setConfirmPay({
-      verb: "Pagada",
-      label: `Marcar la quincena "${fortnight.name}" como PAGADA. Esto marca todos sus resúmenes (${ids.length}) y sus vueltas como pagados. Falta pagar ${fmtCurrency(pending)}.`,
-      onConfirm: async () => {
-        await fortnightsService.markPaid(fortnight.id);
-        setConfirmPay(null);
-        await load();
-      },
-    });
-  };
-  const askRevertFortnight = (fortnight) => {
-    setConfirmPay({
-      verb: "Revertir",
-      label: `Revertir el pago de la quincena "${fortnight.name}". Esto vuelve a pendiente todos los resúmenes y vueltas.`,
-      onConfirm: async () => {
-        await fortnightsService.revertPaid(fortnight.id);
-        setConfirmPay(null);
-        await load();
-      },
-    });
-  };
-  const askMarkItemPaid = (payment) => {
-    setConfirmPay({
-      verb: "Pagada",
-      label: payPaymentMessage(carriersById.get(payment.carrierId)?.alias || payment.carrierId, payment),
-      onConfirm: async () => {
-        await paymentsService.markPaid(payment.id);
-        setConfirmPay(null);
-        await load();
-      },
-    });
-  };
-  const askRevertItem = (payment) => {
-    setConfirmPay({
-      verb: "Revertir",
-      label: `Revertir el pago del resumen "${carriersById.get(payment.carrierId)?.alias || payment.carrierId}".`,
-      onConfirm: async () => {
-        await paymentsService.revertPaid(payment.id);
-        setConfirmPay(null);
-        await load();
-      },
-    });
-  };
+  const looseSummaries = useMemo(() => looseSummariesOf(payments), [payments]);
 
   const detail = detailId ? fortnights.find((p) => p.id === detailId) : null;
 
@@ -152,6 +96,7 @@ export function FortnightsTab() {
           carriers={carriers}
           fortnights={fortnights}
           payments={payments}
+          onChanged={load}
         />
       )}
 
@@ -241,61 +186,17 @@ export function FortnightsTab() {
       )}
 
       {detail && (
-        <FortnightDetailModal
+        <FortnightDetail
           fortnight={detail}
-          items={(detail.paymentIds || []).map((pid) => paymentsById.get(pid)).filter(Boolean)}
+          paymentsById={paymentsById}
           carriers={carriers}
           carriersById={carriersById}
           faenaById={faenaById}
           subfaenaById={subfaenaById}
           cycleById={cycleById}
           looseSummaries={looseSummaries}
+          load={load}
           onClose={() => setDetailId(null)}
-          onEditMeta={() => setEditingId(detail.id)}
-          onDeleteFortnight={() => setConfirmDelete(detail)}
-          onAddSummaries={async (ids) => { const { error: err } = await attempt(async () => { await fortnightsService.addPayments(detail.id, ids); await load(); }); if (err) toast.error(errorText(err)); }}
-          onRemoveSummary={async (pid) => { const { error: err } = await attempt(async () => { await fortnightsService.removePayments(detail.id, [pid]); await load(); }); if (err) toast.error(errorText(err)); }}
-          onMarkFortnightPaid={() => askMarkFortnightPaid(detail)}
-          onRevertFortnight={() => askRevertFortnight(detail)}
-          onMarkItemPaid={askMarkItemPaid}
-          onRevertItem={askRevertItem}
-          onItemChanged={async () => { await load(); }}
-        />
-      )}
-
-      {editingId && (
-        <FortnightMetaEditModal
-          fortnight={fortnights.find((p) => p.id === editingId)}
-          onClose={() => setEditingId(null)}
-          onSave={async (patch) => {
-            const { error: err } = await attempt(async () => { await fortnightsService.update(editingId, patch); setEditingId(null); await load(); });
-            if (err) toast.error(errorText(err));
-          }}
-        />
-      )}
-
-      <ConfirmDialog
-        open={!!confirmDelete}
-        title="Eliminar quincena"
-        message={confirmDelete ? `¿Eliminar la quincena "${confirmDelete.name}"? Los resúmenes vuelven a estar sueltos (no se borran).` : ""}
-        confirmLabel="Eliminar"
-        danger
-        onCancel={() => setConfirmDelete(null)}
-        onConfirm={async () => {
-          const { error: err } = await attempt(async () => { await fortnightsService.delete(confirmDelete.id); setDetailId(null); setConfirmDelete(null); await load(); });
-          if (err) toast.error(errorText(err));
-        }}
-      />
-
-      {confirmPay && (
-        <TypeToConfirmModal
-          word={confirmPay.verb}
-          title={confirmPay.verb === "Revertir" ? "Revertir pago" : "Marcar como pagada"}
-          message={confirmPay.label}
-          confirmLabel={confirmPay.verb === "Revertir" ? "Revertir" : "Confirmar pago"}
-          danger={confirmPay.verb === "Revertir"}
-          onCancel={() => setConfirmPay(null)}
-          onConfirm={confirmPay.onConfirm}
         />
       )}
     </div>

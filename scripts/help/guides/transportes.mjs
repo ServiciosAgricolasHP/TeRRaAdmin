@@ -1,9 +1,9 @@
 // Capturas de la guía "Transportes" (src/screens/help/guides/transportes.md):
 // los transportistas, uno nuevo, las vueltas de un día del ciclo, una vuelta
 // nueva, la lista de vueltas, las vueltas sin precio, el resumen de un
-// transportista y la lista en el teléfono.
+// transportista con una quincena abierta encima y la lista en el teléfono.
 import { PHONE, login as loginOn, preparePage } from "../lib.mjs";
-import { DEMO_CYCLE, DEMO_DAYS, seedLaborTypes, seedTransports } from "../seed.mjs";
+import { DEMO_CYCLE, DEMO_DAYS, seedFortnight, seedLaborTypes, seedTransports } from "../seed.mjs";
 
 // El modal abierto con ese título.
 const modal = (page, title) =>
@@ -23,6 +23,7 @@ async function discard(page, form, button = "Cancelar") {
 export async function run({ browser, page, base, login, shot }) {
   await seedLaborTypes();
   await seedTransports();
+  await seedFortnight();
   await login();
   await page.goto(`${base}/transports`);
   await page.getByText("Transportes Ríos Ltda.").first().waitFor({ timeout: 120000 });
@@ -101,7 +102,19 @@ export async function run({ browser, page, base, login, shot }) {
   const summary = modal(page, "📊 Resumen — Ríos");
   await summary.getByText(/Vueltas sin resumen/).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
-  await shot(page, "07-resumen-transportista", summary, { pad: 0 });
+  const fortnightName = summary.getByRole("button", { name: /^Quincena 1-15 de Octubre/ });
+  await shot(page, "07-resumen-transportista", summary, { pad: 0, marks: [fortnightName] });
+
+  // La quincena, abierta desde el resumen, con Ríos destacado.
+  await fortnightName.click();
+  const fortnight = modal(page, "📅 Quincena 1-15 de Octubre");
+  await fortnight.locator("tr[data-highlighted]").getByText("Ríos").first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  await shot(page, "09-quincena-del-transportista", fortnight, { pad: 0 });
+  await page.keyboard.press("Escape");
+  await fortnight.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await summary.waitFor({ state: "detached" });
 
   // En el teléfono: las vueltas en tarjetas.
   const phone = await browser.newContext({ viewport: PHONE, locale: "es-CL", timezoneId: "America/Santiago", isMobile: true, hasTouch: true });

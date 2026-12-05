@@ -6,6 +6,7 @@ import { fmtCurrency } from "../../utils/format";
 import { carrierSummaryGroups, carrierSummaryTotals, visibleCarrierGroups } from "../../utils/carrierSummary";
 import { carrierFiles } from "../../utils/transportAttachments";
 import { CarrierFilesModal } from "./carrierSummaryModal/CarrierFilesModal";
+import { CarrierFortnightDetail } from "./carrierSummaryModal/CarrierFortnightDetail";
 import { useCarrierSummaryData } from "./carrierSummaryModal/useCarrierSummaryData";
 import { PrintableCarrierSummary } from "./carrierSummaryModal/PrintableCarrierSummary";
 
@@ -55,13 +56,15 @@ const footerButton = "rounded-md border border-[var(--color-border)] px-3 py-1.5
 // sus resúmenes sin quincena y sus vueltas sin resumen, con lo pagado y lo
 // pendiente (`utils/carrierSummary.js`). Por defecto trae lo pendiente y las
 // quincenas abiertas, sin las que ya tiene pagadas; "Incluir pagados" suma lo
-// pagado en un rango y muestra esas quincenas. Cada quincena se abre para ver
-// sus vueltas, una por una o todas juntas. Se monta solo mientras está
-// abierto.
-export function CarrierSummaryModal({ carrier, onClose }) {
+// pagado en un rango y muestra esas quincenas. Tocar una quincena abre su
+// detalle, con las mismas acciones que en la pestaña Quincenas; al cerrarse,
+// si algo cambió, avisa con `onChanged`. Se monta solo mientras está abierto.
+export function CarrierSummaryModal({ carrier, onClose, onChanged }) {
   const { busy, copy, download, print } = useCaptureActions();
-  // Las quincenas abiertas, por la clave de su grupo.
-  const [openFortnights, setOpenFortnights] = useState(() => new Set());
+  const [showFortnightTrips, setShowFortnightTrips] = useState(false);
+  // La quincena abierta encima, y si alguna cambió mientras estaba abierto.
+  const [fortnightId, setFortnightId] = useState(null);
+  const [changed, setChanged] = useState(false);
   const [includePaid, setIncludePaid] = useState(false);
   const [hidePaid, setHidePaid] = useState(true);
   const [from, setFrom] = useState(monthAgo);
@@ -72,7 +75,7 @@ export function CarrierSummaryModal({ carrier, onClose }) {
   const printRef = useRef(null);
 
   const scope = includePaid ? { includePaid, from, to } : { includePaid: false, from: "", to: "" };
-  const { data, loading } = useCarrierSummaryData(carrier.id, scope);
+  const { data, loading, reload } = useCarrierSummaryData(carrier.id, scope);
   const allGroups = useMemo(() => (data ? carrierSummaryGroups(data) : []), [data]);
   const groups = useMemo(() => visibleCarrierGroups(allGroups, { hidePaid }), [allGroups, hidePaid]);
   const hiddenCount = allGroups.length - groups.length;
@@ -80,16 +83,14 @@ export function CarrierSummaryModal({ carrier, onClose }) {
   const files = useMemo(() => carrierFiles(data?.allPayments), [data]);
   const refs = data ? { faenaById: data.faenaById, subfaenaById: data.subfaenaById, cycleById: data.cycleById } : {};
 
-  const fortnightKeys = groups.filter((g) => g.kind === "fortnight").map((g) => g.key);
-  const allOpen = fortnightKeys.length > 0 && fortnightKeys.every((k) => openFortnights.has(k));
-  const toggleAll = () => setOpenFortnights(allOpen ? new Set() : new Set(fortnightKeys));
-  const toggleFortnight = (key) =>
-    setOpenFortnights((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const close = () => {
+    onClose();
+    if (changed) onChanged?.();
+  };
+  const fortnightChanged = () => {
+    setChanged(true);
+    reload();
+  };
 
   const title = titles.main || DEFAULT_TITLE;
   const subtitle = titles.subtitle ?? (carrier.name || carrier.alias || "");
@@ -109,12 +110,12 @@ export function CarrierSummaryModal({ carrier, onClose }) {
     <Modal
       section="Resumen del transportista"
       open
-      onClose={onClose}
+      onClose={close}
       size="xl"
       title={`📊 Resumen — ${carrier.alias || carrier.name || ""}`}
       footer={
         <>
-          <button onClick={onClose} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
+          <button onClick={close} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
             Cerrar
           </button>
           <button onClick={handleCopy} disabled={!canExport || busy === "copy"} className={footerButton}>
@@ -131,12 +132,11 @@ export function CarrierSummaryModal({ carrier, onClose }) {
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         <button
-          onClick={toggleAll}
-          disabled={fortnightKeys.length === 0}
-          className={`${toggleClass(allOpen)} disabled:opacity-50`}
-          title="Abre las vueltas de todas las quincenas. Cada una se abre también por separado, tocándola en la tabla. Los resúmenes sin quincena y las vueltas sin resumen van siempre con sus vueltas."
+          onClick={() => setShowFortnightTrips((v) => !v)}
+          className={toggleClass(showFortnightTrips)}
+          title="Suma las vueltas de cada quincena. Los resúmenes sin quincena y las vueltas sin resumen van siempre con sus vueltas. Tocar una quincena en la tabla la abre."
         >
-          {allOpen ? "✓ " : ""}🚚 Detalle de quincenas
+          {showFortnightTrips ? "✓ " : ""}🚚 Detalle de quincenas
         </button>
         <button
           onClick={() => setHidePaid((v) => !v)}
@@ -226,9 +226,17 @@ export function CarrierSummaryModal({ carrier, onClose }) {
           scopeLabel={scopeLabelOf(scope, hidePaid && hiddenCount > 0)}
           groups={groups}
           totals={totals}
-          openFortnights={openFortnights}
-          onToggleFortnight={toggleFortnight}
+          showFortnightTrips={showFortnightTrips}
+          onOpenFortnight={setFortnightId}
           refs={refs}
+        />
+      )}
+      {fortnightId && (
+        <CarrierFortnightDetail
+          fortnightId={fortnightId}
+          carrierId={carrier.id}
+          onClose={() => setFortnightId(null)}
+          onChanged={fortnightChanged}
         />
       )}
       {filesOpen && (
