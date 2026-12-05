@@ -47,6 +47,7 @@ import {
   cycleDetailChanges,
 } from "../utils/payrollItem";
 import { currentRutResolver } from "../utils/workerRut";
+import { isRemovedWorker } from "../utils/payrollRemoval";
 import { holdReasonOf, nextSkippedIds, skippedIdsOf } from "../utils/advanceSchedule";
 import { localIsoDate } from "../utils/dates";
 
@@ -87,7 +88,8 @@ const PROFILE_FIELDS = [
 // agregan, de las labores que abarca después del cambio (`inRecalcScope`),
 // menos lo que se saca, y las compara con lo guardado: ediciones o días
 // nuevos, trabajadores nuevos con jornadas (entran con el reparto completo,
-// como al generar), anticipos o bonos cargados después, datos de cuenta o
+// como al generar, salvo quienes se sacaron de la nómina, `removedWorkerKeys`,
+// que quedan en `keptOutWorkers`), anticipos o bonos cargados después, datos de cuenta o
 // grupo que cambiaron en la ficha, y el nombre, la faena, la subfaena y el
 // período de cada ciclo (`cycleChanges`, ver `withLiveNames` y
 // `withPaidPeriods`). Si el bruto de alguien baja, lo ya descontado se
@@ -172,8 +174,12 @@ export async function readPayrollRecalc(
   const claveDe = (x) => rutOf(x.rut, x.workerId);
 
   // Trabajadores con jornadas en estos ciclos que todavía no están en la
-  // nómina: entran todos, también quien suma $0, igual que al generar.
-  const newWorkerAggs = aggregates.filter((a) => !existingByKey.has(a.workerId || a.rut));
+  // nómina: entran todos, también quien suma $0, igual que al generar. Quien
+  // se sacó de la nómina no vuelve.
+  const removedKeys = new Set(payroll.removedWorkerKeys || []);
+  const outside = aggregates.filter((a) => !existingByKey.has(a.workerId || a.rut));
+  const newWorkerAggs = outside.filter((a) => !isRemovedWorker(a, removedKeys));
+  const keptOutAggs = outside.filter((a) => isRemovedWorker(a, removedKeys));
 
   // Anticipos y bonos pendientes de todos los involucrados: uno creado
   // después de generar la nómina se ofrece acá, igual que al armarla.
@@ -204,6 +210,7 @@ export async function readPayrollRecalc(
     liveCycles,
     freshByKey,
     newWorkerAggs,
+    keptOutAggs,
     pendingAdvances,
     appliedByAdvance,
   };
@@ -235,6 +242,7 @@ export function buildPayrollRecalc(inputs, { declined = null } = {}) {
     liveCycles,
     freshByKey,
     newWorkerAggs,
+    keptOutAggs = [],
     pendingAdvances,
     appliedByAdvance,
   } = inputs;
@@ -435,6 +443,15 @@ export function buildPayrollRecalc(inputs, { declined = null } = {}) {
     ...items.filter((it) => !leavingKeys.has(it.workerId || it.rut)).map((it) => updatedByKey.get(it.workerId || it.rut) || it),
     ...newWorkerItems,
   ];
+  // Quienes se sacaron de la nómina y tienen jornadas pendientes en ella: no
+  // vuelven, y la vista previa lo dice.
+  const keptOutWorkers = keptOutAggs
+    .map((a) => {
+      const key = a.workerId || a.rut;
+      const name = (workerByKey(key) || workers.find((x) => x.id === a.rut))?.name || a.rut;
+      return { key, rut: a.rut, name, gross: Math.round(a.total) };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
   if (scope && mergedItems.length === 0) {
     throw new Error("Eso deja la nómina sin nadie: para sacar todo, elimina la nómina.");
   }
@@ -487,6 +504,7 @@ export function buildPayrollRecalc(inputs, { declined = null } = {}) {
     skippedAdvanceIds,
     newWorkers,
     leavingWorkers,
+    keptOutWorkers,
     mergedItems,
     // Todo lo que el recálculo miró: lo que queda en la nómina se etiqueta y
     // el resto que estaba etiquetado con ella se suelta.

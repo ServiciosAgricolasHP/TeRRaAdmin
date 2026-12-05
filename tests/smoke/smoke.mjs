@@ -166,6 +166,12 @@ const FLOWS = [
       const files = modal(page, /^Adjuntos · /);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
+      await detail.getByRole("button", { name: /✂ Editar contenido/ }).click();
+      await detail.getByRole("button", { name: "✕ Sacar grupo" }).first().click();
+      const confirm = modal(page, "Sacar el grupo de la nómina");
+      await seen(confirm.getByText(/^¿Sacar el grupo /)).waitFor();
+      await confirm.getByRole("button", { name: "Cancelar" }).click();
+      await confirm.waitFor({ state: "detached" });
       // El detalle tiene su propio fondo y no se cierra con Escape.
       await detail.getByRole("button", { name: "Cerrar", exact: true }).first().click();
       await detail.waitFor({ state: "detached" });
@@ -202,6 +208,17 @@ const FLOWS = [
       const files = modal(page, /^Adjuntos · Frutícola Cerro Verde/);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
+    },
+  },
+  {
+    // Abrir la app anota este navegador en el perfil de la cuenta.
+    name: "Navegadores en Usuarios",
+    run: async (page, base) => {
+      await page.goto(`${base}/admin/users`);
+      await seen(page.getByText("Este navegador")).waitFor(LOAD);
+      await seen(page.getByText("Chrome en Android (SM-A566B)")).waitFor();
+      await seen(page.getByRole("button", { name: "Ver 1 sin usar en 30 días" })).click();
+      await seen(page.getByText("Safari en iPhone")).waitFor();
     },
   },
 ];

@@ -633,7 +633,17 @@ export async function seedAdmin() {
   const db = getFirestore("hpdatabase");
   const { uid } = await getAuth().getUserByEmail(DEMO_USER.email);
   const ts = (time) => Timestamp.fromDate(new Date(`2026-10-09T${time}:00-03:00`));
-  await db.collection("users").doc("U2").set({ role: "user", email: "secretaria@terra.test", alias: "Paula", lastSeenAt: ts("09:12") });
+  await db.collection("users").doc("U2").set({
+    role: "user",
+    email: "secretaria@terra.test",
+    alias: "Paula",
+    lastSeenAt: ts("09:12"),
+    browsers: {
+      "demo-pc": { browser: "Chrome", browserVersion: "131", os: "Windows", kind: "computer", model: "", installed: false, appVersion: "v1.4.80", firstSeenAt: ts("08:00"), lastSeenAt: ts("09:12") },
+      "demo-phone": { browser: "Chrome", browserVersion: "131", os: "Android", kind: "phone", model: "SM-A566B", installed: true, appVersion: "v1.4.80", firstSeenAt: ts("07:30"), lastSeenAt: ts("07:45") },
+      "demo-old": { browser: "Safari", browserVersion: "17", os: "iOS", kind: "phone", model: "", installed: false, appVersion: "v1.4.20", lastSeenAt: Timestamp.fromDate(new Date("2026-08-20T18:00:00-03:00")) },
+    },
+  });
   await db.collection("users").doc("U3").set({ role: "user", email: "bodega@terra.test", alias: "Jorge", disabled: true, lastSeenAt: Timestamp.fromDate(new Date("2026-09-12T17:40:00-03:00")) });
 
   const [ana, bruno] = DEMO_WORKERS;

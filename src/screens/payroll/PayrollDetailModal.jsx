@@ -88,6 +88,22 @@ function removeAdvancesMessage(rows) {
   );
 }
 
+// "✕ Sacar grupo" en el encabezado de un grupo, con "✂ Editar contenido": saca
+// a todo el grupo `leader`, por transferencia y en efectivo.
+function RemoveGroupButton({ leader, busy, onRemove }) {
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => onRemove(leader)}
+      title="Sacar de la nómina a todo el grupo, por transferencia y en efectivo"
+      className="min-h-[32px] shrink-0 rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-2 py-0.5 text-[10px] text-[var(--color-danger)] hover:opacity-80 disabled:opacity-50 md:min-h-0"
+    >
+      ✕ Sacar grupo
+    </button>
+  );
+}
+
 export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, subfaenas, workers, allPayrolls = [], openWorkdays = NO_WORKDAYS, onClose, onRedownload, onDownloadBankFile, onDownloadSnapshot, bankFormatLabel = null, onPublishPortal = null, onUnpublishPortal = null, publishedPayrollIds = NO_IDS, onChanged }) {
   useReadSection("Detalle de nómina");
   const { catalogs } = useCatalogs();
@@ -203,6 +219,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
     editMode,
     editProgress,
     handleAddWorkerDays,
+    handleRemoveGroup,
     handleRemoveWorker,
     isPending,
     setAddWorkerOpen,
@@ -631,7 +648,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                   const groupKey = `bank:${g.leader}`;
                   return (
                     <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                      <div className="flex items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
+                      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
                         <button
                           type="button"
                           onClick={() => toggleSection(sectionKey)}
@@ -651,6 +668,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                         >
                           {printingGroupLeader === groupKey ? "..." : "🖨 Imprimir"}
                         </button>
+                        {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
                       </div>
                       {!collapsed && (
                         isMobile ? (
@@ -744,7 +762,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                   const groupKey = `cash:${g.leader}`;
                   return (
                     <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                      <div className="flex items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
+                      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
                         <button
                           type="button"
                           onClick={() => toggleSection(sectionKey)}
@@ -783,6 +801,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                         >
                           {printingGroupLeader === groupKey ? "..." : "🖨 Imprimir"}
                         </button>
+                        {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
                       </div>
                       {!collapsed && (
                         isMobile ? (
@@ -1007,7 +1026,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
       <ProgressOverlay info={recalcProgress || editProgress || bonusProgress || payoutProgress || removalProgress} />
       <ConfirmDialog
         open={!!confirmRemove}
-        title="Sacar trabajador de la nómina"
+        title={confirmRemove?.title || ""}
         message={confirmRemove?.message || ""}
         confirmLabel="Sacar"
         danger

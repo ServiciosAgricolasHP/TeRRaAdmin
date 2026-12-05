@@ -4,6 +4,7 @@ import {
   birthdayLabel,
   birthdayOf,
   birthdayParts,
+  browsersOf,
   closeSessionsBlock,
   devicesOf,
   daysInMonthOf,
@@ -12,6 +13,7 @@ import {
   isAdminRole,
   isHarvestRole,
   harvestAllows,
+  MAX_BROWSERS,
   lastSeenLabel,
   parseNewAccount,
   passwordResetBlock,
@@ -19,6 +21,7 @@ import {
   roleChoiceBlock,
   roleLabel,
   sortProfiles,
+  staleBrowserIds,
   suspendBlock,
   VISIT_INTERVAL_MS,
   visitDue,
@@ -256,5 +259,58 @@ describe("teléfonos de la app de escaneo", () => {
     expect(closeSessionsBlock({ activeDevice: "b" })).toBeNull();
     expect(closeSessionsBlock({})).toBeNull();
     expect(closeSessionsBlock({ activeDevice: null })).toMatch(/ya está cerrada/);
+  });
+});
+
+describe("navegadores de TeRRa", () => {
+  const ts = (iso) => ({ toMillis: () => new Date(iso).getTime() });
+  const now = new Date("2026-12-04T12:00:00Z");
+  const profile = {
+    browsers: {
+      pc: { browser: "Chrome", os: "Windows", kind: "computer", appVersion: "v1.4.40", lastSeenAt: ts("2026-12-04T11:50:00Z"), firstSeenAt: ts("2026-11-01T09:00:00Z") },
+      phone: { browser: "Chrome", os: "Android", kind: "phone", model: "SM-A566B", installed: true, lastSeenAt: ts("2026-12-02T08:00:00Z") },
+      old: { browser: "Safari", os: "iOS", kind: "phone", lastSeenAt: ts("2026-09-01T08:00:00Z") },
+    },
+  };
+
+  it("lista del más reciente al más antiguo, con el nombre, el equipo y el navegador de quien mira", () => {
+    const list = browsersOf(profile, "phone", now);
+    expect(list.map((b) => b.id)).toEqual(["pc", "phone", "old"]);
+    expect(list[0]).toMatchObject({ label: "Chrome en Windows", kind: "computer", appVersion: "v1.4.40", recent: true, current: false });
+    expect(list[0].firstSeen).toEqual(new Date("2026-11-01T09:00:00Z"));
+    expect(list[1]).toMatchObject({ label: "Chrome en Android", kind: "phone", model: "SM-A566B", installed: true, current: true });
+    expect(list[1].firstSeen).toBeNull();
+    expect(list[2]).toMatchObject({ label: "Safari en iPhone", recent: false });
+  });
+
+  it("el de quien mira, recién grabado y todavía sin hora, cuenta como usado ahora", () => {
+    const pending = { browsers: { here: { browser: "Chrome", lastSeenAt: null }, other: { browser: "Edge", lastSeenAt: null } } };
+    const list = browsersOf(pending, "here", now);
+    expect(list.find((b) => b.id === "here")).toMatchObject({ recent: true, current: true, lastSeen: now });
+    expect(list.find((b) => b.id === "other")).toMatchObject({ recent: false, lastSeen: null });
+  });
+
+  it("sin navegadores, una lista vacía", () => {
+    expect(browsersOf({}, null, now)).toEqual([]);
+    expect(browsersOf(null, null, now)).toEqual([]);
+  });
+
+  it("borra los que llevan más de 60 días sin usarse, nunca el de la visita", () => {
+    expect(staleBrowserIds(profile.browsers, "pc", now)).toEqual(["old"]);
+    expect(staleBrowserIds({ old: profile.browsers.old }, "old", now)).toEqual([]);
+    expect(staleBrowserIds({ x: {} }, "pc", now)).toEqual(["x"]);
+    expect(staleBrowserIds(null, "pc", now)).toEqual([]);
+  });
+
+  it("guarda como mucho 15, contando el de la visita", () => {
+    const many = {};
+    for (let i = 0; i < 20; i += 1) {
+      many[`b${i}`] = { lastSeenAt: ts(`2026-12-0${1 + (i % 3)}T${String(i).padStart(2, "0")}:00:00Z`) };
+    }
+    const drop = staleBrowserIds(many, "new", now);
+    expect(Object.keys(many).length - drop.length).toBe(MAX_BROWSERS - 1);
+    const kept = Object.keys(many).filter((id) => !drop.includes(id));
+    const oldestKept = Math.min(...kept.map((id) => many[id].lastSeenAt.toMillis()));
+    expect(drop.every((id) => many[id].lastSeenAt.toMillis() <= oldestKept)).toBe(true);
   });
 });

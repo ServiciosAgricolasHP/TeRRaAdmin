@@ -13,6 +13,7 @@ import { workerMatchesQuery } from "./workerSearch";
 const IGNORED = new Set([
   "updatedAt", "updatedBy", "updatedByName", "bankTotal", "cashTotal", "workerCount", "bankCount", "cashCount",
   "advanceTotal", "advanceIds", "payoutTotal", "payoutCycleDetails", "paidAt", "bankPaidBy", "cycleDetails", "cycleLabels", "total", "workdayIds",
+  "removedWorkerKeys",
 ]);
 
 // El nombre en pantalla de los campos de la nómina y de su JSON.
@@ -26,7 +27,7 @@ const FIELD_LABELS = {
   payoutTotal: "anticipos entregados", payoutCycleDetails: "ciclos de los anticipos entregados", snapshot: "JSON de la nómina",
   createdAt: "fecha de creación", createdBy: "quién la creó", updatedAt: "fecha de edición", updatedBy: "quién la editó", updatedByName: "quién la editó",
   workers: "personas", workdays: "jornadas", cycles: "ciclos", advances: "anticipos y bonos", payroll: "totales",
-  payrollId: "nómina", version: "versión", generatedAt: "fecha de generación",
+  payrollId: "nómina", version: "versión", generatedAt: "fecha de generación", removedWorkerKeys: "personas sacadas",
 };
 
 // Los nombres en pantalla de unos campos, sin repetir.

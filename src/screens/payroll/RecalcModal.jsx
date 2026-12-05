@@ -18,7 +18,7 @@ const formatProfileValue = (field, value) => {
 // desmarca uno.
 export function RecalcModal({ preview, busy, onClose, onConfirm, onToggleAdvance }) {
   if (!preview) return null;
-  const { amountChanges, profileChanges, advanceChanges, advanceChoices = [], newWorkers, leavingWorkers = [], removalLines = [], additionLines = [], releasedCount = 0, cycleChanges = [] } = preview;
+  const { amountChanges, profileChanges, advanceChanges, advanceChoices = [], newWorkers, leavingWorkers = [], keptOutWorkers = [], removalLines = [], additionLines = [], releasedCount = 0, cycleChanges = [] } = preview;
   const title = additionLines.length && removalLines.length
     ? "Cambiar los ciclos y recalcular"
     : additionLines.length
@@ -182,6 +182,8 @@ export function RecalcModal({ preview, busy, onClose, onConfirm, onToggleAdvance
           </div>
         )}
 
+        {keptOutWorkers.length > 0 && <KeptOutNote workers={keptOutWorkers} />}
+
         {advanceChoices.length > 0 && (
           <AdvanceChoiceList choices={advanceChoices} busy={busy} onToggle={onToggleAdvance} />
         )}
@@ -330,5 +332,20 @@ function AdvanceChoiceList({ choices, busy, onToggle }) {
         })}
       </ul>
     </div>
+  );
+}
+const KEPT_OUT_NAMES = 8;
+
+// Quienes se sacaron de la nómina y tienen jornadas pendientes en sus ciclos:
+// el recálculo no los trae de vuelta.
+function KeptOutNote({ workers }) {
+  const names = workers.slice(0, KEPT_OUT_NAMES).map((w) => w.name);
+  const more = workers.length - names.length;
+  return (
+    <p className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2.5 py-1.5 text-xs text-[var(--color-muted)]">
+      {workers.length === 1 ? "No vuelve 1 persona que se sacó" : `No vuelven ${workers.length} personas que se sacaron`} de esta nómina:{" "}
+      {names.join(", ")}
+      {more > 0 ? ` y ${more} más` : ""}. Se suman con "+ Agregar persona".
+    </p>
   );
 }

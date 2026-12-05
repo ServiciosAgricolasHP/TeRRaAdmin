@@ -1,6 +1,7 @@
 // Cuentas de TeRRa: el perfil `users/{uid}` decide el acceso y el rol.
 // Los permisos de este archivo son los mismos que aplica `firestore.rules`.
 
+import { browserLabel } from "./browserInfo";
 import { millisOf } from "./syncedList";
 
 export const ROLE_OPTIONS = [
@@ -127,6 +128,52 @@ export function devicesOf(profile, now = new Date()) {
       };
     })
     .sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0));
+}
+
+// Los navegadores desde donde la cuenta abrió TeRRa (`browsers` del perfil),
+// del usado más recientemente al más antiguo: `{ id, label, kind, model,
+// installed, appVersion, lastSeen, firstSeen, recent, current }`. `current`
+// dice si es el navegador `currentId` (el de quien mira): el identificador es
+// del navegador, así que dos cuentas que entraron desde el mismo lo comparten.
+// El de quien mira sin hora es el de su visita recién grabada, que todavía no
+// trae la hora del servidor: cuenta como usado ahora.
+export function browsersOf(profile, currentId = null, now = new Date()) {
+  const span = RECENT_DEVICE_DAYS * 24 * 60 * 60 * 1000;
+  return Object.entries(profile?.browsers || {})
+    .map(([id, b]) => {
+      const ms = millisOf(b?.lastSeenAt) || (currentId && id === currentId ? now.getTime() : 0);
+      const first = millisOf(b?.firstSeenAt);
+      return {
+        id,
+        label: browserLabel(b),
+        kind: b?.kind || "computer",
+        model: b?.model || "",
+        installed: b?.installed === true,
+        appVersion: b?.appVersion || "",
+        lastSeen: ms ? new Date(ms) : null,
+        firstSeen: first ? new Date(first) : null,
+        recent: !!ms && now.getTime() - ms <= span,
+        current: !!currentId && id === currentId,
+      };
+    })
+    .sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0));
+}
+
+// El perfil guarda los navegadores usados en los últimos 60 días, y como
+// mucho 15: una ventana privada o borrar los datos del sitio dejan uno nuevo.
+export const BROWSER_KEEP_DAYS = 60;
+export const MAX_BROWSERS = 15;
+
+// Los navegadores guardados que se borran en la visita desde `keepId`: los
+// que llevan más de `BROWSER_KEEP_DAYS` días sin usarse y, de los demás, los
+// más antiguos que no caben junto a `keepId`.
+export function staleBrowserIds(browsers, keepId, now = new Date()) {
+  const span = BROWSER_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  const others = Object.entries(browsers || {})
+    .filter(([id]) => id !== keepId)
+    .map(([id, b]) => ({ id, ms: millisOf(b?.lastSeenAt) }))
+    .sort((a, b) => b.ms - a.ms);
+  return others.filter((b, i) => !b.ms || now.getTime() - b.ms > span || i >= MAX_BROWSERS - 1).map((b) => b.id);
 }
 
 // Por qué no se puede cerrar la sesión de la cuenta en todos los teléfonos, o
