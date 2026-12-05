@@ -11,6 +11,10 @@
     1200,
     844
   ],
+  "help/administracion/04-navegadores.webp": [
+    384,
+    320
+  ],
   "help/agenda-precios-y-links/01-ficha.webp": [
     1200,
     844
@@ -214,6 +218,14 @@
   "help/corregir-nomina/08-confirmar-sacar.webp": [
     384,
     242
+  ],
+  "help/corregir-nomina/09-sacar-grupo.webp": [
+    1116,
+    42
+  ],
+  "help/corregir-nomina/10-confirmar-grupo.webp": [
+    384,
+    282
   ],
   "help/cosecha-qr/01-prefijo.webp": [
     384,
@@ -605,11 +617,11 @@
   ],
   "help/transportes/01-transportistas.webp": [
     1168,
-    444
+    480
   ],
   "help/transportes/02-transportista.webp": [
     672,
-    452
+    718
   ],
   "help/transportes/03-vueltas-del-ciclo.webp": [
     896,
@@ -629,10 +641,14 @@
   ],
   "help/transportes/07-resumen-transportista.webp": [
     896,
-    640
+    610
   ],
   "help/transportes/08-telefono.webp": [
     412,
     900
+  ],
+  "help/transportes/09-quincena-del-transportista.webp": [
+    1152,
+    364
   ]
 }

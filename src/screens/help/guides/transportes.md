@@ -66,13 +66,17 @@ Cuando hay vueltas de transportistas contratados sin tarifa, en **Transportistas
 Las vueltas de un transportista propio no aparecen: van en $0 a propósito.
 
 ## El resumen de un transportista
-<!-- preguntas: cuánto se le debe a un transportista; resumen del transportista; deuda con el transportista; mandarle el detalle al transportista -->
+<!-- preguntas: cuánto se le debe a un transportista; resumen del transportista; deuda con el transportista; mandarle el detalle al transportista; abrir la quincena desde el transportista; pagar la quincena desde el resumen del transportista -->
 
 Al tocar la tarjeta de un transportista se abre su resumen: una fila por quincena, los resúmenes sueltos (**Sin quincena**) y las **Vueltas sin resumen**, con lo pagado y lo pendiente de cada uno. Debajo, el detalle de las vueltas, con los abonos de cada resumen y, en uno pagado, su liquidación.
 
 ![El resumen de un transportista](help/transportes/07-resumen-transportista.webp)
 
 - **Incluir pagados** suma lo ya pagado en un rango de fechas; **🚚 Detalle de quincenas** muestra también las vueltas de cada quincena.
+- Toca el nombre de una quincena (**↗**) para abrirla encima. Es el mismo detalle de la pestaña **Quincenas**, con las filas de este transportista destacadas, y desde ahí se paga, se revierte y se agregan o sacan resúmenes igual que allá (ver [Pagar la quincena](/ayuda/pagar-transportes#pagar-la-quincena)). Al cerrarla, el resumen se pone al día con lo que cambió.
+
+![Una quincena abierta desde el resumen del transportista](help/transportes/09-quincena-del-transportista.webp)
+
 - **📋 Copiar imagen**, **📥 Descargar PNG** e **🖨 Imprimir** lo comparten tal como se ve.
 - **📎 Archivos** junta las facturas y los comprobantes de todos sus resúmenes y abonos (ver [Adjuntar los comprobantes](/ayuda/pagar-transportes#adjuntar-los-comprobantes)).
 

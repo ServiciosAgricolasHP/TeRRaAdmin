@@ -21,6 +21,8 @@ Una nómina guarda los montos que tenía cada día al generarla. Si después se 
 
 Toca **Aplicar cambios** para guardarlo. Mientras compara y mientras guarda, una barra muestra en qué va. Recalcular también trae los días que se anotaron después en las labores de la nómina, y los nombres al día de los ciclos y de sus labores.
 
+Quien se sacó de esta nómina, sola o con su grupo, no vuelve al recalcular aunque tenga días pendientes en sus ciclos: TeRRa dice quiénes quedan fuera, y se suman de nuevo con **+ Agregar persona**.
+
 Si hay anticipos o bonos pendientes que la nómina todavía no aplica, aparecen con una casilla y se aplican solo los marcados: ver [Elegir los anticipos y bonos al recalcular](/ayuda/anticipos-y-bonos#elegir-los-anticipos-y-bonos-al-recalcular).
 
 ## Agregar los días de una persona
@@ -62,6 +64,19 @@ Tócala y confirma con **Sacar**. Mientras la saca, una barra muestra en qué va
 
 ![Confirmar que sale de la nómina](help/corregir-nomina/08-confirmar-sacar.webp)
 
+## Sacar un grupo entero
+<!-- preguntas: sacar un grupo de la nómina; quitar todo un grupo de la nómina; un grupo no debía ir en esta nómina; sacar a todos los de un líder de grupo -->
+
+Con **Editar contenido** activo, el encabezado de cada grupo tiene **✕ Sacar grupo**.
+
+![El botón para sacar un grupo](help/corregir-nomina/09-sacar-grupo.webp)
+
+Tócalo: TeRRa dice cuántas personas salen, por transferencia y en efectivo, y cuánto suman. Confirma con **Sacar**. Salen todas de una vez, mientras una barra muestra en qué va. Sus días vuelven a quedar pendientes y sus anticipos y bonos vuelven a estar por cobrar. Quien ya cobró su efectivo se queda en la nómina.
+
+![Confirmar que sale el grupo](help/corregir-nomina/10-confirmar-grupo.webp)
+
+Recalcular no las vuelve a traer. Cada una se puede volver a sumar con **+ Agregar persona**.
+
 ## Qué pasa con los anticipos y bonos
 <!-- preguntas: qué pasa con los anticipos si corrijo la nómina; el anticipo no se descontó entero; anticipo vuelve a quedar pendiente -->
 
@@ -78,8 +93,10 @@ Tócala y confirma con **Sacar**. Mientras la saca, una barra muestra en qué va
 **Editar encabezados** cambia cómo se llama cada ciclo en el resumen, el Excel y lo que se imprime de esta nómina, sin tocar el ciclo. Recalcular no cambia esos nombres.
 
 ## Si algo no funciona
-<!-- preguntas: no aparece editar contenido; no puedo sacar el ciclo; no aparece el ciclo para agregar -->
+<!-- preguntas: no aparece editar contenido; no puedo sacar el ciclo; no aparece el ciclo para agregar; no puedo sacar el grupo; recalcular no trae a una persona -->
 
 - **No se puede editar**: la nómina está pagada o tiene las transferencias selladas. Reviértelo desde **⋯** en el historial.
 - **No se puede sacar el último ciclo**: una nómina no queda vacía. Elimínala desde **⋯**.
+- **No se puede sacar un grupo**: es toda la nómina (elimínala desde **⋯**), o todo el grupo ya cobró su efectivo.
+- **Recalcular no trae a una persona**: se sacó de esta nómina. Súmala con **+ Agregar persona**.
 - **No aparece un ciclo en Editar ciclos**: está cerrado, o no tiene nada pendiente y queda detrás de **Sin pendientes**. Los ciclos de la nómina aparecen siempre.

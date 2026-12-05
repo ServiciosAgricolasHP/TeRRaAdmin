@@ -2,7 +2,7 @@
 // (src/screens/help/guides/corregir-nomina.md): genera una nómina con el
 // ciclo de demo, la recalcula después de una corrección en la grilla, le
 // cambia un ciclo por otro sin una de sus labores y muestra cómo sacar o
-// agregar a una persona.
+// agregar a una persona y cómo sacar un grupo.
 import { correctDemoDay, pinPayrollDates, seedCashWorkers, seedLaborTypes } from "../seed.mjs";
 
 // El modal abierto con ese título.
@@ -99,4 +99,16 @@ export async function run({ page, base, login, shot }) {
   const confirmModal = modal(page, "Sacar trabajador de la nómina");
   await shot(page, "08-confirmar-sacar", confirmModal, { pad: 0 });
   await confirmModal.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await confirmModal.waitFor({ state: "detached" });
+
+  // Sacar un grupo entero.
+  const removeGroup = detail.getByRole("button", { name: "✕ Sacar grupo" }).first();
+  await removeGroup.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await shot(page, "09-sacar-grupo", removeGroup.locator("xpath=.."), { pad: 4, marks: [removeGroup] });
+  await removeGroup.click();
+  const confirmGroup = modal(page, "Sacar el grupo de la nómina");
+  await confirmGroup.getByText(/^¿Sacar el grupo /).waitFor();
+  await shot(page, "10-confirmar-grupo", confirmGroup, { pad: 0 });
+  await confirmGroup.getByRole("button", { name: "Cancelar", exact: true }).click();
 }

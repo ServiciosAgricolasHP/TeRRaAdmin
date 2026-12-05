@@ -30,6 +30,19 @@ En la tarjeta de cada cuenta:
 
 Nadie cambia su propio rol ni suspende su propia cuenta, así siempre queda al menos un admin. Cada tarjeta muestra cuándo se vio a la persona por última vez y su último cambio.
 
+## Ver desde dónde entra cada persona
+<!-- preguntas: desde qué dispositivo entra; desde qué equipos entra un usuario; en qué navegador entra; qué versión de terra usa; desde qué computador entra -->
+
+En **👥 Usuarios**, cada tarjeta lista los navegadores desde donde la persona abrió TeRRa en los últimos 30 días, del más reciente al más antiguo:
+
+- el tipo de equipo (📱 teléfono o 💻 computador), el navegador y el sistema, y el modelo del teléfono cuando el navegador lo dice;
+- **app instalada**, si entra desde la app instalada en el equipo;
+- la versión de TeRRa que tenía y cuándo lo usó por última vez.
+
+El tuyo dice **Este navegador**. Los que no se usan hace más de 30 días quedan detrás de **Ver … sin usar en 30 días**, y después de 60 días salen de la lista.
+
+![Los navegadores de una cuenta](help/administracion/04-navegadores.webp)
+
 ## Ver quién cambió algo
 <!-- preguntas: quién cambió esto; auditoría; historial de cambios; quién borró; qué hizo un usuario; historial de un trabajador -->
 

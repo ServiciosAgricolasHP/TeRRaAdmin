@@ -21,7 +21,7 @@ Para un solo transportista, **+ Generar resumen** en **Resúmenes** arma uno con
 ## Revisar y mandar un resumen
 <!-- preguntas: ver un resumen de transporte; mandar el detalle al transportista; corregir un resumen; agregar una vuelta al resumen; quitar una vuelta del resumen -->
 
-La pestaña **Resúmenes** lista los pendientes y los pagados de cada transportista, con su período, su quincena y su monto. Se busca por transportista y se filtra por período o quincena.
+La pestaña **Resúmenes** lista los resúmenes de cada transportista, con su período, su quincena y su monto: todos los pendientes, de cualquier fecha, y los pagados de los últimos 90 días. **ver pagados antiguos** trae también los pagados de antes. Se busca por transportista y se filtra por período o quincena.
 
 ![Los resúmenes](help/pagar-transportes/03-resumenes.webp)
 
@@ -161,11 +161,12 @@ El resumen y sus vueltas quedan pagados, y lo abonado queda como está, ya sin e
 ![El balance de quincenas](help/pagar-transportes/10-balance.webp)
 
 ## Si algo no funciona
-<!-- preguntas: no aparece el transportista en la quincena; no puedo eliminar un resumen; el resumen no cuadra; el resumen quedó en cero pero sigue pendiente; no puedo pagar un resumen; no aparece el botón para pagar el resumen -->
+<!-- preguntas: no aparece el transportista en la quincena; no puedo eliminar un resumen; el resumen no cuadra; el resumen quedó en cero pero sigue pendiente; no puedo pagar un resumen; no aparece el botón para pagar el resumen; no aparece un resumen pagado; falta un resumen en la lista -->
 
 - **Un transportista no aparece al armar la quincena**: no tiene vueltas sueltas en esas fechas o en esas faenas. Si ya tiene un resumen, impórtalo.
 - **Una vuelta nueva no aparece en el resumen ni en la quincena**: las vueltas anotadas después no entran solas. Súmala con **+ Vuelta suelta** (ver [Agregar vueltas que llegaron después](/ayuda/pagar-transportes#agregar-vueltas-que-llegaron-despues-del-resumen-o-la-quincena)).
 - **No se puede eliminar un resumen**: está en una quincena. Sácalo con **✕** en la quincena.
+- **Un resumen pagado no aparece en Resúmenes**: se pagó hace más de 90 días. Marca **ver pagados antiguos**.
 - **El pendiente de un resumen está en $0, pero sigue Pendiente**: los abonos no lo cierran solos. Márcalo pagado (ver [Liquidar un resumen](/ayuda/pagar-transportes#liquidar-un-resumen)).
 - **El detalle del resumen no tiene 💰 Marcar pagado**: está en una quincena, y se paga desde ella, con **💰 Pagar** en su fila.
 - **No se puede editar una vuelta o un resumen**: ya está pagado. Revierte el pago primero.
