@@ -20,9 +20,12 @@ async function loadProfile(user) {
   return { ...data, uid: user.uid, email: user.email, role, access: accessOf(data) };
 }
 
-// Correo y hora de la visita en el perfil, para la lista de Usuarios.
-const recordVisit = (uid, email) =>
-  userPrefsService.recordVisit(uid, email).catch((err) => console.warn("[Auth] recordVisit failed:", err));
+// Correo, hora de la visita y navegador en el perfil, para la lista de
+// Usuarios. `knownBrowsers`, los del perfil recién leído, al abrir la app.
+const recordVisit = (uid, email, knownBrowsers) =>
+  userPrefsService
+    .recordVisit(uid, email, knownBrowsers)
+    .catch((err) => console.warn("[Auth] recordVisit failed:", err));
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -40,7 +43,7 @@ export function AuthProvider({ children }) {
           rememberBirthday(profile.birthday);
           if (profile.access !== "none") {
             lastVisitRef.current = Date.now();
-            recordVisit(fbUser.uid, fbUser.email);
+            recordVisit(fbUser.uid, fbUser.email, profile.browsers ?? null);
           }
         } catch (e) {
           console.error("Failed to load profile", e);

@@ -126,7 +126,7 @@ export default function Users() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Usuarios</h1>
           <p className="text-sm text-[var(--color-muted)]">
-            Cuentas con acceso a TeRRa: rol, suspensión, contraseña, saludos, cumpleaños y los teléfonos de la app de escaneo.
+            Cuentas con acceso a TeRRa: rol, suspensión, contraseña, saludos, cumpleaños, navegadores y teléfonos de la app de escaneo.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

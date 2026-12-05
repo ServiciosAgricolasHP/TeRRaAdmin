@@ -1,6 +1,7 @@
 import { doc, serverTimestamp } from "firebase/firestore";
 import { getDoc, setDoc } from "./readMeter";
 import { db } from "../firebase";
+import { browserVisitPatch } from "./browserVisit";
 
 const ref = (uid) => doc(db, "users", uid);
 
@@ -31,11 +32,18 @@ export const userPrefsService = {
     const snap = await getDoc(ref(uid));
     return snap.data()?.faenaLayout || null;
   },
-  // Correo de la cuenta y hora del ingreso, para la lista de Usuarios.
-  async recordVisit(uid, email) {
+  // Correo de la cuenta, hora del ingreso y el navegador, para la lista de
+  // Usuarios. `knownBrowsers`, los `browsers` del perfil ya leído (ver
+  // `browserVisitPatch`).
+  async recordVisit(uid, email, knownBrowsers) {
     if (!uid) return;
     const data = { lastSeenAt: serverTimestamp() };
     if (email) data.email = email;
+    const browsers = await browserVisitPatch(knownBrowsers).catch((err) => {
+      console.warn("[Auth] browser info failed:", err);
+      return null;
+    });
+    if (browsers) data.browsers = browsers;
     await setDoc(ref(uid), data, { merge: true });
   },
   async saveAlias(uid, alias) {

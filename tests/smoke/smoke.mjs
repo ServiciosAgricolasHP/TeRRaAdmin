@@ -204,6 +204,17 @@ const FLOWS = [
       await closeTop(page, files);
     },
   },
+  {
+    // Abrir la app anota este navegador en el perfil de la cuenta.
+    name: "Navegadores en Usuarios",
+    run: async (page, base) => {
+      await page.goto(`${base}/admin/users`);
+      await seen(page.getByText("Este navegador")).waitFor(LOAD);
+      await seen(page.getByText("Chrome en Android (SM-A566B)")).waitFor();
+      await seen(page.getByRole("button", { name: "Ver 1 sin usar en 30 días" })).click();
+      await seen(page.getByText("Safari en iPhone")).waitFor();
+    },
+  },
 ];
 
 requireEmulators("npm run test:smoke");

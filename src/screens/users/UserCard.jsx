@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { storedBrowserId } from "../../services/browserVisit";
 import { entityLabelEs } from "../../utils/auditLabels";
+import { browserKindLabel } from "../../utils/browserInfo";
 import {
   birthdayLabel,
+  browsersOf,
   closeSessionsBlock,
   devicesOf,
   isAdminRole,
@@ -56,6 +59,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
   const suspendBlockReason = suspendBlock(profile, myUid);
   const resetBlock = passwordResetBlock(profile);
   const devices = devicesOf(profile);
+  const browsers = browsersOf(profile, storedBrowserId());
   const closeBlock = devices.length > 0 ? closeSessionsBlock(profile) : null;
   const reasons = isMe ? [resetBlock, closeBlock] : [roleBlock, suspendBlockReason, resetBlock, closeBlock];
 
@@ -107,6 +111,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
       {birthdayLabel(profile.birthday) && (
         <div className="text-xs text-[var(--color-muted)]">Cumpleaños: {birthdayLabel(profile.birthday)}</div>
       )}
+      {browsers.length > 0 && <BrowserList browsers={browsers} isMe={isMe} />}
       {devices.length > 0 && <DeviceList devices={devices} />}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -161,6 +166,56 @@ function DeviceList({ devices }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+const KIND_ICON = { phone: "📱", tablet: "📱", computer: "💻" };
+
+// Los navegadores desde donde la cuenta abrió TeRRa en los últimos 30 días,
+// del más reciente al más antiguo; los más antiguos, al tocar "Ver". Usar
+// varios a la vez es normal (el computador y el teléfono): no se marca.
+function BrowserList({ browsers, isMe }) {
+  const [showOld, setShowOld] = useState(false);
+  const recent = browsers.filter((b) => b.recent);
+  const old = browsers.length - recent.length;
+  const shown = showOld ? browsers : recent;
+  return (
+    <div className="mt-1 text-xs text-[var(--color-muted)]">
+      <div>
+        Navegadores: {recent.length === 0 ? "ninguno usado" : `${recent.length} ${recent.length === 1 ? "usado" : "usados"}`} en los
+        últimos 30 días
+      </div>
+      <ul className="mt-0.5 space-y-0.5">
+        {shown.map((b) => (
+          <li
+            key={b.id}
+            className={`flex min-w-0 flex-wrap items-center gap-x-1 ${b.recent ? "" : "opacity-60"}`}
+            title={b.firstSeen ? `Primera vez: ${dateTimeOf(b.firstSeen)}` : undefined}
+          >
+            <span aria-label={browserKindLabel(b.kind)} title={browserKindLabel(b.kind)}>
+              {KIND_ICON[b.kind] || KIND_ICON.computer}
+            </span>
+            <span className="truncate font-medium text-[var(--color-text)]">
+              {b.label}
+              {b.model ? ` (${b.model})` : ""}
+            </span>
+            {b.installed && <span>· app instalada</span>}
+            {b.appVersion && <span className="whitespace-nowrap">· {b.appVersion}</span>}
+            <span className="whitespace-nowrap">· {isMe && b.current ? "ahora" : lastSeenLabel(b.lastSeen)}</span>
+            {b.current && <Badge tone="accent">Este navegador</Badge>}
+          </li>
+        ))}
+      </ul>
+      {old > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowOld((v) => !v)}
+          className="min-h-[32px] text-left text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+        >
+          {showOld ? "Ocultar los más antiguos" : `Ver ${old} sin usar en 30 días`}
+        </button>
+      )}
     </div>
   );
 }

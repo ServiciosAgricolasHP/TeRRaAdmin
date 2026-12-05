@@ -73,14 +73,15 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
 
-      // Preferencias de la propia cuenta, el correo y la hora de ingreso que
-      // registra la app, y los teléfonos donde la usa la app de escaneo, con
-      // el activo (el último donde inició sesión).
+      // Preferencias de la propia cuenta, el correo, la hora de ingreso y los
+      // navegadores que registra la app, y los teléfonos donde la usa la app
+      // de escaneo, con el activo (el último donde inició sesión).
       allow update: if signedIn() && request.auth.uid == uid
         && changed().hasOnly(['alias', 'faenaLayout', 'faenaLayoutUpdatedAt', 'email', 'lastSeenAt',
-                              'devices', 'activeDevice'])
+                              'browsers', 'devices', 'activeDevice'])
         && (!changed().hasAny(['email']) || request.resource.data.email == request.auth.token.email)
         && (!changed().hasAny(['lastSeenAt']) || request.resource.data.lastSeenAt == request.time)
+        && (!changed().hasAny(['browsers']) || request.resource.data.browsers is map)
         && (!changed().hasAny(['devices']) || request.resource.data.devices is map)
         && (!changed().hasAny(['activeDevice']) || request.resource.data.activeDevice is string);
 

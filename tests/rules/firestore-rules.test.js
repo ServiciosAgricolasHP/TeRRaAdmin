@@ -185,6 +185,23 @@ describe("perfiles (users)", () => {
     );
   });
 
+  it("la app anota los navegadores de la propia cuenta junto con la visita", async () => {
+    const db = as("sup1", { email: "sup1@terra.test" });
+    const visit = (browsers) => ({ email: "sup1@terra.test", lastSeenAt: serverTimestamp(), browsers });
+    await assertSucceeds(
+      setDoc(
+        doc(db, "users/sup1"),
+        visit({ "b-1": { browser: "Chrome", os: "Windows", kind: "computer", appVersion: "v1.4.40", lastSeenAt: serverTimestamp(), firstSeenAt: serverTimestamp() } }),
+        { merge: true },
+      ),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, "users/sup1"), visit({ "b-2": { browser: "Safari", lastSeenAt: serverTimestamp() }, "b-1": deleteField() }), { merge: true }),
+    );
+    await assertFails(setDoc(doc(db, "users/sup1"), { browsers: "b-1" }, { merge: true }));
+    await assertFails(setDoc(doc(as("sup1"), "users/admin1"), { browsers: { "b-1": { browser: "Chrome" } } }, { merge: true }));
+  });
+
   it("la app de escaneo anota los teléfonos de la propia cuenta y el activo", async () => {
     const db = as("harv1");
     await assertSucceeds(
