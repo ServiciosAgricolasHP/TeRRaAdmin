@@ -11,11 +11,11 @@ const money = { textAlign: "right", fontVariantNumeric: "tabular-nums" };
 // Lo que se ve, se copia, se descarga y se imprime del resumen de un
 // transportista: el encabezado, una fila por grupo (quincena, sin quincena y
 // vueltas sin resumen) con sus totales y, debajo, las vueltas de los
-// resúmenes sin quincena y de las vueltas sin resumen. Las de una quincena
-// van si está en `openFortnights`; tocar su nombre la abre o la cierra
-// (`onToggleFortnight`).
+// resúmenes sin quincena y de las vueltas sin resumen. Las de cada quincena
+// van solo con `showFortnightTrips`. Tocar el nombre de una quincena la abre
+// (`onOpenFortnight`, con su id); su ↗ no sale al copiar ni al imprimir.
 export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSummary(
-  { carrier, title, subtitle, dateLine, scopeLabel, groups, totals, openFortnights, onToggleFortnight, refs },
+  { carrier, title, subtitle, dateLine, scopeLabel, groups, totals, showFortnightTrips, onOpenFortnight, refs },
   ref,
 ) {
   // En el teléfono el logo es más chico y sin el espacio que lo equilibra a la
@@ -54,17 +54,17 @@ export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSumma
             {groups.map((g) => (
               <tr key={g.key}>
                 <td style={cell}>
-                  {g.kind === "fortnight" ? (
+                  {g.kind === "fortnight" && g.fortnight ? (
                     <button
                       type="button"
-                      onClick={() => onToggleFortnight(g.key)}
-                      title={openFortnights.has(g.key) ? "Ocultar sus vueltas" : "Ver sus vueltas"}
+                      onClick={() => onOpenFortnight(g.fortnight.id)}
+                      title="Abrir la quincena"
                       style={{ font: "inherit", color: "inherit", background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
                     >
-                      <span data-export-hide="" style={{ color: "#15803d", fontWeight: 700 }}>
-                        {openFortnights.has(g.key) ? "▾ " : "▸ "}
-                      </span>
                       {g.title}
+                      <span data-export-hide="" style={{ color: "#15803d", fontWeight: 700 }}>
+                        {" ↗"}
+                      </span>
                     </button>
                   ) : (
                     g.title
@@ -94,7 +94,7 @@ export const PrintableCarrierSummary = forwardRef(function PrintableCarrierSumma
       </div>
 
       {groups
-        .filter((g) => g.kind !== "fortnight" || openFortnights.has(g.key))
+        .filter((g) => showFortnightTrips || g.kind !== "fortnight")
         .map((g) => <CarrierGroupTable key={g.key} group={g} refs={refs} />)}
     </div>
   );

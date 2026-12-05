@@ -14,9 +14,10 @@ import { TypeToConfirmModal } from "./TypeToConfirmModal";
 // eliminarla, agregar y sacar resúmenes, y marcar pagado o revertir la
 // quincena o un resumen, con la confirmación escrita. `load` vuelve a leer lo
 // que muestra quien lo abre; `onClose` lo cierra, también al eliminar la
-// quincena.
+// quincena. `highlightCarrierId` destaca los resúmenes de un transportista.
 export function FortnightDetail({
-  fortnight: detail, paymentsById, carriers, carriersById, faenaById, subfaenaById, cycleById, looseSummaries, load, onClose,
+  fortnight: detail, paymentsById, carriers, carriersById, faenaById, subfaenaById, cycleById, looseSummaries,
+  highlightCarrierId = null, load, onClose,
 }) {
   const toast = useToast();
   const [editingId, setEditingId] = useState(null);
@@ -82,6 +83,7 @@ export function FortnightDetail({
         subfaenaById={subfaenaById}
         cycleById={cycleById}
         looseSummaries={looseSummaries}
+        highlightCarrierId={highlightCarrierId}
         onClose={onClose}
         onEditMeta={() => setEditingId(detail.id)}
         onDeleteFortnight={() => setConfirmDelete(detail)}
@@ -113,6 +115,7 @@ export function FortnightDetail({
         danger
         onCancel={() => setConfirmDelete(null)}
         onConfirm={async () => {
+          if (!confirmDelete) return;
           const { error: err } = await attempt(async () => { await fortnightsService.delete(confirmDelete.id); onClose(); setConfirmDelete(null); await load(); });
           if (err) toast.error(errorText(err));
         }}

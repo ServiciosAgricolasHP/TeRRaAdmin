@@ -164,3 +164,8 @@ export function carrierSummaryTotals(groups) {
     qty: sumOf(groups, (g) => g.qty),
   };
 }
+// Los resúmenes sueltos: sin pagar y sin quincena, los que se pueden sumar a
+// una quincena.
+export function looseSummariesOf(payments) {
+  return (payments || []).filter((p) => p.status !== "paid" && !p.payrollId);
+}

@@ -8,6 +8,7 @@ import { FortnightCreateModal } from "./FortnightCreateModal";
 import { FortnightDetail } from "./FortnightDetail";
 import { FortnightBalanceSummary } from "./FortnightBalanceSummary";
 import { compareFortnightPeriod } from "./fortnights";
+import { looseSummariesOf } from "../../utils/carrierSummary";
 import ScreenLoader from "../../components/ScreenLoader";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
@@ -72,10 +73,7 @@ export function FortnightsTab() {
   const subfaenaById = useMemo(() => new Map(subfaenas.map((s) => [s.id, s])), [subfaenas]);
   const cycleById = useMemo(() => new Map(cycles.map((c) => [c.id, c])), [cycles]);
 
-  const looseSummaries = useMemo(
-    () => payments.filter((p) => p.status !== "paid" && !p.payrollId),
-    [payments],
-  );
+  const looseSummaries = useMemo(() => looseSummariesOf(payments), [payments]);
 
   const detail = detailId ? fortnights.find((p) => p.id === detailId) : null;
 
@@ -98,6 +96,7 @@ export function FortnightsTab() {
           carriers={carriers}
           fortnights={fortnights}
           payments={payments}
+          onChanged={load}
         />
       )}
 

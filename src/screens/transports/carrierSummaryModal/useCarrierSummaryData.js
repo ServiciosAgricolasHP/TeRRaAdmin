@@ -4,11 +4,13 @@ import { loadCarrierSummaryData } from "../../../services/carrierSummaryService"
 import { errorText } from "../../../utils/errorText";
 
 // Los datos del resumen de un transportista, leídos de nuevo cuando cambia lo
-// que entra (con o sin lo pagado, y el rango).
+// que entra (con o sin lo pagado, y el rango) y con `reload`, después de un
+// cambio en una de sus quincenas.
 export function useCarrierSummaryData(carrierId, { includePaid, from, to }) {
   const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -23,7 +25,7 @@ export function useCarrierSummaryData(carrierId, { includePaid, from, to }) {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [carrierId, includePaid, from, to, toast]);
+  }, [carrierId, includePaid, from, to, toast, version]);
 
-  return { data, loading };
+  return { data, loading, reload: () => setVersion((v) => v + 1) };
 }

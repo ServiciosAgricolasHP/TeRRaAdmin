@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Modal from "../../components/Modal";
 import { tripsService, paymentsService } from "../../services/transportsService";
 import { useToast } from "../../contexts/ToastContext";
@@ -10,9 +10,12 @@ import { PrintableFortnightTable } from "./PrintableFortnightTable";
 import { PrintableSummary } from "./PrintableSummary";
 import { paymentSplit } from "./fortnights";
 
+// El detalle de una quincena: sus resúmenes, con lo pagado y lo pendiente, y
+// sus acciones. `highlightCarrierId` destaca los resúmenes de un transportista
+// (el del resumen desde donde se abrió) y lleva la tabla hasta el primero.
 export function FortnightDetailModal({
   fortnight, items, carriers = [], carriersById, faenaById, subfaenaById, cycleById, looseSummaries,
-  onClose, onEditMeta, onDeleteFortnight, onAddSummaries, onRemoveSummary,
+  highlightCarrierId = null, onClose, onEditMeta, onDeleteFortnight, onAddSummaries, onRemoveSummary,
   onMarkFortnightPaid, onRevertFortnight, onMarkItemPaid, onRevertItem, onItemChanged,
 }) {
   const toast = useToast();
@@ -20,6 +23,11 @@ export function FortnightDetailModal({
   const [addingOpen, setAddingOpen] = useState(false);
   const [adding, setAdding] = useState(new Set());
   const printRef = useRef(null);
+  const highlightRef = useRef(null);
+  const firstHighlight = highlightCarrierId ? items.findIndex((it) => it.carrierId === highlightCarrierId) : -1;
+  useEffect(() => {
+    highlightRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   // "Imprimir quincena + resúmenes": dibuja fuera de pantalla la tabla de la
   // quincena y un PrintableSummary por resumen, y abre la ventana de impresión
   // con su outerHTML.
@@ -291,10 +299,15 @@ export function FortnightDetailModal({
                 // pagado, lo abonado es el total.
                 const split = paymentSplit(it);
                 const withAbonos = !itemPaid && split.paid > 0;
+                const highlighted = !!highlightCarrierId && it.carrierId === highlightCarrierId;
                 return (
                   <tr
                     key={it.id}
-                    className="cursor-pointer border-t border-[var(--color-border)] hover:bg-[var(--color-accent-soft)]"
+                    ref={i === firstHighlight ? highlightRef : undefined}
+                    data-highlighted={highlighted ? "" : undefined}
+                    className={`cursor-pointer border-t border-[var(--color-border)] hover:bg-[var(--color-accent-soft)] ${
+                      highlighted ? "bg-[var(--color-accent-soft)] shadow-[inset_4px_0_0_var(--color-accent)]" : ""
+                    }`}
                     onClick={() => setViewingPayment(it)}
                     title="Click para ver el detalle del resumen (vueltas)"
                   >

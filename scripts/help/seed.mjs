@@ -283,6 +283,29 @@ export async function seedTransports() {
   });
 }
 
+// Una quincena con los resúmenes de Ríos (sus dos primeras vueltas) y de
+// Furgón Norte (las dos con tarifa), para abrirla desde el resumen de un
+// transportista. Va después de `seedTransports`.
+export async function seedFortnight() {
+  const db = getFirestore("hpdatabase");
+  const at = new Date("2026-10-10T12:00:00-03:00");
+  const [d1, d2, d3] = DEMO_DAYS;
+  const summaries = [
+    { id: "P1", carrierId: "K1", tripIds: ["T1", "T2"], total: 100000, periodFrom: d1, periodTo: d2 },
+    { id: "P2", carrierId: "K2", tripIds: ["T4", "T5"], total: 36000, periodFrom: d1, periodTo: d2 },
+  ];
+  for (const { id, ...s } of summaries) {
+    await db.collection("transportPayments").doc(id).set({
+      ...s, groupBy: "day", abonos: [], payrollId: "Q1", status: "pending", notes: "", createdAt: at, updatedAt: at,
+    });
+    for (const tripId of s.tripIds) await db.collection("transports").doc(tripId).update({ paymentId: id, updatedAt: at });
+  }
+  await db.collection("transportPayrolls").doc("Q1").set({
+    name: "Quincena 1-15 de Octubre", periodFrom: d1, periodTo: d3, paymentIds: ["P1", "P2"], total: 136000,
+    status: "pending", notes: "", createdAt: at, updatedAt: at,
+  });
+}
+
 // Para la guía "Pagar a los transportistas": vueltas anotadas después de armar
 // la quincena. Una de Furgón Norte, que ya tiene su resumen en la quincena, y
 // otra de un transportista que no tiene ninguno. Llevan la hora de verdad en

@@ -1,6 +1,6 @@
 import { paymentsService, tripsService, fortnightsService } from "./transportsService";
 import { listCycles, listJobs, listSubjobs } from "./jobLists";
-import { carrierSummaryPayments } from "../utils/carrierSummary";
+import { carrierSummaryPayments, looseSummariesOf } from "../utils/carrierSummary";
 
 // Lee lo que muestra el resumen de un transportista (`utils/carrierSummary.js`)
 // y devuelve `{ payments, allPayments, fortnightsById, trips, faenaById,
@@ -44,6 +44,27 @@ export async function loadCarrierSummaryData(carrierId, { includePaid = false, f
     fortnightsById,
     trips,
     faenaById: new Map(faenas.map((f) => [f.id, f])),
+    subfaenaById: new Map(subfaenas.map((s) => [s.id, s])),
+    cycleById: new Map(cycles.map((c) => [c.id, c])),
+  };
+}
+// Lo que necesita el detalle de una quincena abierto desde el resumen de un
+// transportista, de las mismas copias que la pestaña Quincenas: la quincena
+// (null si ya no existe), sus resúmenes, los sueltos para sumarle y las
+// faenas, subfaenas y ciclos de sus impresiones.
+export async function loadFortnightDetailData(fortnightId) {
+  const [fortnights, payments, faenas, subfaenas, cycles] = await Promise.all([
+    fortnightsService.listAll(),
+    paymentsService.listAll(),
+    listJobs(),
+    listSubjobs(),
+    listCycles(),
+  ]);
+  return {
+    fortnight: fortnights.find((f) => f.id === fortnightId) || null,
+    paymentsById: new Map(payments.map((p) => [p.id, p])),
+    looseSummaries: looseSummariesOf(payments),
+    faenaById: new Map(faenas.filter((f) => !f.deleted).map((f) => [f.id, f])),
     subfaenaById: new Map(subfaenas.map((s) => [s.id, s])),
     cycleById: new Map(cycles.map((c) => [c.id, c])),
   };

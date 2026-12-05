@@ -5,6 +5,7 @@ import {
   carrierSummaryGroups,
   carrierSummaryTotals,
   visibleCarrierGroups,
+  looseSummariesOf,
 } from "./carrierSummary";
 
 const trip = (id, date, amount, extra = {}) => ({ id, date, qty: 1, amount, status: "pending", paymentId: null, ...extra });
@@ -156,5 +157,17 @@ describe("visibleCarrierGroups", () => {
   it("sin la opción van todas", () => {
     expect(visibleCarrierGroups(groups, { hidePaid: false })).toBe(groups);
     expect(visibleCarrierGroups(groups)).toBe(groups);
+  });
+});
+describe("looseSummariesOf", () => {
+  it("son los resúmenes sin pagar y sin quincena", () => {
+    const payments = [
+      { id: "a", status: "pending", payrollId: null },
+      { id: "b", status: "pending", payrollId: "q1" },
+      { id: "c", status: "paid", payrollId: null },
+      { id: "d", status: "pending" },
+    ];
+    expect(looseSummariesOf(payments).map((p) => p.id)).toEqual(["a", "d"]);
+    expect(looseSummariesOf(undefined)).toEqual([]);
   });
 });
