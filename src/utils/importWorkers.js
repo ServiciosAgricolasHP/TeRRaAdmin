@@ -34,13 +34,13 @@ const ACCOUNT_TYPE_BY_LABEL = {
 
 export function bankCodeFromCsv(name) {
   if (!name) return DEFAULT_BANK_CODE;
-  const key = String(name).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+  const key = String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   return BANK_NAME_TO_CODE[key] || BANK_NAME_TO_CODE[String(name).toUpperCase().trim()] || DEFAULT_BANK_CODE;
 }
 
 export function accountTypeFromCsv(label) {
   if (!label) return ACCOUNT_TYPE_RUT;
-  const key = String(label).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+  const key = String(label).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
   if (ACCOUNT_TYPE_BY_LABEL[key] != null) return ACCOUNT_TYPE_BY_LABEL[key];
   return ACCOUNT_TYPE_RUT;
 }
@@ -48,7 +48,13 @@ export function accountTypeFromCsv(label) {
 // Une las partes en "Nombres Propios", sin tildes y sin caracteres que no sean letras.
 export function normalizeName(...parts) {
   const raw = parts.filter(Boolean).map((p) => String(p)).join(" ");
-  const noAccents = raw.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  // La ñ se rearma antes de quitar los acentos: la descomposición la separa
+  // en "n" más una tilde.
+  const noAccents = raw
+    .normalize("NFD")
+    .replace(/n\u0303/g, "ñ")
+    .replace(/N\u0303/g, "Ñ")
+    .replace(/[\u0300-\u036f]/g, "");
   const cleaned = noAccents.replace(/[^A-Za-z\sñÑ]/g, " ").replace(/\s+/g, " ").trim();
   if (!cleaned) return "";
   return cleaned
