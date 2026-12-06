@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Modal, { ModalCloseButton } from "./Modal";
 import { endEmployments } from "../services/employmentsService";
-import { localIsoDate } from "../utils/dates";
+import { dmyOf, localIsoDate } from "../utils/dates";
 import { END_REASONS, planEndEmployments, employmentTypeLabel } from "../utils/employment";
 import { errorText } from "../utils/errorText";
 
@@ -68,7 +68,7 @@ export default function EndEmploymentsModal({ items, onClose, onDone }) {
           {items.map((e) => (
             <li key={e.id} className="flex justify-between gap-2">
               <span className="truncate">{e.workerName || e.workerRut}</span>
-              <span className="shrink-0 text-xs text-[var(--color-muted)]">{employmentTypeLabel(e.type)} desde {e.startDate}</span>
+              <span className="shrink-0 text-xs text-[var(--color-muted)]">{employmentTypeLabel(e.type)} desde {dmyOf(e.startDate)}</span>
             </li>
           ))}
         </ul>

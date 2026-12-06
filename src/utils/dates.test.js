@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { localIsoDate, monthCells } from "./dates";
+import { dmyOf, localIsoDate, monthCells } from "./dates";
 
 describe("localIsoDate", () => {
   it("usa el día local, también de noche", () => {
@@ -30,5 +30,16 @@ describe("monthCells", () => {
     expect(oct.filter(Boolean)).toHaveLength(31);
     expect(monthCells("2026-02").filter(Boolean)).toHaveLength(28);
     expect(monthCells("2026-06")[0]).toBe("2026-06-01");
+  });
+});
+describe("dmyOf", () => {
+  it("da vuelta una fecha ISO", () => {
+    expect(dmyOf("2026-10-05")).toBe("05-10-2026");
+  });
+
+  it("lo que no es una fecha vuelve tal cual, y sin fecha, vacío", () => {
+    expect(dmyOf("octubre")).toBe("octubre");
+    expect(dmyOf("")).toBe("");
+    expect(dmyOf(null)).toBe("");
   });
 });
