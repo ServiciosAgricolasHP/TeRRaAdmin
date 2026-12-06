@@ -62,6 +62,15 @@ const SMTP_PASS = defineSecret("SMTP_PASS");
 const ROLES = ["admin", "user", "harvest"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Lo que un job puede traer en `params` y no se guarda: la función lo quita del
+// documento al tomar el job, antes de ejecutarlo, aunque después falle.
+const SECRET_PARAMS = ["password"];
+
+// Una contraseña asignada por un admin: 6 caracteres como mínimo, el de
+// Firebase. Las mismas reglas que `passwordProblem` en src/utils/userAccounts.js.
+const PASSWORD_MIN = 6;
+const PASSWORD_MAX = 64;
+
 // Error con un código que la app reconoce: va al campo `errorCode` del job.
 function functionJobError(code, message) {
   const err = new Error(message);
@@ -69,12 +78,13 @@ function functionJobError(code, message) {
   return err;
 }
 
+const isAdminRole = (role) => String(role || "").toLowerCase() === "admin";
+
 // Lanza si `uid` no es un admin con acceso.
 async function assertAdmin(uid, message = "Solo un admin puede crear cuentas.") {
   const snap = uid ? await db.collection(USERS).doc(uid).get() : null;
   const profile = snap?.exists ? snap.data() : null;
-  const isAdmin =
-    profile && profile.disabled !== true && String(profile.role || "").toLowerCase() === "admin";
+  const isAdmin = profile && profile.disabled !== true && isAdminRole(profile.role);
   if (!isAdmin) throw functionJobError("not-admin", message);
 }
 
@@ -87,6 +97,23 @@ function parseNewAccount(params) {
   const alias = String(params?.alias || "").trim().slice(0, 40);
   return { email, role, alias };
 }
+
+// La contraseña de `params.password`, o lanza si no sirve.
+function parsePassword(value) {
+  const password = typeof value === "string" ? value : "";
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    throw functionJobError(
+      "invalid-password",
+      `La contraseña tiene que tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.`,
+    );
+  }
+  if (password !== password.trim()) {
+    throw functionJobError("invalid-password", "La contraseña no puede empezar ni terminar con un espacio.");
+  }
+  return password;
+}
+
+const ADMIN_PASSWORD_MESSAGE = "Una cuenta admin elige su contraseña con el correo de restablecimiento.";
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 // Cada uno recibe el job y `{ functionJobId }`, y devuelve lo que va al campo `result`.
@@ -111,12 +138,17 @@ const handlers = {
   },
 
   // Crea la cuenta en Authentication y su perfil en `users/{uid}` con el mismo
-  // UID, y lo registra en `logs`. La contraseña es aleatoria y no se guarda: la
-  // persona elige la suya con el correo de restablecimiento que envía la app.
-  // Un correo que ya tiene cuenta recibe acceso solo con `params.useExisting`.
+  // UID, y lo registra en `logs`. La contraseña es `params.password`, que
+  // asigna un admin para una cuenta que no es admin, o una al azar que no se
+  // guarda: la persona elige la suya con el correo de restablecimiento que
+  // envía la app. Un correo que ya tiene cuenta recibe acceso solo con
+  // `params.useExisting`, y conserva su contraseña.
   async createUser(functionJob, { functionJobId }) {
     await assertAdmin(functionJob.requestedBy);
     const { email, role, alias } = parseNewAccount(functionJob.params);
+    const assigned = functionJob.params?.password !== undefined;
+    const password = assigned ? parsePassword(functionJob.params.password) : randomBytes(24).toString("base64url");
+    if (assigned && isAdminRole(role)) throw functionJobError("admin-account", ADMIN_PASSWORD_MESSAGE);
     const auth = getAuth();
 
     const existing = await auth.getUserByEmail(email).catch((err) => {
@@ -126,8 +158,8 @@ const handlers = {
     if (existing && functionJob.params?.useExisting !== true) {
       throw functionJobError("account-exists", "Ya existe una cuenta con ese correo.");
     }
-    const account =
-      existing || (await auth.createUser({ email, password: randomBytes(24).toString("base64url") }));
+    const account = existing || (await auth.createUser({ email, password }));
+    const passwordAssigned = assigned && !existing;
 
     const profile = { role, email, ...(alias ? { alias } : {}) };
     try {
@@ -152,11 +184,55 @@ const handlers = {
       changes: null,
       before: null,
       after: profile,
-      meta: { jobId: functionJobId, ...(existing ? { existingAccount: true } : {}) },
+      meta: {
+        jobId: functionJobId,
+        ...(existing ? { existingAccount: true } : {}),
+        ...(passwordAssigned ? { passwordAssigned: true } : {}),
+      },
       timestamp: FieldValue.serverTimestamp(),
     });
 
-    return { uid: account.uid, email, role, existingAccount: !!existing };
+    return { uid: account.uid, email, role, existingAccount: !!existing, passwordAssigned };
+  },
+
+  // Le asigna `params.password` a la cuenta `params.uid`, que tiene perfil y no
+  // es admin, y cierra sus sesiones: en TeRRa y en la app de escaneo dejan de
+  // valer cuando vence su token, como mucho en una hora. La auditoría registra
+  // el cambio sin la contraseña. La propia cuenta y las de admin la cambian
+  // con el correo de restablecimiento.
+  async setPassword(functionJob, { functionJobId }) {
+    await assertAdmin(functionJob.requestedBy, "Solo un admin puede asignar contraseñas.");
+    const uid = String(functionJob.params?.uid || "");
+    if (!uid) throw functionJobError("invalid-params", "Falta la cuenta.");
+    const password = parsePassword(functionJob.params?.password);
+    if (uid === functionJob.requestedBy) {
+      throw functionJobError("own-account", "Tu propia contraseña se cambia con el correo de restablecimiento.");
+    }
+    const snap = await db.collection(USERS).doc(uid).get();
+    if (!snap.exists) throw functionJobError("no-profile", "Esa cuenta no tiene acceso a TeRRa.");
+    if (isAdminRole(snap.data().role)) throw functionJobError("admin-account", ADMIN_PASSWORD_MESSAGE);
+
+    const auth = getAuth();
+    await auth.updateUser(uid, { password }).catch((err) => {
+      if (err?.code === "auth/user-not-found") throw functionJobError("no-account", "La cuenta ya no existe en Authentication.");
+      throw err;
+    });
+    await auth.revokeRefreshTokens(uid);
+
+    await db.collection(LOGS).add({
+      uid: functionJob.requestedBy,
+      email: functionJob.requestedByEmail || null,
+      action: "update",
+      entity: "user",
+      entityId: uid,
+      changes: { password: { from: null, to: "(asignada)" } },
+      before: null,
+      after: null,
+      meta: { jobId: functionJobId },
+      timestamp: FieldValue.serverTimestamp(),
+    });
+
+    return { uid, email: snap.data().email || null };
   },
 
   // Envía ahora el correo de avisos de Cheques y pagos, aunque no haya nada
@@ -251,11 +327,18 @@ export const runFunctionJob = onDocumentCreated(
     // Eventarc entrega **al menos una vez**: el mismo job puede llegar dos
     // veces, así que se reclama en una transacción leyendo el doc vivo. El
     // snapshot del evento siempre viene `pending` (es el doc recién creado).
+    // Al reclamarlo se quitan del documento los `SECRET_PARAMS`, que siguen
+    // en memoria para el handler.
     const functionJob = await db.runTransaction(async (tx) => {
       const actual = await tx.get(ref);
       const data = actual.data();
       if (!data || data.status !== "pending") return null;
-      tx.update(ref, { status: "running", startedAt: FieldValue.serverTimestamp() });
+      const secrets = SECRET_PARAMS.filter((key) => data.params?.[key] !== undefined);
+      tx.update(ref, {
+        status: "running",
+        startedAt: FieldValue.serverTimestamp(),
+        ...Object.fromEntries(secrets.map((key) => ["params." + key, FieldValue.delete()])),
+      });
       return data;
     });
 

@@ -8,6 +8,7 @@ import { saveBrowserName } from "../services/browserNames";
 import ScreenLoader from "../components/ScreenLoader";
 import BirthdayModal from "./users/BirthdayModal";
 import BrowserNameModal from "./users/BrowserNameModal";
+import PasswordModal from "./users/PasswordModal";
 import RoleModal from "./users/RoleModal";
 import { attempt } from "../utils/attempt";
 import { errorMessage, nameOf } from "./users/helpers";
@@ -34,35 +35,28 @@ function confirmCopy({ kind, profile }) {
           message: `${who} deja de ver los datos de TeRRa de inmediato y, al entrar, ve un aviso. Puedes reactivarla cuando quieras.`,
         };
   }
-  if (kind === "closeSessions") {
-    return {
-      title: "Cerrar sesión en todos los teléfonos",
-      label: "Cerrar sesiones",
-      danger: true,
-      message: `${who} deja de pesar en la app de escaneo en todos sus teléfonos apenas tengan señal. Lo que quede por subir sube antes de que se cierre la sesión. Para volver a usarla, se inicia sesión otra vez en un teléfono.`,
-    };
-  }
   return {
-    title: "Restablecer contraseña",
-    label: "Enviar correo",
-    danger: false,
-    message: `Firebase le envía a ${profile.email} un correo para elegir una contraseña nueva.`,
+    title: "Cerrar sesión en todos los teléfonos",
+    label: "Cerrar sesiones",
+    danger: true,
+    message: `${who} deja de pesar en la app de escaneo en todos sus teléfonos apenas tengan señal. Lo que quede por subir sube antes de que se cierre la sesión. Para volver a usarla, se inicia sesión otra vez en un teléfono.`,
   };
 }
 
 export default function Users() {
-  const { user, sendPasswordReset } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  // { kind: "suspend" | "reset" | "closeSessions", profile }
+  // { kind: "suspend" | "closeSessions", profile }
   const [action, setAction] = useState(null);
   const [roleOf, setRoleOf] = useState(null);
   const [busy, setBusy] = useState(false);
   const [greetingsOf, setGreetingsOf] = useState(null);
   const [birthdayOf, setBirthdayOf] = useState(null);
+  const [passwordOf, setPasswordOf] = useState(null);
   // El navegador al que se le pone nombre: una fila de `browsersOf`.
   const [namingBrowser, setNamingBrowser] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -103,10 +97,7 @@ export default function Users() {
     const { kind, profile } = action;
     setBusy(true);
     const { error: err } = await attempt(async () => {
-      if (kind === "reset") {
-        await sendPasswordReset(profile.email);
-        toast.success(`Correo enviado a ${profile.email}`);
-      } else if (kind === "closeSessions") {
+      if (kind === "closeSessions") {
         await usersService.update(profile.id, { activeDevice: null });
         patch(profile.id, { activeDevice: null });
         toast.success(`${nameOf(profile)}: sesión cerrada en todos los teléfonos`);
@@ -192,7 +183,11 @@ export default function Users() {
               profile={p}
               myUid={user?.uid}
               lastChange={lastChanges.error ? undefined : { loading: lastChanges.loading, log: lastChanges.byUid[p.id] }}
-              onAction={(kind) => (kind === "role" ? setRoleOf(p) : setAction({ kind, profile: p }))}
+              onAction={(kind) => {
+                if (kind === "role") setRoleOf(p);
+                else if (kind === "password") setPasswordOf(p);
+                else setAction({ kind, profile: p });
+              }}
               onGreetings={() => setGreetingsOf(p)}
               onBirthday={() => setBirthdayOf(p)}
               onBrowserName={setNamingBrowser}
@@ -241,6 +236,8 @@ export default function Users() {
           }}
         />
       )}
+
+      {passwordOf && <PasswordModal profile={passwordOf} onClose={() => setPasswordOf(null)} />}
 
       {birthdayOf && (
         <BirthdayModal

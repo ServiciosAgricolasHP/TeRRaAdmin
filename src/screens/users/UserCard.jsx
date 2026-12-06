@@ -9,7 +9,7 @@ import {
   devicesOf,
   isAdminRole,
   lastSeenLabel,
-  passwordResetBlock,
+  passwordBlock,
   roleChangeBlock,
   roleLabel,
   suspendBlock,
@@ -58,11 +58,13 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
   const suspended = profile.disabled === true;
   const roleBlock = roleChangeBlock(profile, myUid);
   const suspendBlockReason = suspendBlock(profile, myUid);
-  const resetBlock = passwordResetBlock(profile);
+  const passwordBlockReason = passwordBlock(profile, myUid);
   const devices = devicesOf(profile);
   const browsers = browsersOf(profile, storedBrowserId());
   const closeBlock = devices.length > 0 ? closeSessionsBlock(profile) : null;
-  const reasons = isMe ? [resetBlock, closeBlock] : [roleBlock, suspendBlockReason, resetBlock, closeBlock];
+  const reasons = isMe
+    ? [passwordBlockReason, closeBlock]
+    : [roleBlock, suspendBlockReason, passwordBlockReason, closeBlock];
 
   const copyUid = async () => {
     await attempt(async () => {
@@ -126,7 +128,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
             </ActionButton>
           </>
         )}
-        <ActionButton onClick={() => onAction("reset")} disabled={!!resetBlock}>
+        <ActionButton onClick={() => onAction("password")} disabled={!!passwordBlockReason}>
           Contraseña
         </ActionButton>
         <ActionButton onClick={onGreetings}>Saludos</ActionButton>

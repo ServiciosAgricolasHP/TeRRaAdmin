@@ -83,6 +83,53 @@ export function passwordResetBlock(target) {
   return target.email ? null : "Sin correo: aparece cuando la persona entra a TeRRa.";
 }
 
+// Asignarle una contraseña: a otra cuenta que no es admin. La propia y las de
+// admin se cambian con el correo.
+export function passwordSetBlock(target, myUid) {
+  if (target.id === myUid) return "Tu propia contraseña se cambia con el correo.";
+  return isAdminRole(target.role) ? "Una cuenta admin elige su contraseña con el correo." : null;
+}
+
+// El botón Contraseña se apaga solo si no vale ninguno de los dos caminos.
+export function passwordBlock(target, myUid) {
+  const reset = passwordResetBlock(target);
+  return reset && passwordSetBlock(target, myUid) ? reset : null;
+}
+
+// Una contraseña que asigna un admin, con las mismas reglas que
+// `parsePassword` en functions/index.js: de 6 caracteres (el mínimo de
+// Firebase) a 64, sin espacios al principio ni al final. Devuelve el motivo
+// si no sirve, o null.
+export const PASSWORD_MIN = 6;
+export const PASSWORD_MAX = 64;
+
+export function passwordProblem(password) {
+  const text = String(password ?? "");
+  if (text.length < PASSWORD_MIN) return `La contraseña tiene que tener al menos ${PASSWORD_MIN} caracteres.`;
+  if (text.length > PASSWORD_MAX) return `La contraseña tiene que tener como mucho ${PASSWORD_MAX} caracteres.`;
+  return text === text.trim() ? null : "La contraseña no puede empezar ni terminar con un espacio.";
+}
+
+// Sin las que se confunden al dictarlas o leerlas: i, l, o, 0 y 1.
+const PASSWORD_LETTERS = "abcdefghjkmnpqrstuvwxyz";
+const PASSWORD_DIGITS = "23456789";
+
+// Un entero al azar de 0 a `n` − 1, del generador del navegador.
+function cryptoRandomInt(n) {
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do globalThis.crypto.getRandomValues(buf);
+  while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+// Una contraseña fácil de dictar y de escribir en un teléfono: 6 letras, un
+// guion y 4 números ("kmrtpq-4829"). `randomInt(n)` da un entero de 0 a n − 1.
+export function generatePassword(randomInt = cryptoRandomInt) {
+  const pick = (chars, count) => Array.from({ length: count }, () => chars[randomInt(chars.length)]).join("");
+  return `${pick(PASSWORD_LETTERS, 6)}-${pick(PASSWORD_DIGITS, 4)}`;
+}
+
 // Con la app abierta, la visita se vuelve a grabar como mucho una vez cada 30
 // minutos. `lastAt` y `now` en milisegundos; `lastAt` 0 = nunca.
 export const VISIT_INTERVAL_MS = 30 * 60 * 1000;

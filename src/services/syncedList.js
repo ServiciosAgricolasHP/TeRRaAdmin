@@ -5,14 +5,15 @@ import { getCountFromServer, getDocs, recordCacheHit } from "./readMeter";
 import { idbAvailable, idbDelete, idbGet, idbSet } from "./idbStore";
 import { localIsoDate } from "../utils/dates";
 import { writeStored } from "../utils/browserStorage";
-import { applyChanges, markOf, syncMode } from "../utils/syncedList";
+import { advanceMarks, applyChanges, deltaSince, markOf, syncMode } from "../utils/syncedList";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Como máximo una puesta al día por minuto en cada pestaña.
 const MIN_GAP_MS = 60 * 1000;
-// La marca se toma unos minutos antes de lo último visto, por si llegan dos
-// escrituras con la misma hora.
-const MARGIN_MS = 5 * 60 * 1000;
+// Lo escrito en el minuto antes de la marca se vuelve a traer hasta que pasa
+// ese minuto (`advanceMarks`, utils/syncedList.js); después, la puesta al día
+// trae solo lo posterior a la marca.
+const MARGIN_MS = 60 * 1000;
 // Un conteo cobra una lectura por cada 1.000 documentos contados.
 const COUNT_BATCH = 1000;
 // Espera antes de guardar la copia después de una escritura de este equipo,
@@ -86,17 +87,18 @@ export function createSyncedList(service, { order, syncKey, fullEveryDays = 1, c
     idbDelete(syncKey);
   });
 
-  function save(data, nextMeta, { changed }) {
+  // Guarda la copia si cambió, y la marca también si se asentó (`settled`).
+  function save(data, nextMeta, { changed, settled = false }) {
     meta = nextMeta;
     lastSyncAt = Date.now();
-    if (!changed) return;
-    setCache(listKey, data, { ttl: keepMs });
-    persistNow();
+    if (changed) setCache(listKey, data, { ttl: keepMs });
+    if (changed || settled) persistNow();
   }
 
   async function readFull(today) {
     const data = await service.list({ order });
-    save(data, { fullDate: today, mark: markOf(data, "updatedAt") }, { changed: true });
+    const mark = markOf(data, "updatedAt");
+    save(data, { fullDate: today, mark, checkpoints: [{ mark, at: Date.now() }] }, { changed: true });
     return { data, reads: Math.max(1, data.length) };
   }
 
@@ -133,9 +135,10 @@ export function createSyncedList(service, { order, syncKey, fullEveryDays = 1, c
     }
     if (mode === "full") return readFull(today);
 
-    const since = Timestamp.fromMillis(Math.max(0, meta.mark - MARGIN_MS));
+    const start = Date.now();
+    const since = Timestamp.fromMillis(Math.max(0, deltaSince(meta, MARGIN_MS)));
     const [snap, count] = await Promise.all([
-      getDocs(query(collection(db, name), where("updatedAt", ">=", since))),
+      getDocs(query(collection(db, name), where("updatedAt", ">", since))),
       checkCount ? countAll() : null,
     ]);
     const changed = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -145,7 +148,9 @@ export function createSyncedList(service, { order, syncKey, fullEveryDays = 1, c
       const full = await readFull(today);
       return { data: full.data, reads: deltaReads + full.reads };
     }
-    save(data, { fullDate: meta.fullDate, mark: markOf(changed, "updatedAt", meta.mark) }, { changed: changed.length > 0 });
+    const newMark = markOf(changed, "updatedAt", meta.mark);
+    const marks = advanceMarks(meta, { start, end: Date.now(), newMark, marginMs: MARGIN_MS });
+    save(data, { fullDate: meta.fullDate, ...marks }, { changed: changed.length > 0, settled: marks.safe !== meta.safe });
     return { data, reads: deltaReads };
   }
 

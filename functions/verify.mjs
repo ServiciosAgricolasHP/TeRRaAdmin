@@ -23,7 +23,12 @@
 //   4. Que `createUser` cree la cuenta y su perfil con el mismo UID, lo deje en
 //      la auditoría, pida confirmación para un correo que ya tiene cuenta, y
 //      rechace un pedido que no viene de un admin, un rol desconocido o un
-//      correo inválido.
+//      correo inválido. Que cree la cuenta con la contraseña que asigna un
+//      admin, salvo una cuenta admin. Y que `setPassword` le cambie la
+//      contraseña a una cuenta que no es admin y cierre sus sesiones, que la
+//      contraseña no quede ni en el job ni en la auditoría, y que rechace la
+//      propia cuenta, una admin, una sin perfil, una contraseña corta y un
+//      pedido que no viene de un admin.
 //   5. Que el aviso de Cheques y pagos junte en un solo correo lo que vence en
 //      los días configurados y los vencidos, más los próximos 7 días con los
 //      aplazados, que no se repita el mismo día, que no se envíe nada si no hay
@@ -136,6 +141,18 @@ async function enqueue(functionJob) {
   return db.collection(FUNCTION_JOBS).add({ status: "pending", ...functionJob });
 }
 
+// Si la contraseña abre la cuenta: el inicio de sesión de la API REST del
+// emulador de Authentication, el mismo que usa el SDK del navegador.
+async function canSignIn(email, password) {
+  const url = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  return res.ok;
+}
+
 console.log("ping");
 {
   const uid = `verify-${Date.now()}`;
@@ -246,6 +263,85 @@ console.log("createUser");
 
   const badEmail = await request("verify-admin", { email: "no-es-correo", role: "user" });
   check("un correo inválido falla", badEmail?.errorCode === "invalid-email", badEmail);
+
+  const assignedEmail = `asignada-${stamp}@terra.test`;
+  const assignedRef = await enqueue({
+    type: "createUser",
+    requestedBy: "verify-admin",
+    params: { email: assignedEmail, role: "harvest", password: "cosecha-2026" },
+  });
+  const assigned = await waitForResolution(assignedRef);
+  check("crea la cuenta con la contraseña asignada", assigned?.result?.passwordAssigned === true, assigned);
+  check("y la contraseña abre la cuenta", await canSignIn(assignedEmail, "cosecha-2026"));
+  check("la contraseña no queda en el job", !("password" in (assigned?.params || {})), assigned?.params);
+
+  const adminPassword = await request("verify-admin", { email: `jefa-${stamp}@terra.test`, role: "admin", password: "clave-admin" });
+  check("una cuenta admin no se crea con contraseña asignada", adminPassword?.errorCode === "admin-account", adminPassword);
+
+  const ownedEmail = `propia-${stamp}@terra.test`;
+  await auth.createUser({ email: ownedEmail, password: "su-clave" });
+  const ownedGranted = await request("verify-admin", { email: ownedEmail, role: "user", useExisting: true, password: "pisada" });
+  check(
+    "una cuenta existente recibe acceso y conserva su contraseña",
+    ownedGranted?.result?.passwordAssigned === false && (await canSignIn(ownedEmail, "su-clave")),
+    ownedGranted,
+  );
+}
+
+console.log("");
+console.log("setPassword");
+{
+  const auth = getAuth();
+  const stamp = Date.now();
+  await db.collection("users").doc("verify-admin").set({ role: "admin" });
+  await db.collection("users").doc("verify-user").set({ role: "user" });
+  const request = async (requestedBy, params) =>
+    waitForResolution(
+      await enqueue({ type: "setPassword", requestedBy, requestedByEmail: "admin@terra.test", params }),
+    );
+
+  const email = `supervisora-${stamp}@terra.test`;
+  const account = await auth.createUser({ email, password: "olvidada" });
+  await db.collection("users").doc(account.uid).set({ role: "harvest", email });
+  const validBefore = (await auth.getUser(account.uid)).tokensValidAfterTime;
+  await new Promise((r) => setTimeout(r, 1100));
+
+  const d = await request("verify-admin", { uid: account.uid, password: "nueva-2026" });
+  check("cambia la contraseña", d?.status === "done" && d?.result?.uid === account.uid, d);
+  check("la nueva abre la cuenta y la anterior no", (await canSignIn(email, "nueva-2026")) && !(await canSignIn(email, "olvidada")));
+  check("la contraseña no queda en el job", !("password" in (d?.params || {})) && d?.params?.uid === account.uid, d?.params);
+  const validAfter = (await auth.getUser(account.uid)).tokensValidAfterTime;
+  check("cierra las sesiones de la cuenta", Date.parse(validAfter) > Date.parse(validBefore), { validBefore, validAfter });
+  const logs = await db.collection("logs").where("entityId", "==", account.uid).get();
+  const log = logs.docs.map((doc) => doc.data()).find((l) => l.changes?.password);
+  check(
+    "deja un registro en la auditoría, sin la contraseña",
+    log?.uid === "verify-admin" && log?.action === "update" && !JSON.stringify(log).includes("nueva-2026"),
+    log,
+  );
+
+  const admin = await auth.createUser({ email: `admin-${stamp}@terra.test`, password: "de-la-admin" });
+  await db.collection("users").doc(admin.uid).set({ role: "admin" });
+  const toAdmin = await request("verify-admin", { uid: admin.uid, password: "nueva-2026" });
+  check("no cambia la de una cuenta admin", toAdmin?.errorCode === "admin-account", toAdmin);
+
+  const own = await request("verify-admin", { uid: "verify-admin", password: "nueva-2026" });
+  check("no cambia la propia", own?.errorCode === "own-account", own);
+
+  const noProfile = await auth.createUser({ email: `sin-perfil-${stamp}@terra.test`, password: "sin-perfil" });
+  const withoutProfile = await request("verify-admin", { uid: noProfile.uid, password: "nueva-2026" });
+  check("no cambia la de una cuenta sin perfil", withoutProfile?.errorCode === "no-profile", withoutProfile);
+
+  const short = await request("verify-admin", { uid: account.uid, password: "corta" });
+  check("rechaza una contraseña corta", short?.errorCode === "invalid-password", short);
+  check("y aunque falle, la contraseña no queda en el job", !("password" in (short?.params || {})), short?.params);
+
+  const spaced = await request("verify-admin", { uid: account.uid, password: " con-espacio" });
+  check("rechaza un espacio al principio", spaced?.errorCode === "invalid-password", spaced);
+
+  const noAdmin = await request("verify-user", { uid: account.uid, password: "de-un-usuario" });
+  check("si no lo pide un admin, falla", noAdmin?.errorCode === "not-admin", noAdmin);
+  check("y la contraseña sigue siendo la asignada", await canSignIn(email, "nueva-2026"));
 }
 
 console.log("");
