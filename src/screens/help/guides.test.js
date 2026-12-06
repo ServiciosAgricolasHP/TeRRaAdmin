@@ -79,6 +79,7 @@ describe("preguntas típicas", () => {
     ["sacar un ciclo de la nómina", "corregir-nomina#agregar-o-sacar-ciclos-y-labores"],
     ["quitar a un trabajador de la nómina", "corregir-nomina#sacar-a-una-persona"],
     ["sacar un grupo de la nómina", "corregir-nomina#sacar-un-grupo-entero"],
+    ["traer toda la labor a la nómina", "corregir-nomina#traer-toda-una-labor"],
     ["recalcular no trae a una persona", "corregir-nomina#traer-los-cambios-de-la-grilla-recalcular"],
     ["agregar otro ciclo a la nómina", "corregir-nomina#agregar-o-sacar-ciclos-y-labores"],
     ["cambiar los ciclos de la nómina", "corregir-nomina#agregar-o-sacar-ciclos-y-labores"],
