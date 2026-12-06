@@ -234,6 +234,24 @@ const FLOWS = [
       await seen(page.getByText("PC Oficina ·")).waitFor();
     },
   },
+  {
+    // Asignar una contraseña necesita el backend: se genera y se descarta.
+    name: "Contraseña en Usuarios",
+    run: async (page, base) => {
+      await page.goto(`${base}/admin/users`);
+      const card = page.getByText("secretaria@terra.test").locator("xpath=ancestor::*[.//button[normalize-space()='Contraseña']][1]");
+      await seen(card).waitFor(LOAD);
+      await seen(card).getByRole("button", { name: "Contraseña", exact: true }).click();
+      const dialog = modal(page, /^Contraseña$/);
+      await dialog.getByText("Asignarle una contraseña").click();
+      await dialog.getByRole("button", { name: "Generar" }).click();
+      const value = await dialog.getByLabel("Contraseña", { exact: true }).inputValue();
+      if (!/^[a-z]{6}-\d{4}$/.test(value)) throw new Error(`Contraseña generada inesperada: ${value}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Descartar cambios" }).click();
+      await dialog.waitFor({ state: "detached" });
+    },
+  },
 ];
 
 requireEmulators("npm run test:smoke");

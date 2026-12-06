@@ -52,6 +52,8 @@ const FIELD_LABELS = {
   paymentId: "Resumen", payrollId: "Quincena", tripIds: "Vueltas", paymentIds: "Resúmenes",
   periodFrom: "Desde", periodTo: "Hasta", groupBy: "Agrupado por", abonos: "Abonos",
   amountPaid: "Monto pagado",
+  // Usuarios
+  password: "Contraseña",
 };
 export const humanizeField = (f) =>
   FIELD_LABELS[f] || String(f).replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());

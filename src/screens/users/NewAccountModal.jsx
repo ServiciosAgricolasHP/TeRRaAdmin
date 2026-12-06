@@ -4,37 +4,56 @@ import { hasChanges } from "../../utils/formChanges";
 import { enqueueFunctionJob, waitForFunctionJob } from "../../services/functionJobsService";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
-import { ROLE_OPTIONS, parseNewAccount } from "../../utils/userAccounts";
+import { ROLE_OPTIONS, isAdminRole, parseNewAccount, passwordProblem } from "../../utils/userAccounts";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
+import PasswordField, { PasswordChoice } from "./PasswordField";
 
-// Crea la cuenta con el job `createUser` y, si se pidió, envía el correo para
-// elegir contraseña. Un correo que ya tiene cuenta pasa por una confirmación.
+const ADMIN_EMAIL_ONLY = "Una cuenta admin elige su contraseña con el correo.";
+
+// Crea la cuenta con el job `createUser` y le deja contraseña: el correo para
+// que la elija, una que asigna el admin (una cuenta que no es admin) o
+// ninguna por ahora. Un correo que ya tiene cuenta pasa por una confirmación,
+// y esa cuenta conserva su contraseña.
 export function NewAccountModal({ onClose, onCreated }) {
   const { user, sendPasswordReset } = useAuth();
   const toast = useToast();
-  const [form, setForm] = useState({ email: "", alias: "", role: "user", sendReset: true });
+  const [form, setForm] = useState({ email: "", alias: "", role: "user", passwordMode: "email", password: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [existingEmail, setExistingEmail] = useState(null);
 
+  const assign = form.passwordMode === "assign";
+
+  // Una cuenta admin no se crea con contraseña asignada: al elegir ese rol, la
+  // opción vuelve al correo.
   const edit = (field, value) => {
-    setForm((f) => ({ ...f, [field]: value }));
+    setForm((f) => {
+      const next = { ...f, [field]: value };
+      if (field === "role" && isAdminRole(value) && f.passwordMode === "assign") next.passwordMode = "email";
+      return next;
+    });
     setError("");
-    setExistingEmail(null);
+    if (field !== "password") setExistingEmail(null);
   };
 
   const submit = async (useExisting = false) => {
     const parsed = parseNewAccount(form);
-    if (parsed.error) {
-      setError(parsed.error);
+    const problem = parsed.error || (assign ? passwordProblem(form.password) : null);
+    if (problem) {
+      setError(problem);
       return;
     }
     const { email } = parsed.value;
     setBusy(true);
     setError("");
+    const params = {
+      ...parsed.value,
+      ...(useExisting ? { useExisting: true } : {}),
+      ...(assign ? { password: form.password } : {}),
+    };
     const { value: outcome, error: err } = await attempt(async () => {
-      const ref = await enqueueFunctionJob("createUser", { ...parsed.value, ...(useExisting ? { useExisting: true } : {}) }, user);
+      const ref = await enqueueFunctionJob("createUser", params, user);
       return waitForFunctionJob(ref);
     });
     if (err) {
@@ -45,13 +64,18 @@ export function NewAccountModal({ onClose, onCreated }) {
       );
     } else if (outcome.status === "done") {
       let resetSent = false;
-      if (form.sendReset) {
+      if (form.passwordMode === "email") {
         const { error: resetErr } = await attempt(() => sendPasswordReset(email));
         if (resetErr) toast.warning(`No se pudo enviar el correo a ${email}. Puedes enviarlo con "Contraseña".`);
         else resetSent = true;
       }
-      const what = outcome.result?.existingAccount ? `${email} ya tiene acceso a TeRRa` : `Cuenta creada para ${email}`;
-      toast.success(resetSent ? `${what}. Le llegó un correo para elegir su contraseña.` : `${what}.`);
+      const existing = outcome.result?.existingAccount === true;
+      const what = existing ? `${email} ya tiene acceso a TeRRa` : `Cuenta creada para ${email}`;
+      let detail = "";
+      if (resetSent) detail = " Le llegó un correo para elegir su contraseña.";
+      else if (assign && existing) detail = ' Conserva su contraseña; puedes asignarle otra con "Contraseña".';
+      else if (assign) detail = " Entra con la contraseña que asignaste.";
+      toast.success(`${what}.${detail}`);
       onCreated({ id: outcome.result?.uid, ...parsed.value });
     } else if (outcome.errorCode === "account-exists") {
       setExistingEmail(email);
@@ -90,7 +114,7 @@ export function NewAccountModal({ onClose, onCreated }) {
       open
       onClose={onClose}
       busy={busy}
-      dirty={!busy && hasChanges({ role: "user", sendReset: true }, form)}
+      dirty={!busy && hasChanges({ role: "user", passwordMode: "email" }, form)}
       title="Nueva cuenta"
       footer={
         <>
@@ -145,27 +169,41 @@ export function NewAccountModal({ onClose, onCreated }) {
             ))}
           </select>
         </label>
-        <label className="flex min-h-[32px] items-start gap-2">
-          <input
-            type="checkbox"
-            checked={form.sendReset}
-            onChange={(e) => setForm((f) => ({ ...f, sendReset: e.target.checked }))}
+        <fieldset className="space-y-1.5">
+          <legend className="mb-1 text-xs text-[var(--color-muted)]">Contraseña</legend>
+          <PasswordChoice
+            checked={form.passwordMode === "email"}
+            onSelect={() => edit("passwordMode", "email")}
             disabled={busy}
-            className="mt-0.5"
-          />
-          <span>
-            Enviarle el correo para elegir su contraseña
-            <span className="block text-[11px] text-[var(--color-muted)]">
-              La cuenta se crea con una contraseña al azar que nadie conoce.
-            </span>
-          </span>
-        </label>
+            title="Enviarle el correo para elegir su contraseña"
+          >
+            Le llega al correo de la cuenta.
+          </PasswordChoice>
+          <PasswordChoice
+            checked={assign}
+            onSelect={() => edit("passwordMode", "assign")}
+            disabled={busy}
+            block={isAdminRole(form.role) ? ADMIN_EMAIL_ONLY : null}
+            title="Asignarle una contraseña"
+          >
+            Para una cuenta sin correo real, como la de una supervisora: tú se la entregas.
+          </PasswordChoice>
+          <PasswordChoice
+            checked={form.passwordMode === "later"}
+            onSelect={() => edit("passwordMode", "later")}
+            disabled={busy}
+            title="Ninguna por ahora"
+          >
+            Queda con una contraseña al azar que nadie conoce; después se elige con "Contraseña".
+          </PasswordChoice>
+        </fieldset>
+        {assign && <PasswordField value={form.password} onChange={(v) => edit("password", v)} disabled={busy} />}
 
         {existingEmail && (
           <div className="rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-xs">
             <strong>{existingEmail}</strong> ya tiene una cuenta en Authentication (por ejemplo, de la app
             Calendario). ¿Darle acceso a TeRRa? Hazlo solo si sabes de quién es: quien conozca su contraseña va a
-            poder entrar.
+            poder entrar.{assign ? " Conserva su contraseña: la que escribiste no se usa." : ""}
           </div>
         )}
         {busy && <p className="text-xs text-[var(--color-muted)]">Esperando al backend…</p>}

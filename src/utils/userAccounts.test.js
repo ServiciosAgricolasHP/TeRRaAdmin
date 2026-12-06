@@ -15,8 +15,12 @@ import {
   harvestAllows,
   MAX_BROWSERS,
   lastSeenLabel,
+  generatePassword,
   parseNewAccount,
+  passwordBlock,
+  passwordProblem,
   passwordResetBlock,
+  passwordSetBlock,
   profilesWithBrowser,
   roleChangeBlock,
   roleChoiceBlock,
@@ -126,6 +130,45 @@ describe("restablecer contraseña", () => {
   it("necesita el correo del perfil", () => {
     expect(passwordResetBlock({ id: "u1" })).toMatch(/Sin correo/);
     expect(passwordResetBlock({ id: "u1", email: "u1@terra.test" })).toBeNull();
+  });
+});
+
+describe("asignar contraseña", () => {
+  it("vale para otra cuenta que no es admin", () => {
+    expect(passwordSetBlock({ id: "u2", role: "harvest" }, "u1")).toBeNull();
+    expect(passwordSetBlock({ id: "u2", role: "user", disabled: true }, "u1")).toBeNull();
+  });
+
+  it("no para la propia ni para una admin", () => {
+    expect(passwordSetBlock({ id: "u1", role: "harvest" }, "u1")).toMatch(/propia/);
+    expect(passwordSetBlock({ id: "u2", role: "Admin" }, "u1")).toMatch(/admin/);
+  });
+
+  it("el botón se apaga solo si no vale ningún camino", () => {
+    expect(passwordBlock({ id: "u2", role: "harvest" }, "u1")).toBeNull();
+    expect(passwordBlock({ id: "u2", role: "admin", email: "a@terra.test" }, "u1")).toBeNull();
+    expect(passwordBlock({ id: "u2", role: "admin" }, "u1")).toMatch(/Sin correo/);
+  });
+
+  it("pide de 6 a 64 caracteres, sin espacios en los bordes", () => {
+    expect(passwordProblem("abc12")).toMatch(/al menos 6/);
+    expect(passwordProblem("")).toMatch(/al menos 6/);
+    expect(passwordProblem(null)).toMatch(/al menos 6/);
+    expect(passwordProblem("a".repeat(65))).toMatch(/como mucho 64/);
+    expect(passwordProblem(" cosecha")).toMatch(/espacio/);
+    expect(passwordProblem("cosecha ")).toMatch(/espacio/);
+    expect(passwordProblem("con espacio")).toBeNull();
+    expect(passwordProblem("abc123")).toBeNull();
+  });
+
+  it("genera 6 letras, un guion y 4 números, sin los que se confunden", () => {
+    expect(generatePassword(() => 0)).toBe("aaaaaa-2222");
+    expect(generatePassword((n) => n - 1)).toBe("zzzzzz-9999");
+    for (let i = 0; i < 50; i++) {
+      const password = generatePassword();
+      expect(password).toMatch(/^[a-hj-km-np-z]{6}-[2-9]{4}$/);
+      expect(passwordProblem(password)).toBeNull();
+    }
   });
 });
 
