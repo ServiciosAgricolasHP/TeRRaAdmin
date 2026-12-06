@@ -145,6 +145,7 @@ export function TripEditModal({ open, onClose, trip, carriers, days, defaultDate
       section="Editar vuelta"
       open={open}
       onClose={onClose}
+      busy={saving}
       dirty={dirty}
       title={trip ? "Editar vuelta" : "Agregar vuelta"}
       size="lg"

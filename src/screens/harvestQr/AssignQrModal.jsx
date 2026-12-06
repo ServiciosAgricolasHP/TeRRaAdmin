@@ -20,11 +20,12 @@ export function AssignQrModal({ code: initialCode, from, workers, busy, onClose,
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       title={from ? `Reasignar ${initialCode}` : "Asignar QR"}
       size="sm"
       footer={
         <>
-          <button onClick={onClose} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
+          <button onClick={onClose} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm disabled:opacity-60" disabled={busy}>
             Cancelar
           </button>
           <button

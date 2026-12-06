@@ -36,6 +36,7 @@ export function PayrollSettingsModal({ config, isAdmin, onSave, onClose }) {
       open
       size="md"
       onClose={onClose}
+      busy={saving}
       dirty={dirty}
       title="⚙ Configuración de nómina"
       footer={

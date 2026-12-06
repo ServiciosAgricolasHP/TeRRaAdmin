@@ -58,10 +58,11 @@ export function ImportModal({ companies, existingIds, onCancel, onImported }) {
       open
       size="xl"
       onClose={onCancel}
+      busy={busy}
       title="Importar planilla de cheques"
       footer={
         <>
-          <button type="button" className={btnCls} onClick={onCancel}>Cancelar</button>
+          <button type="button" className={btnCls} onClick={onCancel} disabled={busy}>Cancelar</button>
           <button type="button" className={primaryCls} onClick={confirm} disabled={busy || !newRows.length}>
             {busy ? "Importando…" : `Importar ${newRows.length}`}
           </button>

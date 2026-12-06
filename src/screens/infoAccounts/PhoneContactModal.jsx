@@ -78,6 +78,7 @@ export default function PhoneContactModal({ initial, contacts, onCancel, onSave 
     <Modal
       open
       onClose={onCancel}
+      busy={busy}
       dirty={dirty}
       size="lg"
       title={form.id ? "Editar contacto" : "Nuevo contacto"}

@@ -61,7 +61,7 @@ export function CompaniesModal({ companies, onClose, onChanged }) {
 
   return (
     <>
-    <Modal open onClose={onClose} size="lg" title="Empresas">
+    <Modal open onClose={onClose} busy={busy} size="lg" title="Empresas">
       {editing ? (
         <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-3">
           <div>
@@ -160,7 +160,8 @@ export function CompaniesModal({ companies, onClose, onChanged }) {
           <div className="mt-4 flex justify-end">
             <button
               onClick={onClose}
-              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm"
+              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm disabled:opacity-60"
+              disabled={busy}
             >
               Cerrar
             </button>

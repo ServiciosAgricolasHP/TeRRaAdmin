@@ -192,6 +192,7 @@ export default function AdvanceFormModal({ open, item, items = [], onClose, onSa
       section="Anticipo o bono"
       open={open}
       onClose={onClose}
+      busy={busy}
       dirty={dirty}
       title={`${isEdit ? "Editar" : "Nuevo"} ${advanceTypeMeta(form.type).label.toLowerCase()}`}
       size="md"

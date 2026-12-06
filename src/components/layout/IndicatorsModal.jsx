@@ -39,6 +39,7 @@ export default function IndicatorsModal({ indicators, onCancel, onSave }) {
     <Modal
       open
       onClose={onCancel}
+      busy={busy}
       dirty={!busy && hasChanges(baseline, form)}
       size="sm"
       title="Editar indicadores"

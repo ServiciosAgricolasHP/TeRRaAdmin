@@ -53,7 +53,8 @@ export default function CloseCyclesModal({ candidates, waitingCount = 0, intro, 
     <Modal
       open
       size="lg"
-      onClose={busy ? () => {} : onClose}
+      onClose={onClose}
+      busy={busy}
       title="🔒 Cerrar ciclos pagados"
       footer={
         <>

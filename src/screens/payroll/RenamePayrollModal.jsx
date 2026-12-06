@@ -18,11 +18,12 @@ export function RenamePayrollModal({ payroll, onCancel, onConfirm }) {
     <Modal
       open
       onClose={onCancel}
+      busy={busy}
       size="sm"
       title="Renombrar nómina"
       footer={
         <>
-          <button onClick={onCancel} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
+          <button onClick={onCancel} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm disabled:opacity-60" disabled={busy}>
             Cancelar
           </button>
           <button

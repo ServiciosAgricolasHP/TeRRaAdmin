@@ -50,6 +50,7 @@ export default function ContactCardModal({ initial, onCancel, onSave }) {
     <Modal
       open
       onClose={onCancel}
+      busy={busy}
       dirty={dirty}
       size="lg"
       title={form.id ? "Editar ficha" : "Nueva ficha"}

@@ -282,6 +282,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     <Modal
       open={open}
       onClose={onClose}
+      busy={busy}
       // Lo escrito en el alta de un trabajador o de un temporal se pierde al cerrar.
       dirty={
         !busy &&

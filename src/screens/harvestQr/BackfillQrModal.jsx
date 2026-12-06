@@ -7,6 +7,7 @@ export function BackfillQrModal({ code, worker, count, busy, progress, onConfirm
     <Modal
       open
       onClose={onCancel}
+      busy={busy}
       title="Pesajes sin QR registrado"
       size="sm"
       footer={

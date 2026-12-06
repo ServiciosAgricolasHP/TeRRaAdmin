@@ -68,6 +68,7 @@ export function PrefixFormModal({ mode, initial, jobs, onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges(baseline, values)}
       title={mode === "create" ? "Nuevo prefijo QR" : `Editar prefijo ${initial.id}`}
       size="sm"

@@ -130,6 +130,7 @@ export default function EntryFormModal({ initial, faenas, hiddenFaenaIds, units,
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={dirty}
       title={isEdit ? "Editar entrada" : "Nueva entrada"}
       size="lg"

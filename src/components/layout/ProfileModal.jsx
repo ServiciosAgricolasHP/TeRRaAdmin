@@ -25,6 +25,7 @@ export default function ProfileModal({ onClose }) {
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges({ alias: user?.alias }, { alias })}
       title="Mi perfil"
       size="sm"

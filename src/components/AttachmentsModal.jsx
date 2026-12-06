@@ -118,6 +118,7 @@ export function AttachmentsModal({ title, owner, target, scope, onClose, onSaved
       open
       size="lg"
       onClose={onClose}
+      busy={busy}
       title={title}
       footer={<ModalCloseButton className={BTN}>Cerrar</ModalCloseButton>}
     >
