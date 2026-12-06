@@ -51,16 +51,13 @@ const withCreate = () => ({
 // VUELTAS
 // ============================================================
 
-// Normaliza un lugar/destino a formato de nombre propio (ej. "los lagos" o
-// "LOS LAGOS" → "Los Lagos"), para que un mismo lugar no aparezca con varias
-// grafías en los informes. Se exporta para normalizar también en pantalla los
-// registros guardados sin normalizar.
+// Un lugar o destino como nombre propio, con la regla de los nombres de
+// registros (`toTitleName`): "los lagos" o "LOS LAGOS" → "Los Lagos", "fundo
+// de los aromos" → "Fundo de los Aromos" y "kws" → "KWS". Así un mismo lugar
+// no aparece con varias grafías en los informes. Se exporta para mostrar
+// igual los registros guardados antes.
 export function titleCase(str) {
-  return String(str || "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase()
-    .replace(/(^|[\s/-])([a-záéíóúñü])/g, (_, sep, ch) => sep + ch.toUpperCase());
+  return toTitleName(String(str || ""));
 }
 
 function normalizeTrip(data) {
