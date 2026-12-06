@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../../src/firebase";
 import { cyclesService, jobsService, subjobsService } from "../../src/services";
@@ -53,8 +53,31 @@ describe("las faenas y subfaenas en el navegador", () => {
     await subjobsService.remove(created.id);
     const after = await syncSubjobs({ fresh: true });
     expect(names(after.data)).toEqual(["Cuartel Norte", "Cuartel Sur"]);
-    // Sin la carga completa: lo escrito en los últimos 5 minutos y el conteo.
+    // Sin la carga completa: lo escrito en el último minuto y el conteo.
     expect(after.reads).toBe(3);
+  });
+
+  it("un lote que escribe otro equipo baja como mucho dos veces, no en cada puesta al día", async () => {
+    // Solo el reloj de este equipo es falso: así pasa el minuto de margen sin
+    // esperarlo. Las horas de Firestore siguen siendo las del emulador.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-07T12:00:00-03:00") });
+    const nextMinute = () => vi.setSystemTime(Date.now() + 61_000);
+    try {
+      await seed();
+      await syncSubjobs();
+      for (const i of [1, 2, 3, 4, 5]) await write("subfaenas", `b${i}`, { name: `Cuartel ${i}`, faenaId: "f2" });
+
+      nextMinute();
+      const first = await syncSubjobs({ fresh: true });
+      expect(first.data).toHaveLength(7);
+      nextMinute();
+      await syncSubjobs({ fresh: true });
+      nextMinute();
+      // Una consulta que no trae nada y el conteo.
+      expect((await syncSubjobs({ fresh: true })).reads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("los ciclos: lo que otro equipo cambia llega, y lo que se edita acá corrige la copia", async () => {
