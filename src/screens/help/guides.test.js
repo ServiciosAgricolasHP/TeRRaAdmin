@@ -150,6 +150,7 @@ describe("preguntas típicas", () => {
     ["suspender a un usuario", "administracion#hacer-admin-o-suspender-a-alguien"],
     ["quién cambió esto", "administracion#ver-quien-cambio-algo"],
     ["desde qué dispositivo entra", "administracion#ver-desde-donde-entra-cada-persona"],
+    ["ponerle nombre a un computador", "administracion#ver-desde-donde-entra-cada-persona"],
     ["cómo agrego un trabajador nuevo", "trabajadores#agregar-un-trabajador"],
     ["cambiar la cuenta de un trabajador", "trabajadores#como-cobra-banco-o-efectivo"],
     ["el trabajador cobra en la cuenta de otro", "trabajadores#cobrar-en-la-cuenta-de-otra-persona"],

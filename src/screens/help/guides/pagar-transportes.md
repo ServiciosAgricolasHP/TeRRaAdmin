@@ -106,7 +106,7 @@ Las vueltas que se anotan después de armar un resumen o una quincena quedan **s
 
 ![Sumar una vuelta suelta al resumen](help/pagar-transportes/12-agregar-vuelta.webp)
 
-TeRRa recalcula el total del resumen y, si está en una quincena, el de la quincena. No hay que hacer nada más.
+TeRRa recalcula el total del resumen y, si está en una quincena, el de la quincena. Si la vuelta es de un día fuera del período del resumen, el período se estira hasta ese día; la quincena conserva el suyo. No hay que hacer nada más.
 
 **Si no tiene un resumen pendiente**, porque no estaba en la quincena o porque el suyo ya se pagó:
 
