@@ -32,6 +32,7 @@ import { db, auth } from "../firebase";
 import { createAdditiveService } from "./firestoreBase";
 import { createSyncedList } from "./syncedList";
 import { logAction } from "./logger";
+import { localIsoDate } from "../utils/dates";
 
 export const ADVANCE_TYPES = [
   { value: "anticipo", label: "Anticipo", icon: "🪙", sign: -1 },
@@ -201,7 +202,7 @@ export function daysSinceLastCuota(adv, asOf = new Date()) {
   if (!last) return null;
   const dayMs = 86400000;
   const lastMs = Date.parse(`${last}T00:00:00Z`);
-  const asOfMs = Date.parse(`${asOf.toISOString().slice(0, 10)}T00:00:00Z`);
+  const asOfMs = Date.parse(`${localIsoDate(asOf)}T00:00:00Z`);
   if (Number.isNaN(lastMs) || Number.isNaN(asOfMs)) return null;
   return Math.max(0, Math.round((asOfMs - lastMs) / dayMs));
 }
@@ -221,6 +222,16 @@ export function installmentProgress(adv) {
     remaining: advanceRemaining(adv),
     daysSinceLastCuota: daysSinceLastCuota(adv),
   };
+}
+
+// Lo que dice la confirmación de cuotas de un anticipo (`installmentProgress`):
+// "primera cuota" si todavía no se paga ninguna; si no, cuántos días pasaron
+// desde la última.
+export function cuotaTimingText(progress) {
+  if (!progress?.paidCount) return "primera cuota";
+  const days = progress.daysSinceLastCuota;
+  if (days == null) return "";
+  return `última hace ${days} día${days === 1 ? "" : "s"}`;
 }
 
 // Monto SUGERIDO si esta cuota se llegara a aplicar en una nómina. La

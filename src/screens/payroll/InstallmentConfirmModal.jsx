@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
-import { cadenceMeta } from "../../services/advancesService";
+import { cadenceMeta, cuotaTimingText } from "../../services/advancesService";
 import Modal from "../../components/Modal";
 import { fmtCurrency } from "../../utils/format";
 
@@ -71,9 +71,7 @@ export function InstallmentConfirmModal({ state, onCancel, onConfirm }) {
                   </span>
                   <span className="mt-0.5 block text-xs text-[var(--color-muted)]">
                     Cuota {(p?.paidCount || 0) + 1}/{p?.count || "?"} · {cadence.label}
-                    {p?.daysSinceLastCuota != null
-                      ? ` · última hace ${p.daysSinceLastCuota} día${p.daysSinceLastCuota === 1 ? "" : "s"}`
-                      : " · primera cuota"}
+                    {cuotaTimingText(p) ? ` · ${cuotaTimingText(p)}` : ""}
                   </span>
                 </span>
               </label>
