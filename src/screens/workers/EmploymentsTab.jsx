@@ -15,8 +15,7 @@ import SetPrincipalModal from "./SetPrincipalModal";
 import StartEmploymentsModal from "./StartEmploymentsModal";
 import { useEmployments } from "./useEmployments";
 import { errorText } from "../../utils/errorText";
-
-const fmt = (iso) => (iso ? iso.split("-").reverse().join("-") : "");
+import { dmyOf } from "../../utils/dates";
 
 const selectCls =
   "rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]";
@@ -121,8 +120,8 @@ export default function EmploymentsTab() {
     e.settlementStatus ? (
       <span className={SETTLEMENT_TONE[e.settlementStatus]}>
         {SETTLEMENT_STATUSES[e.settlementStatus]}
-        {e.settlementStatus === "done" && e.settlementDoneAt ? ` el ${fmt(e.settlementDoneAt)}` : ""}
-        {e.settlementStatus === "requested" && e.settlementRequestedAt ? ` el ${fmt(e.settlementRequestedAt)}` : ""}
+        {e.settlementStatus === "done" && e.settlementDoneAt ? ` el ${dmyOf(e.settlementDoneAt)}` : ""}
+        {e.settlementStatus === "requested" && e.settlementRequestedAt ? ` el ${dmyOf(e.settlementRequestedAt)}` : ""}
       </span>
     ) : null;
 
@@ -246,8 +245,8 @@ export default function EmploymentsTab() {
                     <td className="whitespace-nowrap px-3 py-2">{typeTag(e)}</td>
                     <td className="px-3 py-2">{nameOf(e.employerId)}</td>
                     <td className="px-3 py-2">{principalNameOf(e.principalId)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{fmt(e.startDate)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{e.endDate ? fmt(e.endDate) : <span className="text-[var(--color-muted)]">sin término</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dmyOf(e.startDate)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{e.endDate ? dmyOf(e.endDate) : <span className="text-[var(--color-muted)]">sin término</span>}</td>
                     {view === "settlements" && <td className="px-3 py-2">{END_REASONS[e.endReason] || "—"}</td>}
                     {view === "settlements" && <td className="whitespace-nowrap px-3 py-2">{settlementTag(e)}</td>}
                   </tr>
@@ -272,7 +271,7 @@ export default function EmploymentsTab() {
                     {e.principalId && ` · 🤝 ${principalNameOf(e.principalId)}`}
                   </div>
                   <div className="text-xs">
-                    {fmt(e.startDate)} → {e.endDate ? fmt(e.endDate) : "sin término"}
+                    {dmyOf(e.startDate)} → {e.endDate ? dmyOf(e.endDate) : "sin término"}
                     {view === "settlements" && e.endReason && ` · ${END_REASONS[e.endReason]}`}
                   </div>
                   {view === "settlements" && <div className="text-xs">Finiquito: {settlementTag(e)}</div>}

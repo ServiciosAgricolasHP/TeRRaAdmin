@@ -3,9 +3,11 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { usersService } from "../services";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
-import { roleLabel, sortProfiles } from "../utils/userAccounts";
+import { profilesWithBrowser, roleLabel, sortProfiles } from "../utils/userAccounts";
+import { saveBrowserName } from "../services/browserNames";
 import ScreenLoader from "../components/ScreenLoader";
 import BirthdayModal from "./users/BirthdayModal";
+import BrowserNameModal from "./users/BrowserNameModal";
 import RoleModal from "./users/RoleModal";
 import { attempt } from "../utils/attempt";
 import { errorMessage, nameOf } from "./users/helpers";
@@ -61,6 +63,8 @@ export default function Users() {
   const [busy, setBusy] = useState(false);
   const [greetingsOf, setGreetingsOf] = useState(null);
   const [birthdayOf, setBirthdayOf] = useState(null);
+  // El navegador al que se le pone nombre: una fila de `browsersOf`.
+  const [namingBrowser, setNamingBrowser] = useState(null);
   const [creating, setCreating] = useState(false);
   const lastChanges = useLastChanges(profiles, reloadKey);
 
@@ -191,6 +195,7 @@ export default function Users() {
               onAction={(kind) => (kind === "role" ? setRoleOf(p) : setAction({ kind, profile: p }))}
               onGreetings={() => setGreetingsOf(p)}
               onBirthday={() => setBirthdayOf(p)}
+              onBrowserName={setNamingBrowser}
             />
           ))}
         </div>
@@ -248,6 +253,31 @@ export default function Users() {
               patch(birthdayOf.id, { birthday });
               toast.success("Cumpleaños guardado");
               setBirthdayOf(null);
+            });
+            if (err) toast.error(errorMessage(err));
+          }}
+        />
+      )}
+
+      {namingBrowser && (
+        <BrowserNameModal
+          browser={namingBrowser}
+          accounts={profilesWithBrowser(profiles, namingBrowser.id).length}
+          onClose={() => setNamingBrowser(null)}
+          onSave={async (name) => {
+            if (!namingBrowser) return;
+            const browserId = namingBrowser.id;
+            const { error: err } = await attempt(async () => {
+              const saved = await saveBrowserName(profiles, browserId, name);
+              setProfiles((list) =>
+                list.map((p) =>
+                  saved.ids.includes(p.id)
+                    ? { ...p, browsers: { ...p.browsers, [browserId]: { ...p.browsers[browserId], name: saved.name } } }
+                    : p,
+                ),
+              );
+              toast.success(saved.name ? `Navegador guardado como "${saved.name}"` : "Nombre quitado");
+              setNamingBrowser(null);
             });
             if (err) toast.error(errorMessage(err));
           }}

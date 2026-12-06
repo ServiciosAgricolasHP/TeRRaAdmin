@@ -86,6 +86,7 @@ export function PartialPaymentModal({ item, items, today, onClose, onSaved }) {
       open
       size="lg"
       onClose={onClose}
+      busy={busy}
       dirty={dirty}
       title={`Abonos · ${item.counterparty}`}
       footer={

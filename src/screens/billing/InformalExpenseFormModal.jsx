@@ -62,6 +62,7 @@ export function InformalExpenseFormModal({ expense, costCenterId, companiesList,
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges(baseline, values)}
       size="md"
       title={expense ? "Editar gasto informal" : "Nuevo gasto informal"}

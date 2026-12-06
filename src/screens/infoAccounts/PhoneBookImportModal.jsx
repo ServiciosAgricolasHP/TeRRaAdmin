@@ -56,6 +56,7 @@ export default function PhoneBookImportModal({ contacts, onCancel, onImported })
       open
       size="xl"
       onClose={onCancel}
+      busy={busy}
       title="Importar a la agenda"
       footer={
         <>

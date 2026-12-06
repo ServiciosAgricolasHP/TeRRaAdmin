@@ -88,7 +88,8 @@ export function NewAccountModal({ onClose, onCreated }) {
   return (
     <Modal
       open
-      onClose={busy ? undefined : onClose}
+      onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges({ role: "user", sendReset: true }, form)}
       title="Nueva cuenta"
       footer={

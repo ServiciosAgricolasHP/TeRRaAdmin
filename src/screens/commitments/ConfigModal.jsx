@@ -93,6 +93,7 @@ export function ConfigModal({ onClose }) {
       open
       size="md"
       onClose={onClose}
+      busy={busy}
       dirty={dirty}
       title="Avisos por correo"
       footer={

@@ -2,7 +2,8 @@
 // (src/screens/help/guides/corregir-nomina.md): genera una nómina con el
 // ciclo de demo, la recalcula después de una corrección en la grilla, le
 // cambia un ciclo por otro sin una de sus labores y muestra cómo sacar o
-// agregar a una persona y cómo sacar un grupo.
+// agregar a una persona, cómo sacar un grupo y cómo traer toda una labor que
+// entró con los días de una persona.
 import { correctDemoDay, pinPayrollDates, seedCashWorkers, seedLaborTypes } from "../seed.mjs";
 
 // El modal abierto con ese título.
@@ -111,4 +112,25 @@ export async function run({ page, base, login, shot }) {
   await confirmGroup.getByText(/^¿Sacar el grupo /).waitFor();
   await shot(page, "10-confirmar-grupo", confirmGroup, { pad: 0 });
   await confirmGroup.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await confirmGroup.waitFor({ state: "detached" });
+
+  // Traer toda una labor: Ana suma sus días de Los Aromos, que ya salió de la
+  // nómina, y esa labor queda solo con lo suyo.
+  await addPerson.click();
+  const again = modal(page, "Agregar persona a la nómina");
+  await again.getByPlaceholder("🔍 Buscar por nombre o RUT…").fill("Ana");
+  await again.getByText("Ana Pérez Soto").first().click();
+  const aromos = again
+    .getByText("Fundo Los Aromos/Cuartel Norte/Ciclo 1", { exact: true })
+    .first()
+    .locator("xpath=ancestor::div[contains(@class,'overflow-hidden')][1]");
+  await aromos.waitFor({ timeout: 30000 });
+  await aromos.getByRole("button", { name: "Todos", exact: true }).click();
+  await again.getByRole("button", { name: /^Agregar \d+ días?$/ }).click();
+  await again.waitFor({ state: "detached", timeout: 60000 });
+  await page.waitForTimeout(1500);
+  const bring = detail.getByRole("button", { name: "⬇ Traer toda la labor" }).first();
+  await bring.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await shot(page, "11-traer-labor", bring.locator("xpath=ancestor::li[2]"), { pad: 4, marks: [bring] });
 }

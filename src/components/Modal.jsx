@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useReadSection } from "../hooks/useReadSection";
 
-// Cierre del modal más cercano, con el aviso de cambios sin guardar.
+// Cierre del modal más cercano, con el aviso de cambios sin guardar, y si
+// tiene una acción en curso.
 const ModalCloseContext = createContext(null);
 
 // Modales abiertos, del primero al último. Escape cierra solo el de arriba.
@@ -9,10 +10,11 @@ const openModals = [];
 
 // Botón que cierra el modal que lo contiene pasando por el mismo aviso que el
 // ✕, Escape y el clic afuera. Es el "Cancelar" de los formularios con `dirty`.
-export function ModalCloseButton({ children, onClick, ...props }) {
-  const close = useContext(ModalCloseContext);
+// Con el modal ocupado (`busy`) queda apagado.
+export function ModalCloseButton({ children, onClick, disabled = false, ...props }) {
+  const modal = useContext(ModalCloseContext);
   return (
-    <button type="button" {...props} onClick={close || onClick}>
+    <button type="button" {...props} disabled={disabled || !!modal?.busy} onClick={modal?.close || onClick}>
       {children}
     </button>
   );
@@ -22,10 +24,15 @@ export function ModalCloseButton({ children, onClick, ...props }) {
 // el clic afuera o un `ModalCloseButton` pide confirmación antes de descartarlos,
 // y cerrar o recargar la pestaña muestra el aviso del navegador.
 //
+// `busy`: hay una acción en curso (guardar, importar, subir). El ✕, Escape, el
+// clic afuera y los `ModalCloseButton` no cierran, y cerrar o recargar la
+// pestaña muestra el aviso del navegador: lo que corre en el navegador se
+// cortaría a medias. Lo cierra quien terminó la acción.
+//
 // `section`: nombre fijo con que el registro de lecturas anota lo que se lee
 // mientras está abierto (ver `useReadSection`). Lo llevan los modales que leen
 // datos por su cuenta; los demás quedan en la pantalla o el modal de abajo.
-export default function Modal({ open, onClose, title, children, footer, size = "md", dirty = false, section }) {
+export default function Modal({ open, onClose, title, children, footer, size = "md", dirty = false, busy = false, section }) {
   useReadSection(section, open);
   const [askDiscard, setAskDiscard] = useState(false);
   // El clic afuera cierra solo si también empezó afuera: arrastrar una
@@ -34,6 +41,7 @@ export default function Modal({ open, onClose, title, children, footer, size = "
   const stackToken = useRef(null);
 
   const requestClose = () => {
+    if (busy) return;
     if (dirty) setAskDiscard(true);
     else onClose?.();
   };
@@ -53,22 +61,23 @@ export default function Modal({ open, onClose, title, children, footer, size = "
     if (!open || askDiscard) return;
     const onKey = (e) => {
       if (e.key !== "Escape" || openModals[openModals.length - 1] !== stackToken.current) return;
+      if (busy) return;
       if (dirty) setAskDiscard(true);
       else onClose?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, dirty, askDiscard]);
+  }, [open, onClose, dirty, busy, askDiscard]);
 
   useEffect(() => {
-    if (!open || !dirty) return;
+    if (!open || (!dirty && !busy)) return;
     const onBeforeUnload = (e) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [open, dirty]);
+  }, [open, dirty, busy]);
 
   if (!open) return null;
 
@@ -83,7 +92,7 @@ export default function Modal({ open, onClose, title, children, footer, size = "
   };
 
   return (
-    <ModalCloseContext.Provider value={requestClose}>
+    <ModalCloseContext.Provider value={{ close: requestClose, busy }}>
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6"
         onMouseDown={(e) => {
@@ -100,7 +109,14 @@ export default function Modal({ open, onClose, title, children, footer, size = "
         >
           <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border)] px-5 py-3">
             <h2 className="font-semibold">{title}</h2>
-            <button type="button" onClick={requestClose} className="text-[var(--color-muted)] hover:text-[var(--color-text)]">✕</button>
+            <button
+              type="button"
+              onClick={requestClose}
+              disabled={busy}
+              className="text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              ✕
+            </button>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[var(--color-border)] px-5 py-3">{footer}</div>}

@@ -81,6 +81,7 @@ export function SeriesEditModal({ item, items, today, onCancel, onSaved }) {
       open
       size="xl"
       onClose={onCancel}
+      busy={busy}
       dirty={dirty && !busy}
       title={`${recurring ? "Ajustar vencimientos" : "Ajustar cuotas"} · ${item.counterparty}`}
       footer={

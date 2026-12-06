@@ -53,6 +53,17 @@ Si tiene anticipos o bonos pendientes, se descuentan o se suman al agregarla, sa
 
 Quien ya estaba en la nómina suma lo que entra, y quien no estaba, entra. Los días de lo que sale vuelven a quedar pendientes, para otra nómina, y quien se queda sin nada sale de la nómina. Una nómina no puede quedar sin ciclos: para eso, se elimina.
 
+## Traer toda una labor
+<!-- preguntas: traer toda la labor a la nómina; la labor quedó a medias; faltan los demás de la labor; agregué días de alguien y la labor no entró entera -->
+
+Una labor que entró a la nómina solo con los días de una persona (con **+ Agregar persona**) no es parte de la nómina: **Recalcular** no trae al resto.
+
+En **Ciclos de esta nómina**, esa labor tiene **⬇ Traer toda la labor**.
+
+![Traer toda una labor](help/corregir-nomina/11-traer-labor.webp)
+
+Tócalo: TeRRa muestra lo que entra y a quién le cambia el monto, como en **Revisar cambios**, y **Aplicar cambios** lo guarda. Quien ya estaba conserva sus días, y desde ahí **Recalcular** también trae lo que se anote después en esa labor. En **Editar ciclos**, la misma labor lleva **⬇ traer toda**.
+
 ## Sacar a una persona
 <!-- preguntas: sacar a un trabajador de la nómina; quitar a alguien de la nómina; una persona no debía cobrar en esta nómina -->
 
@@ -78,10 +89,11 @@ Tócalo: TeRRa dice cuántas personas salen, por transferencia y en efectivo, y 
 Recalcular no las vuelve a traer. Cada una se puede volver a sumar con **+ Agregar persona**.
 
 ## Qué pasa con los anticipos y bonos
-<!-- preguntas: qué pasa con los anticipos si corrijo la nómina; el anticipo no se descontó entero; anticipo vuelve a quedar pendiente -->
+<!-- preguntas: qué pasa con los anticipos si corrijo la nómina; el anticipo no se descontó entero; anticipo vuelve a quedar pendiente; el anticipo creció al recalcular -->
 
 - Si a alguien le baja lo que cobra y su anticipo ya no cabe entero, la parte que no cabe vuelve al mismo anticipo, con sus cuotas, para descontarse en la próxima nómina.
-- Al agregarle días a alguien, se le descuentan los anticipos pendientes que esta nómina todavía no le tocaba, salvo los que se dejaron fuera y los que esperan su fecha. Lo que ya descuenta de un anticipo no crece.
+- Si a alguien le sube lo que cobra (al recalcular, cambiar los ciclos o agregarle días) y su anticipo no cabía entero, lo que se le descuenta crece hasta la cuota o lo que debe, como si la nómina se armara hoy. Lo que se bajó a mano al generar la nómina no crece.
+- Al agregarle días a alguien, se le descuentan los anticipos pendientes que esta nómina todavía no le tocaba, salvo los que se dejaron fuera y los que esperan su fecha.
 - Al recalcular o cambiar los ciclos, los anticipos y bonos pendientes se marcan o desmarcan uno por uno, también los de quien entra a la nómina: ver [Elegir los anticipos y bonos al recalcular](/ayuda/anticipos-y-bonos#elegir-los-anticipos-y-bonos-al-recalcular).
 - Un anticipo o bono que la nómina no debía aplicar se quita sin sacar a la persona: ver [Quitar un anticipo o un bono de una nómina](/ayuda/anticipos-y-bonos#quitar-un-anticipo-o-un-bono-de-una-nomina).
 - Quien sale de la nómina recupera todos sus anticipos y bonos de esta nómina.

@@ -249,6 +249,7 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges(baseline, values)}
       title={isEdit ? "Editar pesaje" : "Nuevos pesajes"}
       size="lg"

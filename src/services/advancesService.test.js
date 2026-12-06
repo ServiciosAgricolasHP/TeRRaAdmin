@@ -19,6 +19,7 @@ const {
   lastCuotaDate,
   daysSinceLastCuota,
   installmentProgress,
+  cuotaTimingText,
   advanceDueNow,
 } = await import("./advancesService");
 
@@ -192,6 +193,19 @@ describe("daysSinceLastCuota", () => {
 
   it("null cuando no hay ninguna fecha", () => {
     expect(daysSinceLastCuota(anticipo({}), new Date("2026-09-20T12:00:00Z"))).toBe(null);
+  });
+});
+
+describe("cuotaTimingText", () => {
+  it("sin ninguna cuota pagada, es la primera aunque el anticipo tenga días", () => {
+    expect(cuotaTimingText({ paidCount: 0, daysSinceLastCuota: 12 })).toBe("primera cuota");
+    expect(cuotaTimingText(null)).toBe("primera cuota");
+  });
+
+  it("con cuotas pagadas, los días desde la última", () => {
+    expect(cuotaTimingText({ paidCount: 2, daysSinceLastCuota: 14 })).toBe("última hace 14 días");
+    expect(cuotaTimingText({ paidCount: 1, daysSinceLastCuota: 1 })).toBe("última hace 1 día");
+    expect(cuotaTimingText({ paidCount: 1, daysSinceLastCuota: null })).toBe("");
   });
 });
 

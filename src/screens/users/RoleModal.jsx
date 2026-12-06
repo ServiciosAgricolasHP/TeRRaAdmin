@@ -21,6 +21,7 @@ export default function RoleModal({ profile, name, onClose, onSave }) {
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges({ role: current }, { role })}
       title={`Rol · ${name}`}
       size="sm"

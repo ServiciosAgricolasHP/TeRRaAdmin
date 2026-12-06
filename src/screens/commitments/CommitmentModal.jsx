@@ -129,6 +129,7 @@ export function CommitmentModal({ initial, today, companies, counterparties, onC
       open
       size="lg"
       onClose={onCancel}
+      busy={busy}
       dirty={dirty}
       title={isNew ? "Agregar documento" : "Editar"}
       footer={

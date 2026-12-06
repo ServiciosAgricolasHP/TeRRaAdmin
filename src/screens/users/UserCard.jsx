@@ -50,7 +50,8 @@ function ActionButton({ children, onClick, disabled = false, danger = false }) {
 
 // `lastChange`: `{ loading, log }` con el último registro de auditoría de la
 // cuenta (`log` null si no tiene), o undefined si no se pudo leer.
-export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, onBirthday }) {
+// `onBrowserName(browser)` abre el nombre de uno de sus navegadores.
+export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, onBirthday, onBrowserName }) {
   const [copied, setCopied] = useState(false);
   const isMe = profile.id === myUid;
   const admin = isAdminRole(profile.role);
@@ -111,7 +112,7 @@ export function UserCard({ profile, myUid, lastChange, onAction, onGreetings, on
       {birthdayLabel(profile.birthday) && (
         <div className="text-xs text-[var(--color-muted)]">Cumpleaños: {birthdayLabel(profile.birthday)}</div>
       )}
-      {browsers.length > 0 && <BrowserList browsers={browsers} isMe={isMe} />}
+      {browsers.length > 0 && <BrowserList browsers={browsers} isMe={isMe} onName={onBrowserName} />}
       {devices.length > 0 && <DeviceList devices={devices} />}
 
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -174,8 +175,9 @@ const KIND_ICON = { phone: "📱", tablet: "📱", computer: "💻" };
 
 // Los navegadores desde donde la cuenta abrió TeRRa en los últimos 30 días,
 // del más reciente al más antiguo; los más antiguos, al tocar "Ver". Usar
-// varios a la vez es normal (el computador y el teléfono): no se marca.
-function BrowserList({ browsers, isMe }) {
+// varios a la vez es normal (el computador y el teléfono): no se marca. Uno
+// con nombre lo muestra primero; ✏️ lo pone o lo cambia.
+function BrowserList({ browsers, isMe, onName }) {
   const [showOld, setShowOld] = useState(false);
   const recent = browsers.filter((b) => b.recent);
   const old = browsers.length - recent.length;
@@ -196,7 +198,8 @@ function BrowserList({ browsers, isMe }) {
             <span aria-label={browserKindLabel(b.kind)} title={browserKindLabel(b.kind)}>
               {KIND_ICON[b.kind] || KIND_ICON.computer}
             </span>
-            <span className="truncate font-medium text-[var(--color-text)]">
+            {b.name && <span className="truncate font-semibold text-[var(--color-text)]">{b.name} ·</span>}
+            <span className={`truncate ${b.name ? "" : "font-medium text-[var(--color-text)]"}`}>
               {b.label}
               {b.model ? ` (${b.model})` : ""}
             </span>
@@ -204,6 +207,15 @@ function BrowserList({ browsers, isMe }) {
             {b.appVersion && <span className="whitespace-nowrap">· {b.appVersion}</span>}
             <span className="whitespace-nowrap">· {isMe && b.current ? "ahora" : lastSeenLabel(b.lastSeen)}</span>
             {b.current && <Badge tone="accent">Este navegador</Badge>}
+            <button
+              type="button"
+              onClick={() => onName(b)}
+              title={b.name ? "Cambiar el nombre de este navegador" : "Ponerle nombre a este navegador"}
+              aria-label={b.name ? `Cambiar el nombre de ${b.name}` : `Ponerle nombre a ${b.label}`}
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded hover:bg-[var(--color-accent-soft)] md:min-h-[22px] md:min-w-[22px]"
+            >
+              ✏️
+            </button>
           </li>
         ))}
       </ul>

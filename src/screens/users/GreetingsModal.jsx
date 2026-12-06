@@ -32,6 +32,7 @@ export function GreetingsModal({ profile, onClose, onSaved }) {
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges(profile.greetings || {}, drafts)}
       title={`Saludos · ${nameOf(profile)}`}
       footer={

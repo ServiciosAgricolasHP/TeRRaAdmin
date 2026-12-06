@@ -34,6 +34,7 @@ export default function HiddenFaenasModal({ faenas, hiddenFaenaIds, onClose, onS
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges({ ids: [...hiddenFaenaIds].sort() }, { ids: [...hidden].sort() })}
       title="Faenas visibles en el selector"
       size="sm"

@@ -9,6 +9,13 @@ export function localIsoDate(date = new Date()) {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+// "2026-10-05" → "05-10-2026", como se muestran las fechas en Contratos. Lo
+// que no es una fecha `YYYY-MM-DD` vuelve tal cual, y sin fecha, "".
+export function dmyOf(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(iso || "");
+}
+
 // Las celdas de la grilla de un mes `YYYY-MM`, con la semana desde el lunes:
 // la fecha de cada día y `null` en los huecos del principio y del final.
 export function monthCells(month) {

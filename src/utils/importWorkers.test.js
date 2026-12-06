@@ -58,13 +58,9 @@ describe("normalizeName", () => {
     expect(normalizeName("ana3", "soto-lopez")).toBe("Ana Soto Lopez");
   });
 
-  // Fija lo actual: `normalize("NFD")` separa la ñ en "n" + tilde combinante y
-  // el replace de acentos se lleva la tilde, así que la `ñÑ` de la clase de
-  // caracteres no conserva nada y "Muñoz" queda "Munoz". Lo esperado sería
-  // conservar la ñ. Solo afecta al import por CSV.
-  it("[bug conocido] la ñ se pierde, aunque la clase de caracteres la permita", () => {
-    expect(normalizeName("ñuble")).toBe("Nuble");
-    expect(normalizeName("muñoz")).toBe("Munoz");
+  it("conserva la ñ y quita los demás acentos", () => {
+    expect(normalizeName("ñuble")).toBe("Ñuble");
+    expect(normalizeName("MUÑOZ", "pérez")).toBe("Muñoz Perez");
   });
 });
 

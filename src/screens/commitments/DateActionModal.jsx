@@ -32,10 +32,11 @@ export function DateActionModal({ action, onChange, onCancel, onConfirm }) {
       open
       size="sm"
       onClose={onCancel}
+      busy={busy}
       title={pay ? `Marcar como ${paidLabel(item.kind).toLowerCase()}` : "Reprogramar"}
       footer={
         <>
-          <button type="button" className={btnCls} onClick={onCancel}>Cancelar</button>
+          <button type="button" className={btnCls} onClick={onCancel} disabled={busy}>Cancelar</button>
           <button type="button" className={primaryCls} disabled={invalid || busy} onClick={confirm}>
             {busy ? "Guardando…" : "Confirmar"}
           </button>

@@ -193,11 +193,12 @@ export function GenerateSummaryModal({ open, onClose, carriers, faenaById, subfa
       section="Generar resumen de transporte"
       open={open}
       onClose={onClose}
+      busy={saving}
       title="Generar resumen de transporte"
       size="xl"
       footer={
         <>
-          <button onClick={onClose} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
+          <button onClick={onClose} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm disabled:opacity-60" disabled={saving}>
             Cancelar
           </button>
           <button

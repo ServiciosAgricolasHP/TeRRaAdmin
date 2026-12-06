@@ -3,6 +3,7 @@ import { tripsService, paymentsService, fortnightsService } from "../../services
 import { useCaptureActions } from "../../hooks/useCaptureActions";
 import { PRINT_GRID_CSS } from "../../utils/printWindow";
 import { fmtCurrency } from "../../utils/format";
+import { carrierNamesOf } from "../../utils/carrierNames";
 import { cellH, cell } from "./printStyles";
 import { attempt } from "../../utils/attempt";
 
@@ -98,8 +99,7 @@ export function BalanceSummary({ carriers, reloadVersion }) {
         const carrier = carriers.find((c) => c.id === carrierId);
         map.set(carrierId, {
           carrierId,
-          name: carrier?.name || "(transportista eliminado)",
-          alias: carrier?.alias || "—",
+          ...carrierNamesOf(carrier),
           tripCount: 0,
           tripTotal: 0,
           paymentCount: 0,

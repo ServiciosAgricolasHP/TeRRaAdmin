@@ -47,7 +47,7 @@ export default function CompanyListModal({ title, noun, placeholder, items, serv
   };
 
   return (
-    <Modal open onClose={onClose} title={title} size="md">
+    <Modal open onClose={onClose} busy={busy} title={title} size="md">
       <div className="space-y-4">
         <ul className="divide-y divide-[var(--color-border)] rounded-md border border-[var(--color-border)]">
           {items.length === 0 && <li className="px-3 py-2 text-sm text-[var(--color-muted)]">Todavía no hay {title.toLowerCase()}.</li>}

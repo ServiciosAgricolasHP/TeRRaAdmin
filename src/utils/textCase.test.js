@@ -89,3 +89,16 @@ describe("toTitleName", () => {
     expect(toTitleName(null)).toBe(null);
   });
 });
+describe("toTitleName en lugares y destinos de las vueltas", () => {
+  it("las siglas quedan en mayúsculas y los conectores en minúscula", () => {
+    expect(toTitleName("kws")).toBe("KWS");
+    expect(toTitleName("campo kws")).toBe("Campo KWS");
+    expect(toTitleName("fundo de los aromos")).toBe("Fundo de los Aromos");
+    expect(toTitleName("LOS LAGOS")).toBe("Los Lagos");
+  });
+
+  it("separa con barra y guion como palabras", () => {
+    expect(toTitleName("rengo/codegua")).toBe("Rengo/Codegua");
+    expect(toTitleName("san-fernando")).toBe("San-Fernando");
+  });
+});

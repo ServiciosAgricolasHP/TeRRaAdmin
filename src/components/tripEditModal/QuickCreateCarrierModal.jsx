@@ -64,7 +64,8 @@ export default function QuickCreateCarrierModal({ open, onClose, onCreated }) {
   return (
     <Modal
       open={open}
-      onClose={busy ? undefined : onClose}
+      onClose={onClose}
+      busy={busy}
       dirty={dirty}
       title="Nuevo transportista"
       size="md"

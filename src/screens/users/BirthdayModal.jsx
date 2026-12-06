@@ -21,6 +21,7 @@ export default function BirthdayModal({ profile, name, onClose, onSave }) {
     <Modal
       open
       onClose={onClose}
+      busy={busy}
       dirty={!busy && hasChanges({ birthday: profile.birthday }, { birthday })}
       title={`Cumpleaños · ${name}`}
       size="sm"
