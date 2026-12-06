@@ -83,3 +83,16 @@ export function groupTripsByCarrier(trips, carrierById) {
   }
   return [...groups.values()].sort((a, b) => a.alias.localeCompare(b.alias, "es"));
 }
+// El período de un resumen que suma vueltas de los días `dates`
+// ("YYYY-MM-DD"): se estira hasta cubrirlas y nunca se achica. Un resumen sin
+// período queda sin período; con una sola punta, la otra es la misma.
+export function stretchPeriod({ periodFrom, periodTo }, dates) {
+  const from = periodFrom || periodTo || "";
+  const to = periodTo || periodFrom || "";
+  if (!from) return { periodFrom: periodFrom || null, periodTo: periodTo || null };
+  const days = (dates || []).filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
+  return {
+    periodFrom: days.reduce((min, d) => (d < min ? d : min), from),
+    periodTo: days.reduce((max, d) => (d > max ? d : max), to),
+  };
+}

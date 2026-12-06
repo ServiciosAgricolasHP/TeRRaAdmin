@@ -315,4 +315,27 @@ describe("congelado al pagar", () => {
     await expect(tripsService.update(a.id, { qty: 99 })).rejects.toThrow();
     expect((await get("transportPayments", resumen.id)).total).toBe(100000);
   });
+
+  it("una vuelta suelta de otro día estira el período del resumen; quitarla no lo achica", async () => {
+    await seedCarrier();
+    const a = await nuevaVuelta({ date: "2026-03-05" });
+    const resumen = await paymentsService.createSummary({
+      carrierId: CARRIER,
+      periodFrom: "2026-03-01",
+      periodTo: "2026-03-15",
+      tripIds: [a.id],
+      total: 100000,
+    });
+    const tarde = await nuevaVuelta({ date: "2026-03-20" });
+
+    await paymentsService.editSummaryTrips(resumen.id, { addTripIds: [tarde.id] });
+    let guardado = await get("transportPayments", resumen.id);
+    expect([guardado.periodFrom, guardado.periodTo]).toEqual(["2026-03-01", "2026-03-20"]);
+    expect(guardado.total).toBe(200000);
+
+    await paymentsService.editSummaryTrips(resumen.id, { removeTripIds: [tarde.id] });
+    guardado = await get("transportPayments", resumen.id);
+    expect([guardado.periodFrom, guardado.periodTo]).toEqual(["2026-03-01", "2026-03-20"]);
+    expect(guardado.total).toBe(100000);
+  });
 });

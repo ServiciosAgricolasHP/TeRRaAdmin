@@ -21,6 +21,7 @@ import { FORTNIGHTS, PAYMENTS, TRIPS, listFortnights, listTransportPayments, lis
 import { localIsoDate } from "../utils/dates";
 import { recentPayments } from "../utils/paymentsList";
 import { toTitleName, unshout } from "../utils/textCase";
+import { stretchPeriod } from "../utils/tripsList";
 
 // Las listas salen de las copias sincronizadas (services/transportLists.js),
 // puestas al día cada vez que se piden: con la copia al día cuesta unas pocas
@@ -361,7 +362,9 @@ export const paymentsService = {
     return { id: ref.id, ...payload };
   },
 
-  // Agrega o quita vueltas de un resumen pendiente.
+  // Agrega o quita vueltas de un resumen pendiente. Una vuelta que se agrega
+  // de un día fuera del período lo estira hasta cubrirla (`stretchPeriod`);
+  // quitar vueltas no lo achica.
   async editSummaryTrips(paymentId, { addTripIds = [], removeTripIds = [] }) {
     const before = await this.getById(paymentId);
     if (!before) throw new Error("Resumen no encontrado");
@@ -374,12 +377,19 @@ export const paymentsService = {
     // Recalcula el total con los montos actuales de las vueltas.
     let total = 0;
     const tripDocs = await Promise.all(tripIds.map((id) => getDoc(doc(db, TRIPS, id))));
+    const added = new Set(addTripIds);
+    const addedDates = [];
     for (const s of tripDocs) {
-      if (s.exists()) total += Number(s.data().amount) || 0;
+      if (!s.exists()) continue;
+      total += Number(s.data().amount) || 0;
+      if (added.has(s.id)) addedDates.push(s.data().date);
     }
+    const period = stretchPeriod(before, addedDates);
+    const periodPatch =
+      period.periodFrom !== (before.periodFrom || null) || period.periodTo !== (before.periodTo || null) ? period : {};
 
     const batch = writeBatch(db);
-    batch.update(doc(db, PAYMENTS, paymentId), { tripIds, total, ...stamp() });
+    batch.update(doc(db, PAYMENTS, paymentId), { tripIds, total, ...periodPatch, ...stamp() });
     for (const id of addTripIds) batch.update(doc(db, TRIPS, id), { paymentId, ...stamp() });
     for (const id of removeTripIds) batch.update(doc(db, TRIPS, id), { paymentId: null, ...stamp() });
     await batch.commit();
@@ -389,7 +399,7 @@ export const paymentsService = {
       entity: "transportPayment",
       entityId: paymentId,
       before,
-      after: { ...before, tripIds, total },
+      after: { ...before, tripIds, total, ...periodPatch },
       meta: carrierMeta(before.carrierId),
     });
   },

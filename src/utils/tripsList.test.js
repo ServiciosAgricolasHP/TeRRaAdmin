@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleShort, filterTrips, groupTripsByCarrier, sortTripsBy } from "./tripsList";
+import { cycleShort, filterTrips, groupTripsByCarrier, sortTripsBy, stretchPeriod } from "./tripsList";
 
 const trips = [
   { id: "t1", carrierId: "K1", status: "pending", cycleId: "C1", faenaId: "F1", subfaenaId: "S1", date: "2026-10-03", amount: 30000, qty: 2, personCount: 12, vehicleAlias: "Bus", lugar: "Fundo", destino: "Packing" },
@@ -74,5 +74,27 @@ describe("groupTripsByCarrier", () => {
   it("un transportista que ya no existe sale con guion", () => {
     const [g] = groupTripsByCarrier([{ id: "x", carrierId: "K9", amount: 1000 }], carrierById);
     expect(g).toMatchObject({ carrierId: "K9", alias: "—", total: 1000, pendingCount: 1 });
+  });
+});
+describe("stretchPeriod", () => {
+  const period = { periodFrom: "2026-10-01", periodTo: "2026-10-15" };
+
+  it("se estira hasta cubrir una vuelta de antes o de después", () => {
+    expect(stretchPeriod(period, ["2026-10-17"])).toEqual({ periodFrom: "2026-10-01", periodTo: "2026-10-17" });
+    expect(stretchPeriod(period, ["2026-09-28", "2026-10-03"])).toEqual({ periodFrom: "2026-09-28", periodTo: "2026-10-15" });
+  });
+
+  it("una vuelta dentro del período no lo cambia, y nunca se achica", () => {
+    expect(stretchPeriod(period, ["2026-10-05"])).toEqual(period);
+    expect(stretchPeriod(period, [])).toEqual(period);
+  });
+
+  it("sin período queda sin período; con una punta, la otra es la misma", () => {
+    expect(stretchPeriod({ periodFrom: null, periodTo: null }, ["2026-10-17"])).toEqual({ periodFrom: null, periodTo: null });
+    expect(stretchPeriod({ periodFrom: "2026-10-01", periodTo: null }, ["2026-10-17"])).toEqual({ periodFrom: "2026-10-01", periodTo: "2026-10-17" });
+  });
+
+  it("ignora lo que no es una fecha", () => {
+    expect(stretchPeriod(period, ["", null, "17-10-2026"])).toEqual(period);
   });
 });
