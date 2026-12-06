@@ -225,6 +225,13 @@ const FLOWS = [
       await seen(page.getByText("Chrome en Android (SM-A566B)")).waitFor();
       await seen(page.getByRole("button", { name: "Ver 1 sin usar en 30 días" })).click();
       await seen(page.getByText("Safari en iPhone")).waitFor();
+      // Ponerle nombre a un navegador (en la segunda pasada ya lo tiene).
+      await seen(page.getByRole("button", { name: /^(Ponerle nombre a Chrome en Windows|Cambiar el nombre de PC Oficina)$/ })).click();
+      const naming = modal(page, "Nombre del navegador");
+      await naming.getByPlaceholder("PC oficina").fill("pc oficina");
+      await naming.getByRole("button", { name: "Guardar", exact: true }).click();
+      await naming.waitFor({ state: "detached" });
+      await seen(page.getByText("PC Oficina ·")).waitFor();
     },
   },
 ];

@@ -91,6 +91,12 @@ service cloud.firestore {
         && changed().hasOnly(['activeDevice', 'updatedAt', 'updatedBy'])
         && request.resource.data.activeDevice == null;
 
+      // El nombre de los navegadores de cualquier perfil ("PC Oficina"), a
+      // cargo de un admin.
+      allow update: if isAdmin()
+        && changed().hasOnly(['browsers', 'updatedAt', 'updatedBy'])
+        && request.resource.data.browsers is map;
+
       // Saludos y cumpleaños de cualquier perfil, a cargo de un admin.
       allow update: if isAdmin()
         && changed().hasOnly(['greetings', 'birthday', 'updatedAt', 'updatedBy'])

@@ -2,13 +2,14 @@
 // sin perfil o suspendida, sin sesión (escáner y apps de cosecha) y cola del
 // backend. Las escrituras replican las de cada app.
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  FieldPath,
   Timestamp,
   addDoc,
   collection,
@@ -200,6 +201,21 @@ describe("perfiles (users)", () => {
     );
     await assertFails(setDoc(doc(db, "users/sup1"), { browsers: "b-1" }, { merge: true }));
     await assertFails(setDoc(doc(as("sup1"), "users/admin1"), { browsers: { "b-1": { browser: "Chrome" } } }, { merge: true }));
+  });
+
+  it("un admin le pone nombre a un navegador de otra cuenta, y la visita no lo borra", async () => {
+    const visit = { email: "sup1@terra.test", lastSeenAt: serverTimestamp(), browsers: { "b-1": { browser: "Chrome", lastSeenAt: serverTimestamp() } } };
+    await assertSucceeds(setDoc(doc(as("sup1", { email: "sup1@terra.test" }), "users/sup1"), visit, { merge: true }));
+
+    const admin = as("admin1");
+    const named = new FieldPath("browsers", "b-1", "name");
+    await assertSucceeds(updateDoc(doc(admin, "users/sup1"), named, "PC Oficina", "updatedAt", serverTimestamp(), "updatedBy", "admin1"));
+    await assertFails(updateDoc(doc(admin, "users/sup1"), { browsers: "b-1" }));
+    await assertFails(updateDoc(doc(as("harv1"), "users/sup1"), named, "Otro"));
+
+    await assertSucceeds(setDoc(doc(as("sup1", { email: "sup1@terra.test" }), "users/sup1"), visit, { merge: true }));
+    const saved = await getDoc(doc(admin, "users/sup1"));
+    expect(saved.data().browsers["b-1"].name).toBe("PC Oficina");
   });
 
   it("la app de escaneo anota los teléfonos de la propia cuenta y el activo", async () => {

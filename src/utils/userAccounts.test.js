@@ -17,6 +17,7 @@ import {
   lastSeenLabel,
   parseNewAccount,
   passwordResetBlock,
+  profilesWithBrowser,
   roleChangeBlock,
   roleChoiceBlock,
   roleLabel,
@@ -267,7 +268,7 @@ describe("navegadores de TeRRa", () => {
   const now = new Date("2026-12-04T12:00:00Z");
   const profile = {
     browsers: {
-      pc: { browser: "Chrome", os: "Windows", kind: "computer", appVersion: "v1.4.40", lastSeenAt: ts("2026-12-04T11:50:00Z"), firstSeenAt: ts("2026-11-01T09:00:00Z") },
+      pc: { browser: "Chrome", os: "Windows", kind: "computer", appVersion: "v1.4.40", name: "PC Oficina", lastSeenAt: ts("2026-12-04T11:50:00Z"), firstSeenAt: ts("2026-11-01T09:00:00Z") },
       phone: { browser: "Chrome", os: "Android", kind: "phone", model: "SM-A566B", installed: true, lastSeenAt: ts("2026-12-02T08:00:00Z") },
       old: { browser: "Safari", os: "iOS", kind: "phone", lastSeenAt: ts("2026-09-01T08:00:00Z") },
     },
@@ -276,9 +277,9 @@ describe("navegadores de TeRRa", () => {
   it("lista del más reciente al más antiguo, con el nombre, el equipo y el navegador de quien mira", () => {
     const list = browsersOf(profile, "phone", now);
     expect(list.map((b) => b.id)).toEqual(["pc", "phone", "old"]);
-    expect(list[0]).toMatchObject({ label: "Chrome en Windows", kind: "computer", appVersion: "v1.4.40", recent: true, current: false });
+    expect(list[0]).toMatchObject({ name: "PC Oficina", label: "Chrome en Windows", kind: "computer", appVersion: "v1.4.40", recent: true, current: false });
     expect(list[0].firstSeen).toEqual(new Date("2026-11-01T09:00:00Z"));
-    expect(list[1]).toMatchObject({ label: "Chrome en Android", kind: "phone", model: "SM-A566B", installed: true, current: true });
+    expect(list[1]).toMatchObject({ name: "", label: "Chrome en Android", kind: "phone", model: "SM-A566B", installed: true, current: true });
     expect(list[1].firstSeen).toBeNull();
     expect(list[2]).toMatchObject({ label: "Safari en iPhone", recent: false });
   });
@@ -288,6 +289,19 @@ describe("navegadores de TeRRa", () => {
     const list = browsersOf(pending, "here", now);
     expect(list.find((b) => b.id === "here")).toMatchObject({ recent: true, current: true, lastSeen: now });
     expect(list.find((b) => b.id === "other")).toMatchObject({ recent: false, lastSeen: null });
+  });
+
+  it("el nombre de un navegador se guarda en cada cuenta que entró desde él", () => {
+    const profiles = [
+      { id: "u1", browsers: { pc: {}, phone: {} } },
+      { id: "u2", browsers: { pc: {} } },
+      { id: "u3", browsers: { other: {} } },
+      { id: "u4" },
+    ];
+    expect(profilesWithBrowser(profiles, "pc").map((p) => p.id)).toEqual(["u1", "u2"]);
+    expect(profilesWithBrowser(profiles, "none")).toEqual([]);
+    expect(profilesWithBrowser(profiles, "")).toEqual([]);
+    expect(profilesWithBrowser(null, "pc")).toEqual([]);
   });
 
   it("sin navegadores, una lista vacía", () => {

@@ -145,6 +145,7 @@ export function browsersOf(profile, currentId = null, now = new Date()) {
       const first = millisOf(b?.firstSeenAt);
       return {
         id,
+        name: typeof b?.name === "string" ? b.name : "",
         label: browserLabel(b),
         kind: b?.kind || "computer",
         model: b?.model || "",
@@ -157,6 +158,12 @@ export function browsersOf(profile, currentId = null, now = new Date()) {
       };
     })
     .sort((a, b) => (b.lastSeen?.getTime() ?? 0) - (a.lastSeen?.getTime() ?? 0));
+}
+
+// Los perfiles que tienen anotado el navegador `browserId`: los que entraron
+// desde él. Su nombre se guarda en todos.
+export function profilesWithBrowser(profiles, browserId) {
+  return (profiles || []).filter((p) => !!browserId && !!p?.browsers?.[browserId]);
 }
 
 // El perfil guarda los navegadores usados en los últimos 60 días, y como
