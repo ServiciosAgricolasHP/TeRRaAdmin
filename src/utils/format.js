@@ -44,10 +44,10 @@ export function fmtShortDate(iso) {
 
 // "2026-09" -> "sep 26". Las claves de mes son strings YYYY-MM y se parsean a
 // mano, nunca con Date: Date las interpreta en UTC y la zona horaria puede
-// correr el mes.
+// correr el mes. Lo que no es una clave de mes vuelve tal cual.
 export function fmtMonthKey(key) {
   const [y, m] = String(key || "").split("-");
   const idx = Number(m) - 1;
-  if (!y || idx < 0 || idx > 11) return String(key || "");
+  if (!y || !Number.isInteger(idx) || idx < 0 || idx > 11) return String(key || "");
   return `${MONTHS_ES[idx]} ${y.slice(2)}`;
 }

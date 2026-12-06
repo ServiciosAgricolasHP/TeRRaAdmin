@@ -146,11 +146,9 @@ describe("fmtMonthKey", () => {
     expect(fmtMonthKey(undefined)).toBe("");
   });
 
-  it("[bug conocido] una clave sin guión devuelve \"undefined\"", () => {
-    // Fija lo actual: `Number(undefined)` es NaN, el guard `idx < 0 || idx > 11`
-    // no lo detecta y sale "undefined sura". Lo esperado sería devolver la clave
-    // tal cual, como con un mes fuera de rango.
-    expect(fmtMonthKey("basura")).toBe("undefined sura");
+  it("una clave sin guion o con un mes que no es número vuelve tal cual", () => {
+    expect(fmtMonthKey("basura")).toBe("basura");
+    expect(fmtMonthKey("2026-xx")).toBe("2026-xx");
   });
 });
 
