@@ -744,17 +744,17 @@ Cola de trabajos del backend. La app crea el job y el trigger `runFunctionJob` (
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
-| `type` | string | handler que se ejecuta (`ping`, `createUser`, `sendCommitmentDigest`, `publishPortal`, `unpublishPortal`, `backup`, `backupDownloadUrl`) |
-| `params` | object? | datos del job. `createUser`: `{ email, role, alias?, useExisting? }`; `publishPortal` y `unpublishPortal`: `{ payrollId }`; `backupDownloadUrl`: `{ backupId }` |
+| `type` | string | handler que se ejecuta (`ping`, `createUser`, `setPassword`, `sendCommitmentDigest`, `publishPortal`, `unpublishPortal`, `backup`, `backupDownloadUrl`, `rebuildHarvestWorkers`) |
+| `params` | object? | datos del job. `createUser`: `{ email, role, alias?, useExisting?, password? }`; `setPassword`: `{ uid, password }`; `publishPortal` y `unpublishPortal`: `{ payrollId }`; `backupDownloadUrl`: `{ backupId }`. `password` no queda guardado: la función lo quita del documento al tomar el job, antes de usarlo |
 | `status` | `"pending"` \| `"running"` \| `"done"` \| `"error"` | nace `pending`; la función lo pasa a `running` en una transacción antes de ejecutarlo |
 | `requestedBy` | string | uid de quien lo pidió; las reglas exigen que sea el de la sesión |
 | `requestedByEmail` | string? | |
 | `requestedAt` | ts | |
 | `startedAt`, `finishedAt` | ts? | los escribe la función |
 | `progress` | object? | avance de un job largo, mientras corre. `backup`: `{ step, total, collection, docs }`, al terminar cada colección |
-| `result` | any? | lo que devuelve el handler, si terminó bien. `backup`: `{ id, path, collectionCount, totalDocs, bytes, pruned }`; `backupDownloadUrl`: `{ url, expiresAt }` |
+| `result` | any? | lo que devuelve el handler, si terminó bien. `createUser`: `{ uid, email, role, existingAccount, passwordAssigned }`; `setPassword`: `{ uid, email }`; `backup`: `{ id, path, collectionCount, totalDocs, bytes, pruned }`; `backupDownloadUrl`: `{ url, expiresAt }` |
 | `error` | string? | mensaje, si falló |
-| `errorCode` | string? | código que la app reconoce. `createUser`: `account-exists`, `profile-exists`, `not-admin`, `invalid-email`, `invalid-role`. `backup`: `not-admin`, `no-bucket`, `storage-denied`. `backupDownloadUrl`: `not-admin`, `invalid-params`, `not-found`, `cannot-sign` |
+| `errorCode` | string? | código que la app reconoce. `createUser`: `account-exists`, `profile-exists`, `not-admin`, `invalid-email`, `invalid-role`, `invalid-password`, `admin-account`. `setPassword`: `not-admin`, `invalid-params`, `invalid-password`, `own-account`, `no-profile`, `admin-account`, `no-account`. `backup`: `not-admin`, `no-bucket`, `storage-denied`. `backupDownloadUrl`: `not-admin`, `invalid-params`, `not-found`, `cannot-sign` |
 
 ### `backups`
 Ficha de cada respaldo en JSON de la base (`functions/backup.js`). El archivo está en Cloud Storage; la ficha la escribe la función al terminarlo y se borra junto con el archivo cuando deja de estar entre los últimos 12. La Consola admin la lee y no la escribe.

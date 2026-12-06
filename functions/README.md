@@ -6,11 +6,16 @@ ejecuta y escribe el resultado en el mismo documento. La UI mira ese documento
 con un listener. La única función HTTP es `harvestLookup`, la consulta pública de
 los visores de la cosecha (abajo).
 
-Hay ocho tipos de job:
+Hay nueve tipos de job:
 
 - `ping` verifica el plomo de punta a punta (Consola admin → Ping al backend).
-- `createUser` crea una cuenta en Authentication y su perfil en `users/{uid}`
-  (Usuarios → + Nueva cuenta).
+- `createUser` crea una cuenta en Authentication y su perfil en `users/{uid}`,
+  con la contraseña que asigna el admin o una al azar (Usuarios → + Nueva
+  cuenta).
+- `setPassword` le asigna una contraseña a una cuenta con perfil que no es
+  admin y cierra sus sesiones (Usuarios → Contraseña). La contraseña viaja en
+  `params.password` y la función la quita del job al tomarlo
+  (`SECRET_PARAMS`).
 - `sendCommitmentDigest` envía ahora el correo de avisos de Cheques y pagos,
   marcado como prueba (Cheques y pagos → ⚙ Avisos → 📧 Enviar prueba).
 - `publishPortal` publica una nómina en el portal de trabajadores, o la
