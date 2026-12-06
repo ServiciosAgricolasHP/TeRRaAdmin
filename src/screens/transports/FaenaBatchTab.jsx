@@ -5,6 +5,7 @@ import { listCycles, listJobs, listSubjobs } from "../../services/jobLists";
 import { newestFirst } from "../../utils/syncedList";
 import { useToast } from "../../contexts/ToastContext";
 import { fmtCurrency } from "../../utils/format";
+import { carrierNamesOf } from "../../utils/carrierNames";
 import ScreenLoader from "../../components/ScreenLoader";
 import { attempt } from "../../utils/attempt";
 
@@ -107,8 +108,7 @@ export function FaenaBatchTab() {
       return {
         ...e,
         carrier,
-        name: carrier?.name || "(transportista eliminado)",
-        alias: carrier?.alias || "—",
+        ...carrierNamesOf(carrier),
         include: true,
         expanded: false,
       };
@@ -323,7 +323,7 @@ export function FaenaBatchTab() {
                   {it.expanded ? "▾" : "▸"}
                 </button>
                 <div className="flex-1 text-sm">
-                  <div className="font-medium">{it.alias} <span className="text-xs text-[var(--color-muted)]">· {it.name}</span></div>
+                  <div className="font-medium">{it.alias} {it.name && <span className="text-xs text-[var(--color-muted)]">· {it.name}</span>}</div>
                   <div className="text-xs text-[var(--color-muted)]">{it.trips.length} vuelta(s)</div>
                 </div>
                 <div className="font-semibold">{fmtCurrency(it.total)}</div>
