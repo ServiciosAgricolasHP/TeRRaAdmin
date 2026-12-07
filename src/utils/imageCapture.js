@@ -30,6 +30,7 @@ export const LIGHT_PALETTE = {
   "--color-danger": "#b91c1c",
   "--color-danger-soft": "#fee2e2",
   "--color-success": "#15803d",
+  "--color-success-soft": "#dcfce7",
   "--color-warning": "#b45309",
   "--color-warning-soft": "#fef3c7",
 };
