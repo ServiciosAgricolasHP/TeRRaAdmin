@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "./Modal";
 import TextField from "./TextField";
 import { ensureGroupLeaders, listGroupLeaders, workersService } from "../services";
@@ -39,6 +39,8 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   const [overrideSimilar, setOverrideSimilar] = useState(false);
   const [allowNewLeader, setAllowNewLeader] = useState(false);
   const [leaderDocs, setLeaderDocs] = useState(NO_LEADERS);
+  // El pie fijo del modal envía el formulario por su id.
+  const formId = useId();
 
   if (useValuesChanged([open, worker, isCreate], { onMount: true }) && open) {
     setError("");
@@ -224,12 +226,33 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   return (
     <Modal
       open={open}
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
       title={isCreate ? "Nuevo trabajador" : `Editar ${formatRutForDisplay(worker?.rut || worker?.id)}`}
-      size="lg"
+      size="xl"
+      busy={busy}
       dirty={dirty && !busy}
+      footer={
+        <>
+          {error && (
+            <div className="w-full rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
+              {error}
+            </div>
+          )}
+          <ModalCloseButton className="min-h-[36px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60">
+            Cancelar
+          </ModalCloseButton>
+          <button
+            type="submit"
+            form={formId}
+            disabled={busy}
+            className="min-h-[36px] rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] shadow-sm hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
+          >
+            {busy ? "Guardando…" : "Guardar"}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="space-y-5">
+      <form id={formId} onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <TextField
@@ -291,7 +314,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--color-muted)]">
               Líder de grupo
@@ -364,28 +387,6 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
         />
 
         {!isCreate && worker?.id && <EmploymentHistory key={`employment-${worker.id}`} worker={worker} />}
-
-        {error && (
-          <div className="rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
-            {error}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2">
-          <ModalCloseButton
-            disabled={busy}
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
-          >
-            Cancelar
-          </ModalCloseButton>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] shadow-sm hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
-          >
-            {busy ? "..." : "Guardar"}
-          </button>
-        </div>
       </form>
     </Modal>
   );

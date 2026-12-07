@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ConfirmDialog from "../ConfirmDialog";
 import EmploymentFormModal from "../EmploymentFormModal";
 import EndEmploymentsModal from "../EndEmploymentsModal";
+import FoldSection from "./FoldSection";
 import { useEmployers } from "../../hooks/useEmployers";
 import { usePrincipals } from "../../hooks/usePrincipals";
 import { employmentsService, listWorkerEmployments } from "../../services/employmentsService";
@@ -12,9 +13,10 @@ import { errorText } from "../../utils/errorText";
 const fmt = (iso) => (iso ? iso.split("-").reverse().join("-") : "");
 
 // Contratos y honorarios de la persona: su situación de hoy y el historial,
-// con alta, corrección, término y borrado de cada período. Al abrir la ficha
-// pone al día la lista sincronizada de períodos, que es con la que se revisa
-// que uno nuevo no se cruce.
+// con alta, corrección, término y borrado de cada período. Abre plegada, con
+// la situación de hoy como resumen. Al abrir la ficha pone al día la lista
+// sincronizada de períodos, que es con la que se revisa que uno nuevo no se
+// cruce.
 export default function EmploymentHistory({ worker }) {
   const today = localIsoDate();
   const { employers, nameOf } = useEmployers();
@@ -42,12 +44,15 @@ export default function EmploymentHistory({ worker }) {
   }, [worker.id, version]);
 
   const current = list?.find((e) => isActiveOn(e, today));
-  const btn = "rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]";
+  const btn = "min-h-[32px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]";
+  let summary = "Cargando…";
+  if (!list && error) summary = "No se pudo leer";
+  else if (list && current) summary = `${EMPLOYMENT_TYPES[current.type]?.icon} ${EMPLOYMENT_TYPES[current.type]?.label} con ${nameOf(current.employerId)} desde el ${fmt(current.startDate)}`;
+  else if (list) summary = "Sin contrato ni honorarios";
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Contrato u honorarios</h3>
+    <FoldSection title="Contrato u honorarios" summary={summary}>
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         <div className="flex gap-1.5">
           {current && (
             <button type="button" className={btn} onClick={() => setEnding(current)}>
@@ -141,6 +146,6 @@ export default function EmploymentHistory({ worker }) {
           setBusy(false);
         }}
       />
-    </div>
+    </FoldSection>
   );
 }

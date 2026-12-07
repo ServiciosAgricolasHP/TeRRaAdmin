@@ -1,4 +1,5 @@
 import TextField from "../TextField";
+import FoldSection from "./FoldSection";
 import Select from "../Select";
 import { normalizeRut } from "../../utils/rutUtils";
 import {
@@ -9,17 +10,22 @@ import {
   CASH_BANK_CODE,
   isCashBank,
   bankName,
+  accountTypeLabel,
   rutWithoutDv,
   paysToOtherPerson,
 } from "../../utils/banks";
 
 // La forma de pago de la ficha: banco o efectivo, y la cuenta. Edita `form`
-// de la ficha con `setForm`.
+// de la ficha con `setForm`. Se pliega, con la cuenta como resumen, y abre
+// desplegada.
 export default function PaymentSection({ form, setForm }) {
   const accType = Number(form.bd_accountType);
   const isCuentaRutSelected = accType === ACCOUNT_TYPE_RUT;
   const isCash = isCashBank(form.bd_bankCode);
   const payeeIsOther = paysToOtherPerson(form.rut, form.bd_paymentRut);
+  const summary = isCash
+    ? "💵 Efectivo"
+    : `🏦 ${bankName(form.bd_bankCode)} · ${accountTypeLabel(accType)} · ${form.bd_accountNumber || "sin número"}`;
 
   const switchToCash = () => {
     setForm((f) => ({
@@ -80,14 +86,20 @@ export default function PaymentSection({ form, setForm }) {
   };
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
+    <FoldSection title="Forma de pago" summary={summary} defaultOpen>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Forma de pago</h3>
+        {!isCash && isCuentaRutSelected ? (
+          <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
+            Cuenta RUT (Banco Estado)
+          </span>
+        ) : (
+          <span />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={assignCuentaRut}
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
+            className="min-h-[32px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
             title="Asignar Cuenta RUT del Banco Estado usando el RUT del trabajador"
           >
             🆔 Asignar Cuenta RUT
@@ -96,7 +108,7 @@ export default function PaymentSection({ form, setForm }) {
             <button
               type="button"
               onClick={switchToBank}
-              className={`rounded px-3 py-1 font-medium transition-colors ${
+              className={`min-h-[28px] rounded px-3 py-1 font-medium transition-colors ${
                 !isCash
                   ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]"
                   : "text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
@@ -108,7 +120,7 @@ export default function PaymentSection({ form, setForm }) {
             <button
               type="button"
               onClick={switchToCash}
-              className={`rounded px-3 py-1 font-medium transition-colors ${
+              className={`min-h-[28px] rounded px-3 py-1 font-medium transition-colors ${
                 isCash
                   ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]"
                   : "text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
@@ -136,13 +148,6 @@ export default function PaymentSection({ form, setForm }) {
         </div>
       ) : (
         <>
-          {isCuentaRutSelected && (
-            <div className="mb-3">
-              <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
-                Cuenta RUT (Banco Estado)
-              </span>
-            </div>
-          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="RUT de pago"
@@ -183,6 +188,6 @@ export default function PaymentSection({ form, setForm }) {
           </div>
         </>
       )}
-    </div>
+    </FoldSection>
   );
 }
