@@ -20,7 +20,7 @@ export function AttendanceDay({ d }) {
         onClick={() => toggleAttendance(workerRut, d, present)}
         className={`rounded-full px-3 py-1.5 text-xs font-medium ${
           present
-            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+            ? "bg-[var(--color-success-soft)] text-[var(--color-success)]"
             : "border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
         }`}
       >

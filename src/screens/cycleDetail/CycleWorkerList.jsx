@@ -92,7 +92,7 @@ export default function CycleWorkerList({ rows, days, fmtCurrency, onSelectWorke
                         </span>
                       )}
                       {row._monthly && (
-                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+                        <span className="rounded bg-[var(--color-success-soft)] px-1.5 py-0.5 text-[var(--color-success)]">
                           Mensual
                         </span>
                       )}

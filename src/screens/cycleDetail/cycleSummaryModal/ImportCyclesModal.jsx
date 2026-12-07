@@ -53,7 +53,7 @@ export function ImportCyclesModal({ open, onClose, cycles, alreadyImported, sele
                           {c.label || c.id}
                           {alreadyDone && (
                             <span
-                              className="ml-2 rounded bg-[var(--color-success-bg,#dcfce7)] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[var(--color-success,#166534)]"
+                              className="ml-2 rounded bg-[var(--color-success-soft)] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[var(--color-success)]"
                               title="Ya se importó alguna de sus labores; en el paso siguiente aparecen deshabilitadas."
                             >
                               ✓ con importaciones

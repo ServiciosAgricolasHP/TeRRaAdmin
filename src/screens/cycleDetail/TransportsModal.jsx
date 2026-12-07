@@ -112,7 +112,7 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
                               <td className="px-2 py-1.5">
                                 {c ? c.alias : "—"}
                                 {t.kind === "approach" && (
-                                  <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                                  <span className="ml-1 rounded px-1 text-[10px] border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)]">
                                     acerc.
                                   </span>
                                 )}
@@ -125,7 +125,7 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
                               <td className="px-2 py-1.5 text-right font-medium tabular-nums">{fmtCurrency(t.amount)}</td>
                               <td className="px-2 py-1.5">
                                 {isPaid ? (
-                                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                                  <span className="rounded px-1.5 py-0.5 text-[10px] bg-[var(--color-success-soft)] text-[var(--color-success)]">
                                     pagado
                                   </span>
                                 ) : (

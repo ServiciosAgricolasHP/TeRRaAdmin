@@ -73,7 +73,7 @@ export function OvertimeDayConfig() {
                       </span>
                     )}
                     {cfg.mode === "overtimeOnly" ? (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">solo HE</span>
+                      <span className="rounded px-1.5 py-0.5 bg-[var(--color-warning-soft)] text-[var(--color-warning)]">solo HE</span>
                     ) : people === 0 && (
                       <span className="text-[var(--color-muted)]">jornada normal</span>
                     )}
