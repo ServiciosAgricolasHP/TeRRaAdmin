@@ -13,6 +13,7 @@ import { personalDataOf, personalDataPatch } from "../utils/workerPersonalData";
 import PersonalDataFields from "./workerEditModal/PersonalDataFields";
 import PaymentSection from "./workerEditModal/PaymentSection";
 import EmploymentHistory from "./workerEditModal/EmploymentHistory";
+import WorkerShareModal from "./workerEditModal/WorkerShareModal";
 import {
   ACCOUNT_TYPE_RUT,
   DEFAULT_BANK_CODE,
@@ -39,11 +40,13 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   const [overrideSimilar, setOverrideSimilar] = useState(false);
   const [allowNewLeader, setAllowNewLeader] = useState(false);
   const [leaderDocs, setLeaderDocs] = useState(NO_LEADERS);
+  const [sharing, setSharing] = useState(false);
   // El pie fijo del modal envía el formulario por su id.
   const formId = useId();
 
   if (useValuesChanged([open, worker, isCreate], { onMount: true }) && open) {
     setError("");
+    setSharing(false);
     setOverrideSimilar(false);
     setAllowNewLeader(false);
     let initial;
@@ -238,6 +241,17 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
               {error}
             </div>
           )}
+          {!isCreate && worker?.id && (
+            <button
+              type="button"
+              onClick={() => setSharing(true)}
+              disabled={busy}
+              title="El nombre, el RUT, la cuenta y los QR, como imagen o texto"
+              className="mr-auto min-h-[36px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            >
+              🖼 Compartir
+            </button>
+          )}
           <ModalCloseButton className="min-h-[36px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60">
             Cancelar
           </ModalCloseButton>
@@ -388,6 +402,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
 
         {!isCreate && worker?.id && <EmploymentHistory key={`employment-${worker.id}`} worker={worker} />}
       </form>
+      {sharing && worker && <WorkerShareModal worker={worker} unsaved={dirty} onClose={() => setSharing(false)} />}
     </Modal>
   );
 }

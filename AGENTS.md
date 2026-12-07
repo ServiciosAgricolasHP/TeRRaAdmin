@@ -81,6 +81,7 @@ React 19 · Vite 7 · Tailwind CSS 4 · Firebase (Firestore + Auth) · ag-grid �
 - `jspdf` + `jspdf-autotable` también se importan lazy, solo al descargar el PDF del Informe de deudas.
 - `marked` y `minisearch` van solo en el chunk de la ayuda (`screens/Help.jsx`, cargada con `React.lazy`).
 - `firebase/storage` se carga lazy en `services/storageFiles.js`, recién al subir o ver un adjunto.
+- `qrcode-generator` se carga lazy en `utils/qrImages.js`, recién al abrir la ficha para compartir de un trabajador.
 
 ### Arquitectura
 
