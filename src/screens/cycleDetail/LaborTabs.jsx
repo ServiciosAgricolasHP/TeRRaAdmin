@@ -1,5 +1,6 @@
 import { useCycleDetail } from "./CycleDetailContext";
 import { laborTypeLabel } from "../../utils/laborTypes";
+import { NEUTRAL_CHIP, QR_CHIP } from "./laborChips";
 
 // Pestañas de las labores del ciclo, con el candado QR de cada una, y el
 // botón para agregar una labor.
@@ -19,13 +20,6 @@ export function LaborTabs() {
         const isCo = l.type === "cosecha";
         const isTr = l.type === "trato";
         const isOvertimeDay = l.type === "tratoHE";
-        const tagClass = isCo
-          ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-          : isTr
-            ? "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400"
-            : isOvertimeDay
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-              : "bg-[var(--color-surface-2)] text-[var(--color-muted)]";
         const tagIcon = isCo
           ? "🌾"
           : isTr
@@ -46,11 +40,11 @@ export function LaborTabs() {
             }`}
           >
             {l.name}
-            <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] ${tagClass}`}>{tagIcon}</span>
+            <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] ${NEUTRAL_CHIP}`}>{tagIcon}</span>
             {qrLockedLabors.has(l.id) && (
               <span
                 title={`Cosecha sincronizada desde los pesajes QR del prefijo ${qrLockedLabors.get(l.id).id}`}
-                className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-900/30 dark:text-violet-400"
+                className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] ${QR_CHIP}`}
               >
                 📱 {qrLockedLabors.get(l.id).id}
               </span>
