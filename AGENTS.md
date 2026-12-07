@@ -289,6 +289,9 @@ Se consulta con `firebase firestore:databases:get hpdatabase`.
 ### Colores
 
 - **Los colores salen de las variables del tema** (`var(--color-*)`), nunca fijos: el accent es naranja en donDiego y violeta en sheridan y aetiskPastel, así que un verde o un violeta escrito a mano se ve fuera de lugar en los otros temas.
+  - Cada tema define `accent`, `success`, `warning` y `danger`, cada uno con su versión `-soft` para fondos, además de las superficies, bordes y textos (`index.css`). Un chip va con el fondo `-soft` y el texto del mismo color; un dato que solo se etiqueta, neutro (`surface-2`, `border`, `muted`). Un color que no está se suma como variable en los seis temas, y en `LIGHT_PALETTE` si es de `:root`.
+  - Una clase de la paleta de Tailwind (`bg-amber-100`, `dark:text-violet-400`) o un hex dentro de una clase (`bg-[#fef3c7]`) hace fallar `src/themeColors.test.js`.
+  - Quedan con colores fijos, a propósito: lo impreso o exportado con estilo en línea (papel blanco: la ventana de impresión no carga el CSS de la app), `LIGHT_PALETTE` de `utils/imageCapture.js`, los colores de faena que elige la persona (`JOB_PALETTE`, la paleta del Calendario) y los gradientes de muestra del selector de colores.
 
 ### Ayuda
 
