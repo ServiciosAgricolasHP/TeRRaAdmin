@@ -326,7 +326,7 @@ export function TripsTab({ initialCarrierId = null }) {
               const expanded = expandedCarriers.has(g.carrierId) || byCarrier.length === 1;
               const carrierObj = carrierById.get(g.carrierId);
               const isOwn = carrierObj?.type === "own";
-              const bandColor = g.carrierId === "__none__" ? "var(--color-muted)" : (isOwn ? "var(--color-accent)" : "#d97706");
+              const bandColor = g.carrierId === "__none__" ? "var(--color-muted)" : (isOwn ? "var(--color-accent)" : "var(--color-warning)");
               return (
                 <div
                   key={g.carrierId}
@@ -402,7 +402,7 @@ export function TripsTab({ initialCarrierId = null }) {
                                   <span className="text-[var(--color-muted)]">Vehículo: </span>
                                   {t.vehicleAlias || "—"}
                                   {t.kind === "approach" && (
-                                    <span className="ml-1 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                                    <span className="ml-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-muted)]">
                                       acercamiento
                                     </span>
                                   )}
