@@ -27,7 +27,7 @@ export function JobCardBody({ job, cardColor, colorValue, onColorChange, subjobC
               <span
                 aria-hidden
                 className="inline-block h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: cyclesCount > 0 ? "#16a34a" : "var(--color-muted)" }}
+                style={{ backgroundColor: cyclesCount > 0 ? "var(--color-success)" : "var(--color-muted)" }}
                 title={cyclesCount > 0 ? "Activa" : "Sin ciclos"}
               />
               {asTitle ? (

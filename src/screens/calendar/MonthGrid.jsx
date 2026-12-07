@@ -47,7 +47,7 @@ export function MonthGrid({ year, month, dayIndex, loading, onCellClick, onBarCl
                   isToday
                     ? "font-semibold text-[var(--color-accent)]"
                     : isWeekendDate(c.date)
-                      ? "font-medium text-[#dc2626]"
+                      ? "font-medium text-[var(--color-danger)]"
                       : "text-[var(--color-muted)]"
                 }`}
               >

@@ -33,7 +33,7 @@ export function DayExpandedModal({ date, subjobsOfDay, subjobById, jobById, onCl
       >
         <header className="flex shrink-0 items-baseline justify-between border-b border-[var(--color-border)] px-5 py-3">
           <div>
-            <h2 className={`text-lg font-semibold ${isWeekendDate(date) ? "text-[#dc2626]" : ""}`}>
+            <h2 className={`text-lg font-semibold ${isWeekendDate(date) ? "text-[var(--color-danger)]" : ""}`}>
               {humanDate(date)}
             </h2>
             <p className="text-xs text-[var(--color-muted)]">
