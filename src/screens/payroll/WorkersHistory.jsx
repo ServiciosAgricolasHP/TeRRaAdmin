@@ -385,8 +385,8 @@ function WorkersList({ workers, search, onSelect }) {
             </div>
             {(w.totalAdvance > 0 || w.totalBonus > 0) && (
               <div className="text-[10px] text-[var(--color-muted)] tabular-nums">
-                {w.totalAdvance > 0 && <span className="text-amber-600 dark:text-amber-400">−{fmtCurrency(w.totalAdvance)} </span>}
-                {w.totalBonus > 0 && <span className="text-emerald-600 dark:text-emerald-400">+{fmtCurrency(w.totalBonus)}</span>}
+                {w.totalAdvance > 0 && <span className="text-[var(--color-warning)]">−{fmtCurrency(w.totalAdvance)} </span>}
+                {w.totalBonus > 0 && <span className="text-[var(--color-success)]">+{fmtCurrency(w.totalBonus)}</span>}
               </div>
             )}
           </div>

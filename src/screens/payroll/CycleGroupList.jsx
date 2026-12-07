@@ -162,7 +162,7 @@ export function CycleGroupList({
                           </div>
                           {note && <div className="mt-0.5 text-xs text-[var(--color-muted)]">{note}</div>}
                           {isSelected && labors.length > 0 && !allLaborsOn && (
-                            <div className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                            <div className="mt-0.5 text-xs text-[var(--color-warning)]">
                               {noneOn
                                 ? part ? "⚠ Sin labores seleccionadas — sale de la nómina" : "⚠ Sin labores seleccionadas — no entra a la vista previa"
                                 : `Pagar ${selectedLabors.size} de ${labors.length} labores`}

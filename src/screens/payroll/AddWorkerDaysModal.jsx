@@ -270,7 +270,7 @@ export function AddWorkerDaysModal({
                     ? "Entra a la nómina"
                     : `Bruto ${fmtCurrency(preview.oldGross)} → ${fmtCurrency(preview.newGross)}`}
                   {preview.anticipos > 0 && (
-                    <> · <span style={{ color: "#b45309" }}>anticipos −{fmtCurrency(preview.anticipos)}</span></>
+                    <> · <span style={{ color: "var(--color-warning)" }}>anticipos −{fmtCurrency(preview.anticipos)}</span></>
                   )}
                   {preview.bonos > 0 && <> · bonos +{fmtCurrency(preview.bonos)}</>}
                   {" · a pagar "}
