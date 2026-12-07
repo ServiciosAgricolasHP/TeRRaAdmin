@@ -1,6 +1,7 @@
 import { fmtCurrency } from "../../utils/format";
 import { containerLabel, tratoTypeLabel } from "../../utils/cosechaCombos";
 import { useCycleDetail } from "./CycleDetailContext";
+import { NEUTRAL_CHIP, QR_CHIP } from "./laborChips";
 
 // Métricas del ciclo, plegables: una tarjeta por labor con su total y lo que
 // produjo, el transporte y el total del ciclo.
@@ -50,15 +51,6 @@ export function LaborMetrics() {
           const overtimeMetrics = overtimeDayMetricsByLabor[l.id];
           const floorMetrics = floorMetricsByLabor[l.id] || { count: 0, amount: 0 };
           const tag = isCo ? "cosecha" : isTr ? "trato" : isEt ? "por etapas" : isOvertimeDay ? "jornadas+HE" : l.type === "main" ? "al día" : l.type;
-          const tagClass = isCo
-            ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-            : isTr
-              ? "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400"
-              : isEt
-                ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400"
-                : isOvertimeDay
-                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                  : "bg-[var(--color-surface-2)]";
           return (
             <button
               type="button"
@@ -74,12 +66,12 @@ export function LaborMetrics() {
                   {qrLockedLabors.has(l.id) && (
                     <span
                       title={`Cosecha sincronizada desde los pesajes QR del prefijo ${qrLockedLabors.get(l.id).id}`}
-                      className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-900/30 dark:text-violet-400"
+                      className={`rounded px-1.5 py-0.5 text-[10px] ${QR_CHIP}`}
                     >
                       📱 {qrLockedLabors.get(l.id).id}
                     </span>
                   )}
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] ${tagClass}`}>{tag}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] ${NEUTRAL_CHIP}`}>{tag}</span>
                 </span>
               </div>
               <div className="mt-1 text-lg font-semibold tabular-nums">{fmtCurrency(totalAmt)}</div>
@@ -189,7 +181,7 @@ export function LaborMetrics() {
           >
             <div className="flex items-center justify-between text-xs text-[var(--color-muted)]">
               <span>Transporte</span>
-              <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-900/30 dark:text-violet-400">🚐 transp.</span>
+              <span className={`rounded px-1.5 py-0.5 text-[10px] ${NEUTRAL_CHIP}`}>🚐 transp.</span>
             </div>
             <div className="mt-1 text-lg font-semibold tabular-nums">{fmtCurrency(transportTotal)}</div>
             <div className="mt-0.5 text-[11px] text-[var(--color-muted)] tabular-nums">

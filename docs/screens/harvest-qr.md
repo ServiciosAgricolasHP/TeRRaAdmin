@@ -32,7 +32,7 @@
 
 ## Candado en la grilla del ciclo
 
-- Una labor apuntada por un prefijo QR activo se marca en `CycleDetail` con un chip **📱 \<PREFIJO\>** (en las tarjetas y en la barra de pestañas) y sus **celdas de producción quedan de solo lectura**, con un aviso arriba de la grilla.
+- Una labor apuntada por un prefijo QR activo se marca en `CycleDetail` con un chip **📱 \<PREFIJO\>** (en las tarjetas y en la barra de pestañas, con el accent del tema) y sus **celdas de producción quedan de solo lectura**, con un aviso arriba de la grilla.
 - El motivo no es de permisos: la sincronización hace `upsert` sobre el mismo docId, así que **pisa `qty` y `amount`**. Lo que se tipee a mano no queda compitiendo con el scan — desaparece en la próxima corrida sin dejar rastro. Bloquear es más honesto que advertir.
 - El **piso sigue editable**: es un bono manual, vive en un workday aparte (`comboKey: "_piso"`) y la sincronización no lo toca.
 - **📥 Importar cosecha** (la cosecha que entrega la empresa, ver `docs/screens/cycle-detail.md`) queda apagado en una labor sincronizada: son dos caminos aparte y no escriben en la misma labor.
