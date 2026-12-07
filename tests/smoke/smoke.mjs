@@ -116,6 +116,12 @@ const FLOWS = [
       const form = modal(page, /^Editar /);
       await form.waitFor();
       await page.waitForTimeout(800);
+      // La ficha para compartir, con la cuenta y el QR de Ana.
+      await form.getByRole("button", { name: "🖼 Compartir" }).click();
+      const share = modal(page, "Ficha para compartir");
+      await share.getByText("Datos para transferencia").waitFor();
+      await share.getByRole("img", { name: /^QR / }).first().waitFor();
+      await closeTop(page, share);
       await closeTop(page, form);
       await seen(page.getByTitle("Ver resumen del trabajador")).click();
       const summary = modal(page, /^📊 Resumen — /);

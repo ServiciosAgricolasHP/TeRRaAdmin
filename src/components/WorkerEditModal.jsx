@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "./Modal";
 import TextField from "./TextField";
-import Select from "./Select";
 import { ensureGroupLeaders, listGroupLeaders, workersService } from "../services";
 import { enabledLeaderNames } from "../utils/groupLeaders";
 import { normalizeLeader } from "../utils/payroll";
@@ -12,15 +11,14 @@ import { findSimilarWorkers } from "../utils/similarity";
 import { hasChanges } from "../utils/formChanges";
 import { personalDataOf, personalDataPatch } from "../utils/workerPersonalData";
 import PersonalDataFields from "./workerEditModal/PersonalDataFields";
+import PaymentSection from "./workerEditModal/PaymentSection";
 import EmploymentHistory from "./workerEditModal/EmploymentHistory";
+import WorkerShareModal from "./workerEditModal/WorkerShareModal";
 import {
-  BANKS,
-  ACCOUNT_TYPES,
   ACCOUNT_TYPE_RUT,
   DEFAULT_BANK_CODE,
   CASH_BANK_CODE,
   isCashBank,
-  bankName,
   rutWithoutDv,
   paysToOtherPerson,
 } from "../utils/banks";
@@ -42,9 +40,13 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   const [overrideSimilar, setOverrideSimilar] = useState(false);
   const [allowNewLeader, setAllowNewLeader] = useState(false);
   const [leaderDocs, setLeaderDocs] = useState(NO_LEADERS);
+  const [sharing, setSharing] = useState(false);
+  // El pie fijo del modal envía el formulario por su id.
+  const formId = useId();
 
   if (useValuesChanged([open, worker, isCreate], { onMount: true }) && open) {
     setError("");
+    setSharing(false);
     setOverrideSimilar(false);
     setAllowNewLeader(false);
     let initial;
@@ -117,68 +119,8 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   if (!form) return <Modal open={open} onClose={onClose} title="..." />;
 
   const accType = Number(form.bd_accountType);
-  const isCuentaRutSelected = accType === ACCOUNT_TYPE_RUT;
   const isCash = isCashBank(form.bd_bankCode);
-  const payeeIsOther = paysToOtherPerson(form.rut, form.bd_paymentRut);
   const qrCodes = (worker?.idQr || []).map((c) => String(c || "").trim()).filter(Boolean);
-
-  const switchToCash = () => {
-    setForm((f) => ({
-      ...f,
-      // Guarda los datos bancarios previos para volver a ellos con un click.
-      bd_prevBankCode: isCashBank(f.bd_bankCode) ? (f.bd_prevBankCode || DEFAULT_BANK_CODE) : f.bd_bankCode,
-      bd_prevAccountType: isCashBank(f.bd_bankCode) ? (f.bd_prevAccountType ?? ACCOUNT_TYPE_RUT) : f.bd_accountType,
-      bd_prevAccountNumber: isCashBank(f.bd_bankCode) ? (f.bd_prevAccountNumber ?? "") : f.bd_accountNumber,
-      bd_bankCode: CASH_BANK_CODE,
-    }));
-  };
-
-  const switchToBank = () => {
-    setForm((f) => ({
-      ...f,
-      bd_bankCode: f.bd_prevBankCode || DEFAULT_BANK_CODE,
-      bd_accountType: f.bd_prevAccountType != null ? Number(f.bd_prevAccountType) : ACCOUNT_TYPE_RUT,
-      bd_accountNumber: f.bd_prevAccountNumber || rutWithoutDv(f.bd_paymentRut || f.rut),
-    }));
-  };
-
-  // Asigna Cuenta RUT de Banco Estado en un click: RUT de pago = RUT del
-  // trabajador y número = RUT sin DV. Si estaba en efectivo, vuelve a banco.
-  // La cuenta pasa a ser del trabajador, así que se borra el titular.
-  const assignCuentaRut = () => {
-    setForm((f) => {
-      const rut = normalizeRut(f.rut);
-      return {
-        ...f,
-        bd_paymentRut: rut,
-        paymentName: "",
-        bd_accountNumber: rutWithoutDv(rut),
-        bd_accountType: ACCOUNT_TYPE_RUT,
-        bd_bankCode: DEFAULT_BANK_CODE,
-      };
-    });
-  };
-
-  const onAccountTypeChange = (v) => {
-    const t = Number(v);
-    setForm((f) => {
-      const next = { ...f, bd_accountType: t };
-      if (t === ACCOUNT_TYPE_RUT) {
-        next.bd_bankCode = DEFAULT_BANK_CODE;
-        next.bd_accountNumber = rutWithoutDv(f.bd_paymentRut || form.rut);
-      }
-      return next;
-    });
-  };
-
-  const onPaymentRutChange = (v) => {
-    setForm((f) => {
-      const norm = normalizeRut(v);
-      const next = { ...f, bd_paymentRut: norm };
-      if (Number(f.bd_accountType) === ACCOUNT_TYPE_RUT) next.bd_accountNumber = rutWithoutDv(norm);
-      return next;
-    });
-  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -287,12 +229,44 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   return (
     <Modal
       open={open}
-      onClose={() => !busy && onClose()}
+      onClose={onClose}
       title={isCreate ? "Nuevo trabajador" : `Editar ${formatRutForDisplay(worker?.rut || worker?.id)}`}
-      size="lg"
+      size="xl"
+      busy={busy}
       dirty={dirty && !busy}
+      footer={
+        <>
+          {error && (
+            <div className="w-full rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
+              {error}
+            </div>
+          )}
+          {!isCreate && worker?.id && (
+            <button
+              type="button"
+              onClick={() => setSharing(true)}
+              disabled={busy}
+              title="El nombre, el RUT, la cuenta y los QR, como imagen o texto"
+              className="mr-auto min-h-[36px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            >
+              🖼 Compartir
+            </button>
+          )}
+          <ModalCloseButton className="min-h-[36px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60">
+            Cancelar
+          </ModalCloseButton>
+          <button
+            type="submit"
+            form={formId}
+            disabled={busy}
+            className="min-h-[36px] rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] shadow-sm hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
+          >
+            {busy ? "Guardando…" : "Guardar"}
+          </button>
+        </>
+      }
     >
-      <form onSubmit={submit} className="space-y-5">
+      <form id={formId} onSubmit={submit} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <TextField
@@ -354,7 +328,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--color-muted)]">
               Líder de grupo
@@ -418,110 +392,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
           />
         </div>
 
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Forma de pago</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={assignCuentaRut}
-                className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
-                title="Asignar Cuenta RUT del Banco Estado usando el RUT del trabajador"
-              >
-                🆔 Asignar Cuenta RUT
-              </button>
-              <div className="flex gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={switchToBank}
-                  className={`rounded px-3 py-1 font-medium transition-colors ${
-                    !isCash
-                      ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]"
-                      : "text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
-                  }`}
-                  title="Pago por transferencia"
-                >
-                  🏦 Banco
-                </button>
-                <button
-                  type="button"
-                  onClick={switchToCash}
-                  className={`rounded px-3 py-1 font-medium transition-colors ${
-                    isCash
-                      ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]"
-                      : "text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
-                  }`}
-                  title="Pago en efectivo"
-                >
-                  💵 Efectivo
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {isCash ? (
-            <div className="space-y-3">
-              <div className="rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-xs text-[var(--color-accent)]">
-                💵 Este trabajador cobra en efectivo. No se envía a la nómina del banco, así que no lleva RUT de pago ni titular.
-              </div>
-              {(form.bd_prevBankCode || form.bd_prevAccountNumber) && (
-                <p className="text-[10px] text-[var(--color-muted)]">
-                  Datos bancarios guardados (se restauran si vuelves a Banco):
-                  {form.bd_prevBankCode && ` ${bankName(form.bd_prevBankCode)}`}
-                  {form.bd_prevAccountNumber && ` · ${form.bd_prevAccountNumber}`}
-                </p>
-              )}
-            </div>
-          ) : (
-            <>
-              {isCuentaRutSelected && (
-                <div className="mb-3">
-                  <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
-                    Cuenta RUT (Banco Estado)
-                  </span>
-                </div>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  label="RUT de pago"
-                  required
-                  value={form.bd_paymentRut}
-                  onChange={onPaymentRutChange}
-                  placeholder="Puede diferir del trabajador"
-                />
-                <TextField
-                  label="Nombre del titular"
-                  required={payeeIsOther}
-                  value={form.paymentName}
-                  onChange={(v) => setForm((f) => ({ ...f, paymentName: v }))}
-                  placeholder={payeeIsOther ? "La cuenta es de otra persona" : "Opcional: la cuenta es del trabajador"}
-                />
-                <Select
-                  label="Tipo de cuenta"
-                  required
-                  value={String(form.bd_accountType)}
-                  onChange={onAccountTypeChange}
-                  options={ACCOUNT_TYPES.map((t) => ({ value: String(t.value), label: t.label }))}
-                  placeholder="Selecciona"
-                />
-                <TextField
-                  label="Número de cuenta"
-                  required
-                  value={form.bd_accountNumber}
-                  onChange={(v) => setForm((f) => ({ ...f, bd_accountNumber: v }))}
-                />
-                <Select
-                  label="Banco"
-                  required
-                  value={form.bd_bankCode}
-                  onChange={(v) => setForm((f) => ({ ...f, bd_bankCode: v }))}
-                  options={BANKS.filter((b) => b.code !== CASH_BANK_CODE).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
-                  placeholder="Selecciona"
-                />
-              </div>
-            </>
-          )}
-        </div>
+        <PaymentSection form={form} setForm={setForm} />
 
         <PersonalDataFields
           key={`personal-${worker?.id || "new"}`}
@@ -530,29 +401,8 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
         />
 
         {!isCreate && worker?.id && <EmploymentHistory key={`employment-${worker.id}`} worker={worker} />}
-
-        {error && (
-          <div className="rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
-            {error}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2">
-          <ModalCloseButton
-            disabled={busy}
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2 text-sm hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
-          >
-            Cancelar
-          </ModalCloseButton>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] shadow-sm hover:bg-[var(--color-accent-hover)] disabled:opacity-60"
-          >
-            {busy ? "..." : "Guardar"}
-          </button>
-        </div>
       </form>
+      {sharing && worker && <WorkerShareModal worker={worker} unsaved={dirty} onClose={() => setSharing(false)} />}
     </Modal>
   );
 }
