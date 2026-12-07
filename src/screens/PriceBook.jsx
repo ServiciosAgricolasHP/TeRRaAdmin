@@ -228,7 +228,7 @@ export default function PriceBook() {
                                         <span className="tabular-nums">{fmtCurrency(p.payPrice)} pagado</span>
                                         {" / "}
                                         <span className="tabular-nums">{fmtCurrency(p.chargePrice)} cobrado</span>{" "}
-                                        <span className={`tabular-nums ${margin < 0 ? "text-[var(--color-danger)]" : "text-[var(--color-success,#16a34a)]"}`}>
+                                        <span className={`tabular-nums ${margin < 0 ? "text-[var(--color-danger)]" : "text-[var(--color-success)]"}`}>
                                           ({fmtCurrency(margin)})
                                         </span>
                                       </div>
@@ -237,7 +237,7 @@ export default function PriceBook() {
                                           ⏱ Horas extra: <span className="tabular-nums">{fmtCurrency(p.overtimePayPrice)} pagado</span>
                                           {" / "}
                                           <span className="tabular-nums">{fmtCurrency(p.overtimeChargePrice)} cobrado</span>{" "}
-                                          <span className={`tabular-nums ${heMargin < 0 ? "text-[var(--color-danger)]" : "text-[var(--color-success,#16a34a)]"}`}>
+                                          <span className={`tabular-nums ${heMargin < 0 ? "text-[var(--color-danger)]" : "text-[var(--color-success)]"}`}>
                                             ({fmtCurrency(heMargin)})
                                           </span>
                                         </div>
@@ -270,7 +270,7 @@ export default function PriceBook() {
                                 </button>
                                 <button
                                   onClick={() => setConfirmDelete(e)}
-                                  className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]"
+                                  className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
                                 >
                                   ✕
                                 </button>

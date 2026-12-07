@@ -260,7 +260,7 @@ export function WeightsExplorer({ prefixes, jobById }) {
           {missingIndex && prefixFilter ? (
             <span
               title="Falta el índice compuesto (prefix, dateKey) en Firestore"
-              className="text-xs text-[var(--color-warning,#d97706)]"
+              className="text-xs text-[var(--color-warning)]"
             >
               ⚠ filtro en memoria
             </span>

@@ -52,9 +52,9 @@ function healthOf(prefix, cyclesById) {
 }
 
 const HEALTH_STYLES = {
-  green: "border-[var(--color-success,#16a34a)] text-[var(--color-success,#16a34a)] bg-[var(--color-success-soft,rgba(22,163,74,0.12))]",
-  yellow: "border-[var(--color-warning,#d97706)] text-[var(--color-warning,#d97706)] bg-[var(--color-warning-soft,rgba(217,119,6,0.12))]",
-  red: "border-[var(--color-danger,#dc2626)] text-[var(--color-danger,#dc2626)] bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]",
+  green: "border-[var(--color-success)] text-[var(--color-success)] bg-[var(--color-success-soft)]",
+  yellow: "border-[var(--color-warning)] text-[var(--color-warning)] bg-[var(--color-warning-soft)]",
+  red: "border-[var(--color-danger)] text-[var(--color-danger)] bg-[var(--color-danger-soft)]",
 };
 
 export default function HarvestQr() {
@@ -262,7 +262,7 @@ export default function HarvestQr() {
                           </button>
                           <button
                             onClick={() => setConfirmDelete(p)}
-                            className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]"
+                            className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
                           >
                             ✕
                           </button>

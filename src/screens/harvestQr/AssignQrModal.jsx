@@ -75,7 +75,7 @@ export function AssignQrModal({ code: initialCode, from, workers, busy, onClose,
           </span>
         </label>
         {releasing.length > 0 && (
-          <p className="rounded-md border border-[var(--color-warning,#d97706)] bg-[var(--color-warning-soft,rgba(217,119,6,0.12))] p-2 text-xs text-[var(--color-warning,#d97706)]">
+          <p className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-2 text-xs text-[var(--color-warning)]">
             {worker.name || worker.id} ya tiene <span className="font-mono">{releasing.join(", ")}</span> de esta
             cosecha. Se lleva un QR por cosecha, así que al asignarle{" "}
             <span className="font-mono">{code.trim().toUpperCase()}</span> {releasing.length > 1 ? "esos vuelven" : "ese vuelve"} al pozo.

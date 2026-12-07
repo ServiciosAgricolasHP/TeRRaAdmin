@@ -252,7 +252,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
           <button
             onClick={() => setClearing({ scope: "all", codes: view.groups.flatMap((g) => g.items.map((i) => i.code)) })}
             disabled={view.total === 0}
-            className="rounded-md border border-[var(--color-danger)] px-3 py-1.5 text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))] disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md border border-[var(--color-danger)] px-3 py-1.5 text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             Limpiar todos
           </button>
@@ -271,13 +271,13 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
       </div>
 
       {view.duplicated.length > 0 && (
-        <p className="rounded-md border border-[var(--color-warning,#d97706)] bg-[var(--color-warning-soft,rgba(217,119,6,0.12))] p-2 text-xs text-[var(--color-warning,#d97706)]">
+        <p className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-2 text-xs text-[var(--color-warning)]">
           ⚠ {view.duplicated.length} código(s) asignados a más de un trabajador: {view.duplicated.join(", ")}. El escáner los va a atribuir al primero que encuentre.
         </p>
       )}
 
       {view.multi.length > 0 && (
-        <div className="rounded-md border border-[var(--color-warning,#d97706)] bg-[var(--color-warning-soft,rgba(217,119,6,0.12))] p-2 text-xs text-[var(--color-warning,#d97706)]">
+        <div className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-2 text-xs text-[var(--color-warning)]">
           ⚠ {view.multi.length} trabajador(es) con más de un QR de la misma cosecha. Reasignarles cualquiera de los dos deja solo ese:
           <ul className="mt-1 space-y-0.5">
             {view.multi.map((m) => (
@@ -302,7 +302,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
                 <span className="font-mono font-semibold">{g.id}</span>
                 {g.label && <span className="truncate text-xs text-[var(--color-muted)]">{g.label}</span>}
                 {!g.known && (
-                  <span className="rounded-full border border-[var(--color-warning,#d97706)] px-2 py-0.5 text-[11px] text-[var(--color-warning,#d97706)]">
+                  <span className="rounded-full border border-[var(--color-warning)] px-2 py-0.5 text-[11px] text-[var(--color-warning)]">
                     sin prefijo configurado
                   </span>
                 )}
@@ -310,7 +310,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
               </button>
               <button
                 onClick={() => setClearing({ scope: "prefix", prefixId: g.id, codes: g.items.map((i) => i.code) })}
-                className={`${TAP} rounded-md border border-[var(--color-border)] px-2.5 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]`}
+                className={`${TAP} rounded-md border border-[var(--color-border)] px-2.5 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]`}
               >
                 Limpiar {g.id}
               </button>
@@ -331,7 +331,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
                       <tr key={`${it.code}__${it.worker.id}`}>
                         <td className="px-3 py-2 font-mono">
                           {it.code}
-                          {view.dupSet.has(it.code) && <span className="ml-1 text-[var(--color-warning,#d97706)]">⚠</span>}
+                          {view.dupSet.has(it.code) && <span className="ml-1 text-[var(--color-warning)]">⚠</span>}
                         </td>
                         <td className="px-3 py-2">
                           <div>{it.worker.name || it.worker.id}</div>
@@ -348,7 +348,7 @@ export function QrManager({ prefixes, onPrefixesChanged }) {
                             <button
                               onClick={() => unassign(it.code, it.worker)}
                               disabled={busy}
-                              className={`${TAP} rounded-md border border-[var(--color-border)] px-2.5 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))] disabled:opacity-40`}
+                              className={`${TAP} rounded-md border border-[var(--color-border)] px-2.5 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)] disabled:opacity-40`}
                             >
                               Quitar
                             </button>
