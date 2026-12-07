@@ -28,17 +28,17 @@ export default function SessionCard({ session, open, onToggle }) {
               {session.count} acc.
             </span>
             {session.byAction.create > 0 && (
-              <span className="rounded bg-[#dcfce7] px-1.5 py-0.5 text-[#166534]">
+              <span className="rounded bg-[var(--color-success-soft)] px-1.5 py-0.5 text-[var(--color-success)]">
                 +{session.byAction.create}
               </span>
             )}
             {session.byAction.update > 0 && (
-              <span className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[#92400e]">
+              <span className="rounded bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[var(--color-warning)]">
                 ✎{session.byAction.update}
               </span>
             )}
             {session.byAction.delete > 0 && (
-              <span className="rounded bg-[#fee2e2] px-1.5 py-0.5 text-[#b91c1c]">
+              <span className="rounded bg-[var(--color-danger-soft)] px-1.5 py-0.5 text-[var(--color-danger)]">
                 −{session.byAction.delete}
               </span>
             )}
