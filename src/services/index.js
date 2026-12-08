@@ -111,6 +111,12 @@ export const costCentersService = createService("costCenter", "costCenters");
 // muestran dentro de la vista de un centro de costo en Billing.jsx.
 export const informalExpensesService = createService("informalExpense", "informalExpenses");
 
+// Facturas informales: lo que se le cobra a un cliente sin un documento del
+// SII. No son dteDocuments ni entran en los libros, el IVA o la Proyección;
+// se cobran en la pestaña Pendientes de Facturación. Ver
+// `listInformalInvoices` en informalInvoicesList.js.
+export const informalInvoicesService = createAdditiveService("informalInvoice", "informalInvoices");
+
 // Grupos de labores entre ciclos, dentro de una subfaena (puede haber varios
 // por subfaena: Poda, Riego, etc.). `cycle.labors[].laborGroupId` apunta acá
 // sin reemplazar el id local de la labor: workdays y nómina usan

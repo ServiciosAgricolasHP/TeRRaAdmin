@@ -13,7 +13,7 @@ const LOG_ENTITIES = [
   "workday", "worker", "cycle", "faena", "subfaena", "advance", "payroll",
   "payrollSnapshot", "payrollConfig", "transport", "transportPayment", "transportPayroll",
   "carrier", "catalog", "qrPrefix", "harvestWeight", "dteDocument", "company",
-  "costCenter", "informalExpense", "priceBookEntry", "priceBookConfig",
+  "costCenter", "informalExpense", "informalInvoice", "priceBookEntry", "priceBookConfig",
   "contactCard", "phoneContact", "interestLink", "groupLeader", "laborGroup", "indicator",
   "commitment", "commitmentSeries", "commitmentConfig", "portalMeta",
   "employment", "employer", "feeList", "contributionList", "employmentConfig",

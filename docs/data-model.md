@@ -485,6 +485,26 @@ Gastos sin respaldo tributario (sin factura/boleta, o con boleta nunca ingresada
 | `amount` | number | |
 | `detail` | string | |
 
+### `informalInvoices`
+Una factura informal: lo que se le cobra a un cliente sin un documento del SII. **No son `dteDocuments`**: no entran en los libros de compra y venta, el IVA, el Resumen ni la Proyección. Se cobran en la pestaña ⏳ Pendientes de Facturación, en su propia sección. La copia que comparten Facturación y el resumen del ciclo es una lista sincronizada (`listInformalInvoices`, `services/informalInvoicesList.js`).
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` (docId) | string | autoId |
+| `companyId` | ref→`companies` | la empresa que cobra, elegida a mano en el formulario |
+| `jobId` | ref→`faenas` | obligatoria |
+| `subjobId` | ref→`subfaenas` \| null | |
+| `cycleId` | ref→`cycles` \| null | el ciclo del cobro; el resumen del ciclo en modo Cobrar lo trae y abre la del ciclo si ya tiene una (sin contar las anuladas) |
+| `clientRut` | string | el RUT del cliente sin puntos (`"76123456-0"`), o vacío. El formulario lo sugiere desde la contraparte de la subfaena o de la faena |
+| `clientName` | string | el nombre o la razón social del cliente, tal cual; sin contraparte, el formulario sugiere el dueño de la faena. Lleva al menos el nombre o el RUT |
+| `date` | string (YYYY-MM-DD) | |
+| `amount` | number | CLP, siempre **sin IVA** |
+| `detail` | string | lo que se cobra (`unshout`) |
+| `paymentStatus` | `"unpaid"` \| `"paid"` \| `"cancelled"` | como en una factura. Sigue a los abonos (`informalStatusAfter`, `utils/informalInvoices.js`): los que cubren el monto la dejan pagada, y una pagada por sus abonos vuelve a no pagada si dejan de cubrirlo |
+| `paymentStatusSetAt`, `paymentStatusSetBy` | ts, string | al cambiar el estado |
+| `payments` | `{ id, date, kind, amount, notes, recordedAt }[]` | los abonos; `kind` es `"abono"` o `"total"`. Su suma no supera `amount` |
+| `amountPaid` | number | la suma de `payments`, guardada |
+| `createdAt/By`, `updatedAt/By` | ts, string | toda escritura pone `updatedAt` |
+
 ### `commitments`
 Un vencimiento de la pantalla **Cheques y pagos**: un cheque emitido o recibido, un pago comprometido, una cuota de crédito o un mes de un pago recurrente. De acá sale el correo diario de avisos (`functions/commitments.js`).
 | Campo | Tipo | Notas |
@@ -922,6 +942,9 @@ erDiagram
     TRANSPORT_PAYROLLS ||--o{ TRANSPORT_PAYMENTS : "agrupa (payrollId)"
     COMPANIES ||--o{ DTE_DOCUMENTS : "tiene (companyId)"
     COST_CENTERS ||--o{ INFORMAL_EXPENSES : "agrupa (costCenterId)"
+    COMPANIES ||--o{ INFORMAL_INVOICES : "cobra (companyId)"
+    FAENAS ||--o{ INFORMAL_INVOICES : "se cobra (jobId)"
+    CYCLES ||--o{ INFORMAL_INVOICES : "se cobra (cycleId)"
     COMMITMENT_SERIES ||--o{ COMMITMENTS : "genera (seriesId)"
     COMPANIES ||--o{ COMMITMENTS : "cuenta (companyId)"
     QR_PREFIXES ||--o{ HARVEST_WEIGHTS : "origina (prefix)"
@@ -1038,6 +1061,19 @@ erDiagram
         number amount
         string detail
     }
+    INFORMAL_INVOICES {
+        string id PK
+        string companyId FK
+        string jobId FK
+        string subjobId FK
+        string cycleId FK
+        string clientRut
+        string clientName
+        string date
+        number amount
+        string paymentStatus
+        number amountPaid
+    }
     QR_PREFIXES {
         string id PK "el prefijo"
         string faenaId FK
@@ -1111,6 +1147,7 @@ erDiagram
 - **advance.amountPaid ↔ advance.payments[]**: `amountPaid` es la suma de `payments[]` y el `status` se deriva de comparar contra `amount`. Revertir una nómina filtra de `payments[]` las entradas de esa nómina y recalcula ambos — por eso el array no queda ordenado por fecha.
 - **qrPrefix → harvestWeights → workdays**: los pesajes los escribe una app externa contra un prefijo de QR; el prefijo dice a qué (ciclo, labor) sincronizarlos. La sincronización agrupa por (trabajador, día, combo), sin los pesajes anulados, y escribe/actualiza `workdays`; borra las jornadas que escribió en el rango y quedaron sin pesajes, salvo las ya liquidadas — flujo de una sola dirección. La app admin escribe `harvestWeights` solo por la vía manual de Cosecha QR → Pesajes, que no dispara la sincronización: queda a cargo del operador.
 - **costCenter → informalExpenses**: gastos sin respaldo tributario, deliberadamente separados de `dteDocuments` para no contaminar la data fiscal.
+- **company + faena → informalInvoices**: cobros sin documento del SII, separados de `dteDocuments` por lo mismo. Cuelgan de una empresa y de una faena, y opcionalmente de una subfaena y un ciclo.
 - **company → dteDocuments** (`companyId`): los DTE cuelgan de una empresa. El docId es **determinístico** (no autoId) → reimportar el mismo período es idempotente; el "replace por período" borra huérfanos y preserva `paymentStatus`/`payments` existentes.
 - **commitmentSeries → commitments** (`seriesId`): un crédito crea todas sus cuotas de una; un recurrente se extiende día a día desde `generatedUntil`. Cada vencimiento se marca pagado o anulado por separado.
 - **employments + workdays → feeLists / contributionLists**: una lista de honorarios o de imposiciones se arma con los días trabajados (jornadas del rango, por faena) de quienes estaban a honorarios con el empleador, y queda como copia: cambiar después las jornadas o la ficha no la toca.

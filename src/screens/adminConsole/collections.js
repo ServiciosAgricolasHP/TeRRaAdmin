@@ -40,6 +40,7 @@ export const MAIN_COLLECTIONS = [
   { id: "companies", group: "Facturación", label: "Empresas", note: "" },
   { id: "costCenters", group: "Facturación", label: "Centros de costo", note: "" },
   { id: "informalExpenses", group: "Facturación", label: "Gastos informales", note: "" },
+  { id: "informalInvoices", group: "Facturación", label: "Facturas informales", note: "cobros sin documento del SII" },
   // Cheques y pagos
   { id: "commitments", group: "Cheques y pagos", label: "Vencimientos", note: "cheques, cuotas y pagos comprometidos" },
   { id: "commitmentSeries", group: "Cheques y pagos", label: "Créditos y pagos recurrentes", note: "las series que generan vencimientos" },

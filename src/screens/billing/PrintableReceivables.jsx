@@ -3,19 +3,49 @@ import { formatRutForDisplay } from "../../utils/rutUtils";
 import { fmtCurrency } from "../../utils/format";
 import { formatPeriodPretty, todayIso } from "./docs";
 import { pCellH, pCell } from "./printStyles";
-import { companyBreakdown, docTypeLabel, monthLabel, statusLabel } from "./receivablesLabels";
+import { companyBreakdown, docTypeLabel, informalCountLabel, informalStatusLabel, monthLabel, statusLabel } from "./receivablesLabels";
 
 const num = { ...pCell, textAlign: "right", fontVariantNumeric: "tabular-nums" };
 
 // Lo pendiente de la pestaña Pendientes para copiar, bajar en PNG o imprimir,
 // sin controles y con las columnas de la pantalla: las facturas por cobrar
-// por cliente y el IVA pendiente por cliente y por mes, con sus subtotales.
-// Recibe la vista ya sin lo resuelto (`withoutResolved`).
+// por cliente, el IVA pendiente por cliente y por mes y las facturas
+// informales por cliente, con sus subtotales. Recibe las vistas ya sin lo
+// resuelto (`withoutResolved`, `informalWithoutResolved`).
 export const PrintableReceivables = forwardRef(function PrintableReceivables(
-  { view, scopeLabel, showCompany, companyLabel },
+  { view, informal, placeOf, scopeLabel, showCompany, companyLabel },
   ref,
 ) {
   const cols = showCompany ? 10 : 9;
+  const informalCols = showCompany ? 8 : 7;
+  const fiscal = view.invoices.length > 0 || view.vat.length > 0;
+  const informalRow = (r) => {
+    const inv = r.doc;
+    const paid = Number(inv.amountPaid) || 0;
+    return (
+      <tr key={inv.id}>
+        <td style={{ ...pCell, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{inv.date || "—"}</td>
+        <td style={pCell}>{placeOf(inv)}</td>
+        <td style={pCell}>{inv.detail || "—"}</td>
+        {showCompany && <td style={pCell}>{companyLabel(inv.companyId)}</td>}
+        <td style={{ ...num, fontWeight: 600 }}>{fmtCurrency(inv.amount)}</td>
+        <td style={{ ...num, color: "#666" }}>{paid > 0 ? fmtCurrency(paid) : "—"}</td>
+        <td style={{ ...num, fontWeight: 700 }}>{r.closed ? "—" : fmtCurrency(r.pending)}</td>
+        <td style={{ ...pCell, textAlign: "center" }}>{informalStatusLabel(inv)}</td>
+      </tr>
+    );
+  };
+  const banner = (label, count, amount) => (
+    <div style={{
+      marginBottom: 8, padding: "10px 14px", background: "#fff4ce", border: "2px solid #f4b400", borderRadius: 6,
+      display: "flex", alignItems: "baseline", justifyContent: "space-between",
+    }}>
+      <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
+        {label} · {count} factura{count === 1 ? "" : "s"}
+      </div>
+      <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(amount)}</div>
+    </div>
+  );
   const docRow = (r) => {
     const d = r.doc;
     const paid = Number(d.amountPaid) || 0;
@@ -34,9 +64,9 @@ export const PrintableReceivables = forwardRef(function PrintableReceivables(
       </tr>
     );
   };
-  const totalRow = (label, amount, { strong = false, note = "" } = {}) => (
+  const totalRow = (label, amount, { strong = false, note = "", span = cols } = {}) => (
     <tr style={{ background: strong ? "#dde9ff" : "#f2f2f2" }}>
-      <td style={{ ...pCell, fontWeight: 700, textAlign: "right" }} colSpan={cols - 2}>
+      <td style={{ ...pCell, fontWeight: 700, textAlign: "right" }} colSpan={span - 2}>
         {label}
         {note && <div style={{ fontWeight: 400, fontSize: 10, color: "#444" }}>{note}</div>}
       </td>
@@ -44,12 +74,12 @@ export const PrintableReceivables = forwardRef(function PrintableReceivables(
       <td style={pCell}></td>
     </tr>
   );
-  const clientRow = (g) => (
+  const clientRow = (g, { span = cols, countLabel = `${g.count} factura${g.count === 1 ? "" : "s"}` } = {}) => (
     <tr style={{ background: "#fff2cc" }}>
-      <td style={{ ...pCell, fontWeight: 700 }} colSpan={cols}>
+      <td style={{ ...pCell, fontWeight: 700 }} colSpan={span}>
         {g.razon || "—"}
         <span style={{ marginLeft: 8, fontWeight: 400, color: "#444" }}>
-          {g.rut ? `${formatRutForDisplay(g.rut)} · ` : ""}{g.count} factura{g.count === 1 ? "" : "s"}
+          {g.rut ? `${formatRutForDisplay(g.rut)} · ` : ""}{countLabel}
         </span>
       </td>
     </tr>
@@ -80,15 +110,8 @@ export const PrintableReceivables = forwardRef(function PrintableReceivables(
         <div style={{ fontWeight: 700, fontSize: 15, textTransform: "uppercase" }}>PENDIENTES — {scopeLabel}</div>
         <div style={{ fontSize: 12, color: "#444" }}>{todayIso()}</div>
       </div>
-      <div style={{
-        marginBottom: 8, padding: "10px 14px", background: "#fff4ce", border: "2px solid #f4b400", borderRadius: 6,
-        display: "flex", alignItems: "baseline", justifyContent: "space-between",
-      }}>
-        <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>
-          TOTAL PENDIENTE · {view.visibleCount} factura{view.visibleCount === 1 ? "" : "s"}
-        </div>
-        <div style={{ fontSize: 22, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(view.visibleTotal)}</div>
-      </div>
+      {fiscal && banner("Total pendiente", view.visibleCount, view.visibleTotal)}
+      {informal.groups.length > 0 && banner("Informales por cobrar", informal.visibleCount, informal.visibleTotal)}
 
       {view.invoices.length > 0 && (
         <>
@@ -129,6 +152,39 @@ export const PrintableReceivables = forwardRef(function PrintableReceivables(
                     </React.Fragment>
                   ))}
                   {totalRow(`IVA pendiente total ${g.razon || ""}`, g.total, { strong: true, note: showCompany ? companyBreakdown(g.byCompany, companyLabel) : "" })}
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
+      {informal.groups.length > 0 && (
+        <>
+          {sectionTitle("Informales por cobrar (sin documento del SII ni IVA)")}
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr style={{ background: "#92d050" }}>
+                <th style={{ ...pCellH, width: 80 }}>FECHA</th>
+                <th style={pCellH}>FAENA</th>
+                <th style={pCellH}>DETALLE</th>
+                {showCompany && <th style={pCellH}>EMPRESA</th>}
+                <th style={{ ...pCellH, textAlign: "right" }}>MONTO</th>
+                <th style={{ ...pCellH, textAlign: "right" }}>ABONOS</th>
+                <th style={{ ...pCellH, textAlign: "right" }}>PENDIENTE</th>
+                <th style={{ ...pCellH, textAlign: "center" }}>ESTADO</th>
+              </tr>
+            </thead>
+            <tbody>
+              {informal.groups.map((g) => (
+                <React.Fragment key={g.key}>
+                  {clientRow(g, { span: informalCols, countLabel: informalCountLabel(g.count) })}
+                  {g.rows.map(informalRow)}
+                  {totalRow(`Total ${g.razon || ""}`, g.total, {
+                    strong: true,
+                    span: informalCols,
+                    note: showCompany ? companyBreakdown(g.byCompany, companyLabel) : "",
+                  })}
                 </React.Fragment>
               ))}
             </tbody>
