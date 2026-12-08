@@ -114,15 +114,15 @@ export function OvertimeDay({ d }) {
           className="ml-auto flex items-center gap-1 rounded-md border border-[var(--color-border)] px-2 py-1.5 text-xs hover:bg-[var(--color-accent-soft)]"
         >
           {m && (
-            <span className="rounded bg-blue-100 px-1 text-[9px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">M</span>
+            <span className="rounded bg-[var(--color-accent-soft)] px-1 text-[9px] font-medium text-[var(--color-accent)]">M</span>
           )}
           {s && (
-            <span className="rounded bg-purple-100 px-1 text-[9px] font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+            <span className="rounded bg-[var(--color-accent-soft)] px-1 text-[9px] font-medium text-[var(--color-accent)]">
               S
             </span>
           )}
           {x !== 0 && (
-            <span className="rounded bg-amber-100 px-1 text-[9px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">+</span>
+            <span className="rounded bg-[var(--color-warning-soft)] px-1 text-[9px] font-medium text-[var(--color-warning)]">+</span>
           )}
           {!m && !s && !x && <span className="text-[var(--color-muted)]">Bonos</span>}
         </button>

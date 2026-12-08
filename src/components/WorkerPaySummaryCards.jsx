@@ -15,7 +15,7 @@ export function WorkerPaySummaryCards({ item }) {
       </div>
       <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5">
         <div className="text-[9px] uppercase text-[var(--color-muted)]">Anticipos</div>
-        <div className="font-bold tabular-nums text-amber-600 dark:text-amber-400">
+        <div className="font-bold tabular-nums text-[var(--color-warning)]">
           {Number(item.advance) > 0 ? `−${fmtCurrency(item.advance)}` : "—"}
         </div>
         {(item.anticipoApplications || []).length > 0 && (
@@ -26,7 +26,7 @@ export function WorkerPaySummaryCards({ item }) {
       </div>
       <div className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5">
         <div className="text-[9px] uppercase text-[var(--color-muted)]">Bonos</div>
-        <div className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+        <div className="font-bold tabular-nums text-[var(--color-success)]">
           {Number(item.bonus) > 0 ? `+${fmtCurrency(item.bonus)}` : "—"}
         </div>
         {(item.bonoApplications || []).length > 0 && (

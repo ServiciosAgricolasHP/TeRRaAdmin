@@ -28,6 +28,7 @@ import {
   seedFortnight,
   seedHarvestQr,
   seedInfoAndLinks,
+  seedInformalInvoices,
   seedLaborTypes,
   seedPayrollHistory,
   seedTransports,
@@ -101,7 +102,36 @@ const FLOWS = [
       await hideAmounts.click();
       await summary.getByRole("button", { name: "Para cobrar", exact: true }).click();
       await page.waitForTimeout(800);
+      // El ciclo ya tiene su factura informal: la abre, con el aviso.
+      await summary.getByRole("button", { name: "🧾 Factura informal" }).click();
+      const informal = modal(page, "🧾 Editar factura informal");
+      await informal.getByText(/^Este ciclo ya tiene esta factura informal/).waitFor(LOAD);
+      await closeTop(page, informal);
       await closeTop(page, summary);
+    },
+  },
+  {
+    name: "Facturas informales",
+    run: async (page, base) => {
+      await page.goto(`${base}/facturacion`);
+      await seen(page.getByRole("button", { name: /⏳ Pendientes/ })).click(LOAD);
+      // El detalle de una, con su abono, y el formulario para editarla.
+      const row = seen(page.getByText("Cobro Ciclo 1"));
+      await row.waitFor(LOAD);
+      await row.locator("xpath=ancestor::*[.//button[starts-with(normalize-space(.), 'ℹ')]][1]").getByRole("button", { name: /^ℹ/ }).click();
+      const detail = modal(page, "🧾 Factura informal");
+      await seen(detail.getByText("Transferencia")).waitFor();
+      await detail.getByRole("button", { name: "✏️ Editar" }).click();
+      const form = modal(page, "🧾 Editar factura informal");
+      await form.getByText(/^Abonado \$300\.000/).waitFor();
+      await closeTop(page, form);
+      await closeTop(page, detail);
+      // Una nueva no se guarda sin la empresa.
+      await seen(page.getByRole("button", { name: "＋ Factura informal" })).click();
+      const blank = modal(page, "🧾 Nueva factura informal");
+      await blank.getByRole("button", { name: "Guardar", exact: true }).click();
+      await blank.getByText("Elige la empresa.", { exact: true }).waitFor();
+      await closeTop(page, blank);
     },
   },
   {
@@ -267,7 +297,7 @@ await clearDemo();
 await seedDemo();
 for (const seed of [
   seedLaborTypes, seedCashWorkers, seedAdvances, seedTransports, seedFortnight, seedDayNote, seedWorkerDetails, seedEmployments,
-  seedBilling, seedCommitments, seedHarvestQr, seedPayrollHistory, seedInfoAndLinks, seedAdmin,
+  seedBilling, seedInformalInvoices, seedCommitments, seedHarvestQr, seedPayrollHistory, seedInfoAndLinks, seedAdmin,
 ]) {
   await seed();
 }

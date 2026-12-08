@@ -80,9 +80,9 @@ export function WorkerDetail({ worker, onBack, onExport, exporting }) {
           label="Anticipos / Bonos"
           value={
             <span>
-              <span className="text-amber-600 dark:text-amber-400">−{fmtCurrency(worker.totalAdvance)}</span>
+              <span className="text-[var(--color-warning)]">−{fmtCurrency(worker.totalAdvance)}</span>
               {" / "}
-              <span className="text-emerald-600 dark:text-emerald-400">+{fmtCurrency(worker.totalBonus)}</span>
+              <span className="text-[var(--color-success)]">+{fmtCurrency(worker.totalBonus)}</span>
             </span>
           }
         />
@@ -116,7 +116,7 @@ export function WorkerDetail({ worker, onBack, onExport, exporting }) {
                   <span className="font-medium">{pay.payrollName}</span>
                   <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
                     pay.classification === "diferencia"
-                      ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                      ? "bg-[var(--color-warning-soft)] text-[var(--color-warning)]"
                       : "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
                   }`}>
                     {pay.classification === "diferencia" ? "diferencia" : "nómina"}
@@ -139,8 +139,8 @@ export function WorkerDetail({ worker, onBack, onExport, exporting }) {
                 {(pay.advance > 0 || pay.bonus > 0) && (
                   <div className="mt-0.5 text-[11px] tabular-nums">
                     Bruto {fmtCurrency(pay.gross)}
-                    {pay.advance > 0 && <span className="text-amber-600 dark:text-amber-400"> · −{fmtCurrency(pay.advance)}</span>}
-                    {pay.bonus > 0 && <span className="text-emerald-600 dark:text-emerald-400"> · +{fmtCurrency(pay.bonus)}</span>}
+                    {pay.advance > 0 && <span className="text-[var(--color-warning)]"> · −{fmtCurrency(pay.advance)}</span>}
+                    {pay.bonus > 0 && <span className="text-[var(--color-success)]"> · +{fmtCurrency(pay.bonus)}</span>}
                   </div>
                 )}
               </div>
@@ -191,7 +191,7 @@ function PaymentsBarChart({ data, maxAmt }) {
                 y={y}
                 width={barW}
                 height={h}
-                fill={isDif ? "#f59e0b" : "#16a34a"}
+                fill={isDif ? "var(--color-warning)" : "var(--color-accent)"}
                 opacity={p.status === "paid" ? 1 : 0.5}
                 rx={2}
               />
@@ -212,9 +212,9 @@ function PaymentsBarChart({ data, maxAmt }) {
         })}
       </svg>
       <div className="mt-1 flex items-center gap-3 text-[10px] text-[var(--color-muted)]">
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "#16a34a" }} /> Nómina</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "#f59e0b" }} /> Diferencia</span>
-        <span className="flex items-center gap-1 opacity-50"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "#16a34a" }} /> pendiente</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--color-accent)" }} /> Nómina</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--color-warning)" }} /> Diferencia</span>
+        <span className="flex items-center gap-1 opacity-50"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: "var(--color-accent)" }} /> pendiente</span>
       </div>
     </div>
   );

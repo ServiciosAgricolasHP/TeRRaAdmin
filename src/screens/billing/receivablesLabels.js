@@ -35,6 +35,17 @@ export function monthName(periodo) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+// "2 por cobrar" en el encabezado de un cliente de las informales, o "nada
+// pendiente" si solo tiene pagadas o resueltas.
+export function informalCountLabel(count) {
+  return count === 0 ? "nada pendiente" : `${count} por cobrar`;
+}
+
+// El estado de una factura informal, como lo dice el selector de la fila.
+export function informalStatusLabel(inv) {
+  return PAYMENT_STATUSES[inv.paymentStatus || "unpaid"]?.label || "—";
+}
+
 // La línea "Agrícola Demo $X · Transportes Demo $Y" de un cliente que les
 // debe a más de una empresa. Vacía si es una sola.
 export function companyBreakdown(byCompany, companyLabel) {

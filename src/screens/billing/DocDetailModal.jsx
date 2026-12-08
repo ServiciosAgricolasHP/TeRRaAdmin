@@ -173,6 +173,7 @@ export function DocDetailModal({ dteDoc, candidateNcs = [], costCenters = [], on
 
         {!isNC && (
           <PaymentsSection
+            total={dteDoc.total}
             dteDoc={dteDoc}
             payments={payments}
             amountPaid={amountPaid}

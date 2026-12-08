@@ -14,29 +14,29 @@ import FieldBlock from "./FieldBlock";
 import { useWorkdayNames } from "./useWorkdayNames";
 
 const ACTION_STYLE = {
-  create: { color: "#166534", bg: "#dcfce7", label: "crear" },
-  update: { color: "#92400e", bg: "#fef3c7", label: "editar" },
-  delete: { color: "#b91c1c", bg: "#fee2e2", label: "eliminar" },
-  import: { color: "#1e40af", bg: "#dbeafe", label: "importar" },
-  bulkStart: { color: "#166534", bg: "#dcfce7", label: "contratar" },
-  bulkEnd: { color: "#b91c1c", bg: "#fee2e2", label: "terminar" },
-  settlement: { color: "#92400e", bg: "#fef3c7", label: "finiquito" },
-  setPrincipal: { color: "#92400e", bg: "#fef3c7", label: "mandante" },
-  harvestImport: { color: "#1e40af", bg: "#dbeafe", label: "importar cosecha" },
-  harvestSync: { color: "#1e40af", bg: "#dbeafe", label: "sincronizar QR" },
-  laborClear: { color: "#b91c1c", bg: "#fee2e2", label: "limpiar labor" },
-  cascadeDelete: { color: "#b91c1c", bg: "#fee2e2", label: "eliminar en cascada" },
-  workerMerge: { color: "#92400e", bg: "#fef3c7", label: "unir fichas" },
-  groupLeaderAssign: { color: "#92400e", bg: "#fef3c7", label: "asignar grupo" },
-  workdaysMove: { color: "#92400e", bg: "#fef3c7", label: "mover jornadas" },
-  floorApplyAll: { color: "#166534", bg: "#dcfce7", label: "piso a todos" },
-  floorRemove: { color: "#b91c1c", bg: "#fee2e2", label: "quitar piso" },
-  paymentStatusBatch: { color: "#166534", bg: "#dcfce7", label: "estado de pago" },
+  create: { color: "var(--color-success)", bg: "var(--color-success-soft)", label: "crear" },
+  update: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "editar" },
+  delete: { color: "var(--color-danger)", bg: "var(--color-danger-soft)", label: "eliminar" },
+  import: { color: "var(--color-accent)", bg: "var(--color-accent-soft)", label: "importar" },
+  bulkStart: { color: "var(--color-success)", bg: "var(--color-success-soft)", label: "contratar" },
+  bulkEnd: { color: "var(--color-danger)", bg: "var(--color-danger-soft)", label: "terminar" },
+  settlement: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "finiquito" },
+  setPrincipal: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "mandante" },
+  harvestImport: { color: "var(--color-accent)", bg: "var(--color-accent-soft)", label: "importar cosecha" },
+  harvestSync: { color: "var(--color-accent)", bg: "var(--color-accent-soft)", label: "sincronizar QR" },
+  laborClear: { color: "var(--color-danger)", bg: "var(--color-danger-soft)", label: "limpiar labor" },
+  cascadeDelete: { color: "var(--color-danger)", bg: "var(--color-danger-soft)", label: "eliminar en cascada" },
+  workerMerge: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "unir fichas" },
+  groupLeaderAssign: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "asignar grupo" },
+  workdaysMove: { color: "var(--color-warning)", bg: "var(--color-warning-soft)", label: "mover jornadas" },
+  floorApplyAll: { color: "var(--color-success)", bg: "var(--color-success-soft)", label: "piso a todos" },
+  floorRemove: { color: "var(--color-danger)", bg: "var(--color-danger-soft)", label: "quitar piso" },
+  paymentStatusBatch: { color: "var(--color-success)", bg: "var(--color-success-soft)", label: "estado de pago" },
 };
 
 // La acción de un log como insignia ("editar", "importar cosecha").
 export function ActionPill({ action }) {
-  const s = ACTION_STYLE[action] || { color: "#374151", bg: "#f3f4f6", label: action || "?" };
+  const s = ACTION_STYLE[action] || { color: "var(--color-muted)", bg: "var(--color-surface-2)", label: action || "?" };
   return (
     <span
       style={{ color: s.color, background: s.bg }}

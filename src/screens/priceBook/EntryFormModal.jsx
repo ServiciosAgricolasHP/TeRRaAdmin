@@ -218,7 +218,7 @@ export default function EntryFormModal({ initial, faenas, hiddenFaenaIds, units,
                       type="button"
                       onClick={() => removeLine(i)}
                       title="Quitar esta línea"
-                      className="mt-6 shrink-0 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]"
+                      className="mt-6 shrink-0 rounded-md border border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
                     >
                       ✕
                     </button>

@@ -224,8 +224,8 @@ export function CarriersTab({ onViewTrips }) {
             const isInactive = c.active === false;
             // Banda superior según tipo: propio = color de acento, contratado =
             // ámbar. Los inactivos van en gris.
-            const bandColor = isOwn ? "var(--color-accent)" : "#d97706";
-            const bandSoft = isOwn ? "var(--color-accent-soft)" : "#fef3c7";
+            const bandColor = isOwn ? "var(--color-accent)" : "var(--color-warning)";
+            const bandSoft = isOwn ? "var(--color-accent-soft)" : "var(--color-warning-soft)";
             return (
               <div
                 key={c.id}

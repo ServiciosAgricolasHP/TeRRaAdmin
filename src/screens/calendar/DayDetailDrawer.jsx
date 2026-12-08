@@ -97,7 +97,7 @@ export function DayDetailDrawer({ date, subjobId, workdays, trips, cycleById, su
       >
         <header className="flex shrink-0 items-start justify-between border-b border-[var(--color-border)] px-4 py-3">
           <div>
-            <h2 className={`text-lg font-semibold ${isWeekendDate(date) ? "text-[#dc2626]" : ""}`}>
+            <h2 className={`text-lg font-semibold ${isWeekendDate(date) ? "text-[var(--color-danger)]" : ""}`}>
               {humanDate(date)}
             </h2>
             <p className="text-xs text-[var(--color-muted)]">{subjobLabel}</p>

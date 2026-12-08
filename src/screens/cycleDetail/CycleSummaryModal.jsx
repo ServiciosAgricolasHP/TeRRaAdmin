@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo } from "react";
 import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import InformalInvoiceFormModal from "../../components/InformalInvoiceFormModal";
 import { useCarriers } from "../../contexts/CarriersContext";
 import { useToast } from "../../contexts/ToastContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -27,6 +28,7 @@ import { useSummarySettings } from "./cycleSummaryModal/useSummarySettings";
 import { useSummaryFlush } from "./cycleSummaryModal/useSummaryFlush";
 import { useImportCycles } from "./cycleSummaryModal/useImportCycles";
 import { useSummaryCapture } from "./cycleSummaryModal/useSummaryCapture";
+import { useCycleInformalInvoice } from "./cycleSummaryModal/useCycleInformalInvoice";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
 
@@ -150,6 +152,8 @@ export default function CycleSummaryModal({
     () => Math.max(0, subtotalCharge - (Number(charge.discount) || 0)),
     [subtotalCharge, charge.discount],
   );
+
+  const informalInvoice = useCycleInformalInvoice({ cycle, faena, subfaena, total: grandTotalCharge, toast });
 
   useSummaryFlush({
     charge,
@@ -314,6 +318,16 @@ export default function CycleSummaryModal({
           </button>
         )}
         {mode === "charge" && (
+          <button
+            onClick={informalInvoice.open}
+            disabled={informalInvoice.busy}
+            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            title="Cobrar este resumen sin documento del SII, sin IVA. Queda en Facturación › Pendientes."
+          >
+            🧾 Factura informal
+          </button>
+        )}
+        {mode === "charge" && (
           <>
             <button
               ref={colsBtnRef}
@@ -458,6 +472,16 @@ export default function CycleSummaryModal({
           candidates={importPlan.candidates}
           onClose={() => setImportPlan(null)}
           onConfirm={applyImport}
+        />
+      )}
+
+      {informalInvoice.form && (
+        <InformalInvoiceFormModal
+          invoice={informalInvoice.form.invoice}
+          initial={informalInvoice.form.initial}
+          notice={informalInvoice.form.notice}
+          onClose={informalInvoice.close}
+          onSaved={() => toast.success("Factura informal guardada. Se cobra en Facturación › Pendientes.")}
         />
       )}
     </Modal>

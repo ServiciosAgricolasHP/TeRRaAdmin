@@ -335,7 +335,7 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
             ))}
           </select>
           {worker && prefixId && qrOptions.length === 0 ? (
-            <span className="mt-1 block text-xs text-[var(--color-warning,#d97706)]">
+            <span className="mt-1 block text-xs text-[var(--color-warning)]">
               {worker.name || worker.id} no tiene ningún QR del prefijo {prefixId}. El pesaje se guarda igual, pero sin rastro del QR físico.
             </span>
           ) : (
@@ -388,7 +388,7 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
                         }
                         className={`${TAP} rounded-md border px-2 font-mono ${
                           s.printed
-                            ? "border-[var(--color-success,#16a34a)] text-[var(--color-success,#16a34a)]"
+                            ? "border-[var(--color-success)] text-[var(--color-success)]"
                             : "border-[var(--color-border)]"
                         }`}
                       >
@@ -420,7 +420,7 @@ export function WeightFormModal({ mode, initial, prefixes, workers, catalogs, kn
                     <button
                       type="button"
                       onClick={() => dropRow(r.uid)}
-                      className={`${TAP} rounded px-2 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft,rgba(220,38,38,0.12))]`}
+                      className={`${TAP} rounded px-2 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]`}
                     >
                       Quitar
                     </button>

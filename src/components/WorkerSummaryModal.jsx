@@ -285,7 +285,7 @@ export default function WorkerSummaryModal({ open, onClose, worker }) {
             {advanceBalance > 0 && (
               <span>
                 <span className="text-[var(--color-muted)]">Saldo anticipos: </span>
-                <span className="font-semibold tabular-nums text-[#b45309]">
+                <span className="font-semibold tabular-nums text-[var(--color-warning)]">
                   − {fmtCurrency(advanceBalance)}
                 </span>
               </span>

@@ -159,7 +159,7 @@ function paymentCardContent(p, c, period, fortnightById) {
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium ${
                     isPaid
                       ? "bg-[var(--color-success-soft)] text-[var(--color-success)]"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                      : "bg-[var(--color-warning-soft)] text-[var(--color-warning)]"
                   }`}
                   title={`Quincena: ${tp.name}${isPaid ? " (pagada)" : " (pendiente)"}`}
                 >

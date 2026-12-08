@@ -46,6 +46,8 @@ import { DocListToolbar } from "./billing/DocListToolbar";
 import { useBillingData } from "./billing/useBillingData";
 import { useRcvImport } from "./billing/useRcvImport";
 import { useDocUpdates } from "./billing/useDocUpdates";
+import { useInformalInvoices } from "./billing/useInformalInvoices";
+import { informalView } from "../utils/informalInvoices";
 import ScreenLoader from "../components/ScreenLoader";
 import Pager from "../components/Pager";
 import { usePagination } from "../hooks/usePagination";
@@ -165,9 +167,15 @@ export default function Billing() {
 
   const cancellingByDocId = useMemo(() => cancellingNcsByDoc(docs), [docs]);
 
-  // Cuántas ventas con saldo tiene lo que muestra el selector: el número de la
-  // pestaña Pendientes.
-  const pendingCount = useMemo(() => receivablesOf(docs, pendingCompanyId).length, [docs, pendingCompanyId]);
+  // Las facturas informales, que se cobran en Pendientes.
+  const informal = useInformalInvoices({ toast });
+
+  // Cuántas ventas con saldo y facturas informales por cobrar tiene lo que
+  // muestra el selector: el número de la pestaña Pendientes.
+  const pendingCount = useMemo(
+    () => receivablesOf(docs, pendingCompanyId).length + informalView(informal.invoices, { companyId: pendingCompanyId }).totals.count,
+    [docs, pendingCompanyId, informal.invoices],
+  );
 
   const {
     confirmImport,
@@ -384,6 +392,7 @@ export default function Billing() {
       ) : isPendingTab ? (
         <ReceivablesTab
           docs={docs}
+          informal={informal}
           companyId={pendingCompanyId}
           companiesById={companiesById}
           setDocs={setDocs}

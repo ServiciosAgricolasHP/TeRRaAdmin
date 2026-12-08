@@ -21,7 +21,7 @@ export function RutCell(p) {
       <button
         type="button"
         onClick={() => setAssignTempRut(rut)}
-        className="rounded border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+        className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--color-warning)] hover:opacity-80"
         title="Asignar un RUT real a este trabajador temporal"
       >
         Asignar RUT
@@ -40,7 +40,7 @@ export function NameCell(p) {
     badges.push(
       <span
         key="temp"
-        className="rounded border border-amber-500/50 bg-amber-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300"
+        className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--color-warning)]"
         title="Trabajador temporal: solo vive en este ciclo y se ignora al pagar"
       >
         Temporal
@@ -51,7 +51,7 @@ export function NameCell(p) {
     badges.push(
       <span
         key="monthly"
-        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-success-soft)] text-[10px] font-bold text-[var(--color-success)]"
         title="Pago mensual: las jornadas se registran como asistencia pero no entran a la nómina"
       >
         M
@@ -62,7 +62,7 @@ export function NameCell(p) {
     badges.push(
       <span
         key="orphan"
-        className="rounded border border-rose-500/50 bg-rose-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300"
+        className="rounded border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--color-danger)]"
         title="Tiene producción registrada pero ya no está en el listado de la labor. Las métricas y la nómina lo siguen contando. Elimina sus jornadas o vuelve a agregarlo al listado."
       >
         Huérfano
@@ -95,7 +95,7 @@ export function ActionsCell(p) {
           onClick={() => actionsRef.current.toggleMonthly(rut)}
           className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${
             isMonthly
-              ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-700 hover:bg-emerald-500/30 dark:text-emerald-300"
+              ? "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-success)] hover:opacity-80"
               : "border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
           }`}
           title={isMonthly
@@ -147,7 +147,7 @@ function AttendanceCell({ data, d }) {
   const present = !!data?.[`${d}__present`];
   if (readOnly) {
     return (
-      <span className={present ? "font-semibold text-emerald-600 dark:text-emerald-400" : "text-[var(--color-muted)]"}>
+      <span className={present ? "font-semibold text-[var(--color-success)]" : "text-[var(--color-muted)]"}>
         {present ? "✓" : ""}
       </span>
     );
@@ -158,7 +158,7 @@ function AttendanceCell({ data, d }) {
       onClick={(e) => { e.stopPropagation(); if (!e.shiftKey) actionsRef.current.toggleAttendance(data.rut, d, present); }}
       className={`flex h-full w-full cursor-pointer items-center justify-center text-base font-bold transition-colors ${
         present
-          ? "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300"
+          ? "bg-[var(--color-success-soft)] text-[var(--color-success)] hover:opacity-80"
           : "text-transparent hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
       }`}
       title={present ? "Asistencia registrada (sin pago). Click para borrar." : "Marcar asistencia sin pago."}
@@ -199,7 +199,7 @@ export function FloorCell(p) {
       title={title}
       className={`flex h-full w-full flex-col items-center justify-center gap-0 leading-tight transition-colors ${
         checked
-          ? "bg-amber-500/20 text-amber-700 hover:bg-amber-500/30 dark:text-amber-300"
+          ? "bg-[var(--color-warning-soft)] text-[var(--color-warning)] hover:opacity-80"
           : canToggle
             ? "text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
             : "cursor-not-allowed text-[var(--color-muted)] opacity-30"
@@ -333,9 +333,9 @@ export function OvertimeBaseCell(p) {
         title={overtimeBreakdown(p.data, d, cfg, rates)}
         className="flex shrink-0 items-center justify-center gap-1 border-t border-[var(--color-border)] px-1 py-0.5 text-[9px] leading-none hover:bg-[var(--color-accent-soft)]"
       >
-        {m && <span className="rounded bg-blue-100 px-1 font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">M</span>}
-        {s && <span className="rounded bg-purple-100 px-1 font-medium text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">S</span>}
-        {x !== 0 && <span className="rounded bg-amber-100 px-1 font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">+</span>}
+        {m && <span className="rounded bg-[var(--color-accent-soft)] px-1 font-medium text-[var(--color-accent)]">M</span>}
+        {s && <span className="rounded bg-[var(--color-accent-soft)] px-1 font-medium text-[var(--color-accent)]">S</span>}
+        {x !== 0 && <span className="rounded bg-[var(--color-warning-soft)] px-1 font-medium text-[var(--color-warning)]">+</span>}
         {!m && !s && !x && <span className="text-[var(--color-muted)] opacity-40">···</span>}
         {amt > 0 && (
           <span className="ml-1 font-semibold tabular-nums text-[var(--color-accent)]">{fmtCurrency(amt)}</span>

@@ -33,7 +33,7 @@ export function WorkerTopActions() {
         onClick={() => toggleMonthly(workerRut)}
         className={`rounded-full px-3 py-1.5 text-xs font-medium ${
           row._monthly
-            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+            ? "bg-[var(--color-success-soft)] text-[var(--color-success)]"
             : "border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
         }`}
         title="Pago mensual: las jornadas se registran como asistencia pero no entran a la nómina"

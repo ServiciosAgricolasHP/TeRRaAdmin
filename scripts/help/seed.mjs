@@ -512,6 +512,25 @@ export async function seedBillingPending() {
   await sale(company2, companyId2, 310, sanPedro, "2026-09-25", 500000, { paymentStatus: "net_only" });
 }
 
+// Para la sección de facturas informales de Pendientes, sobre `seedDemo`,
+// `seedLaborTypes` y `seedBilling`: el cobro del ciclo de Los Aromos, con un
+// abono, y uno de Santa Elena sin ciclo, a un cliente sin RUT.
+export async function seedInformalInvoices() {
+  const db = getFirestore("hpdatabase");
+  const at = new Date("2026-10-09T12:00:00-03:00");
+  const base = { companyId: DEMO_COMPANY.id, paymentStatus: "unpaid", payments: [], amountPaid: 0, createdAt: at, updatedAt: at };
+  await db.collection("informalInvoices").doc("I1").set({
+    ...base, jobId: "F1", subjobId: "S1", cycleId: DEMO_CYCLE, clientRut: rut(77543218), clientName: "Agrícola Los Aromos Ltda.",
+    date: "2026-10-09", amount: 850000, detail: "Cobro Ciclo 1",
+    payments: [{ id: "p1", date: "2026-10-10", kind: "abono", amount: 300000, notes: "Transferencia", recordedAt: "2026-10-10T12:00:00.000Z" }],
+    amountPaid: 300000,
+  });
+  await db.collection("informalInvoices").doc("I2").set({
+    ...base, jobId: "F2", subjobId: null, cycleId: null, clientRut: "", clientName: "Pedro Soto",
+    date: "2026-10-06", amount: 120000, detail: "Arriendo del tractor",
+  });
+}
+
 // Para la guía de Cheques y pagos: un cheque emitido y uno recibido, un pago
 // vencido, otro aplazado, un crédito de doce cuotas con dos pagadas y una
 // deuda personal con un abono.

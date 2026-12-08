@@ -252,7 +252,7 @@ function BuilderUI({ selected, addWorker, removeWorker }) {
                 </span>
                 <button
                   onClick={() => removeWorker(w.id)}
-                  className="text-[var(--color-muted)] hover:text-red-600"
+                  className="text-[var(--color-muted)] hover:text-[var(--color-danger)]"
                   title="Quitar del grupo"
                 >
                   ✕

@@ -118,7 +118,7 @@ export default function PaymentReportModal({ items, companies, today, groupedVie
           </div>
         )}
       </div>
-      <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[#e5e7eb] p-2 sm:p-4">
+      <div className="overflow-x-auto rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] p-2 sm:p-4">
         <div ref={previewRef}>
           <ReportPreview doc={doc} />
         </div>

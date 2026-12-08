@@ -295,7 +295,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     >
       {creatingTemp ? (
         <form onSubmit={submitTemp} className="space-y-3">
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
             Trabajador <b>temporal</b>: solo vive en este ciclo y se ignora al pagar nóminas. Cuando llegue el RUT real, usa <b>Asignar RUT</b> en su fila para convertirlo.
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -309,7 +309,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
               placeholder="Selecciona"
             />
           </div>
-          {error && <div className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</div>}
+          {error && <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
@@ -384,7 +384,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
             {allowTemp && (
               <button
                 onClick={() => { setCreatingTemp(true); setTempName(""); setError(""); }}
-                className="rounded-md border border-dashed border-amber-500/60 px-3 py-2 text-sm text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
+                className="rounded-md border border-dashed border-[var(--color-warning)] px-3 py-2 text-sm text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)]"
                 title="Crear un trabajador solo para este ciclo, sin RUT, mientras llega la información"
               >
                 + Crear trabajador temporal
@@ -491,7 +491,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
             )}
           </div>
 
-          {error && <div className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</div>}
+          {error && <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">{error}</div>}
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"

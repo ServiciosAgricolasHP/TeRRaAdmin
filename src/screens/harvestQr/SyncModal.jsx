@@ -97,12 +97,12 @@ export function SyncModal({ prefix, cycle, onClose, onSynced }) {
               </div>
             )}
             {result.blocked.length > 0 && (
-              <div className="text-[var(--color-warning,#d97706)]">
+              <div className="text-[var(--color-warning)]">
                 ⚠ No se tocaron {result.blocked.length} jornada(s) ya liquidadas: {result.blocked.join(", ")}. Si el pesaje cambió, la diferencia hay que corregirla desde la nómina que las pagó.
               </div>
             )}
             {result.zeroPriceDays.length > 0 && (
-              <div className="text-[var(--color-warning,#d97706)]">
+              <div className="text-[var(--color-warning)]">
                 ⚠ Días sin precio para ese combo: {result.zeroPriceDays.join(", ")} — esas jornadas quedaron en $0. Configura el precio en el ciclo y vuelve a sincronizar.
               </div>
             )}

@@ -35,7 +35,7 @@ function FloorToggle({ d, floor }) {
         title={!hasWd ? "Asigna primero producción a este día" : eff === 0 ? "Configura el monto de este piso" : ""}
         className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
           checked
-            ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+            ? "bg-[var(--color-warning-soft)] text-[var(--color-warning)]"
             : canToggle
               ? "border border-[var(--color-border)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
               : "cursor-not-allowed border border-[var(--color-border)] text-[var(--color-muted)] opacity-40"
