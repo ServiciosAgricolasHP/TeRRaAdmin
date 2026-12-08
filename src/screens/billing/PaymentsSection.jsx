@@ -7,16 +7,17 @@ import { todayIso } from "./docs";
 import { attempt } from "../../utils/attempt";
 import AmountInput from "../../components/AmountInput";
 
-// Tipos de pago que se pueden registrar en una factura. Cada entrada del array
-// `payments` tiene un `kind` que sirve para categorizar (auditoría) y para
-// sugerir un monto al agregar. La suma de `amount` de todos los pagos no puede
-// superar `factura.total`: se valida al guardar.
+// Tipos de pago que se pueden registrar en una factura del SII. Cada entrada
+// del array `payments` tiene un `kind` que sirve para categorizar (auditoría)
+// y para sugerir un monto al agregar. La suma de `amount` de todos los pagos
+// no puede superar el total: se valida al guardar.
 const PAYMENT_KINDS = {
   abono: { label: "Abono" },
   neto: { label: "Solo neto" },
   iva: { label: "Solo IVA" },
   total: { label: "Total" },
 };
+const ALL_KINDS = Object.keys(PAYMENT_KINDS);
 
 function newPaymentId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
@@ -25,10 +26,12 @@ function newPaymentId() {
 
 // Sección de pagos / abonos de una factura. Lista los pagos existentes con
 // fecha, tipo, monto y notas, calcula pagado/saldo, y permite agregar nuevos
-// con validación de no superar el total de la factura.
-export function PaymentsSection({ dteDoc, payments, amountPaid, balance, onSavePayments }) {
+// con validación de no superar el total de la factura. `kinds` son los tipos
+// que se ofrecen (una factura informal, sin IVA, lleva solo "abono" y
+// "total"); "Solo neto" y "Solo IVA" sugieren el neto y el IVA de `dteDoc`.
+export function PaymentsSection({ total: totalProp, dteDoc = null, kinds = ALL_KINDS, payments, amountPaid, balance, onSavePayments }) {
   const toast = useToast();
-  const total = Number(dteDoc?.total) || 0;
+  const total = Number(totalProp) || 0;
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -173,8 +176,8 @@ export function PaymentsSection({ dteDoc, payments, amountPaid, balance, onSaveP
                 onChange={(e) => onKindChange(e.target.value)}
                 className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs"
               >
-                {Object.entries(PAYMENT_KINDS).map(([k, m]) => (
-                  <option key={k} value={k}>{m.label}</option>
+                {kinds.map((k) => (
+                  <option key={k} value={k}>{PAYMENT_KINDS[k].label}</option>
                 ))}
               </select>
             </div>
