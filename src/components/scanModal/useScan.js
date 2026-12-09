@@ -6,14 +6,16 @@ import { errorText } from "../../utils/errorText";
 
 // Limpiar una foto antes de subirla: al abrir, la foto se carga y se buscan
 // los bordes de la hoja; en el paso "edges" se ajustan las esquinas y en
-// "result" se elige el filtro y se ve cómo queda. Las esquinas que se mueven
+// "result" se elige el filtro, si se enderezan las líneas de la tabla
+// (`straighten`) y se ve cómo queda. Las esquinas que se mueven
 // en el editor van en un ref: el editor las tiene al día y la pantalla no se
 // vuelve a dibujar con cada arrastre.
 export function useScan(file) {
   const [photo, setPhoto] = useState(null); // { canvas, corners, found }
   const [step, setStep] = useState("edges");
   const [filter, setFilter] = useState("clean");
-  const [result, setResult] = useState(null); // { blob, url }
+  const [straighten, setStraighten] = useState(true);
+  const [result, setResult] = useState(null); // { blob, url, straightened }
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const cornersRef = useRef(null);
@@ -44,17 +46,20 @@ export function useScan(file) {
     return () => URL.revokeObjectURL(url);
   }, [result]);
 
-  const render = async (nextFilter) => {
+  const render = async (options) => {
     if (!photo) return;
     setBusy(true);
     setError("");
-    const { value: blob, error: err } = await attempt(async () => pageToJpeg(await renderPage(photo.canvas, cornersRef.current, nextFilter)));
+    const { value, error: err } = await attempt(async () => {
+      const page = await renderPage(photo.canvas, cornersRef.current, options);
+      return { blob: await pageToJpeg(page.canvas), straightened: page.straightened };
+    });
     setBusy(false);
     if (err) {
       setError(errorText(err, "No se pudo limpiar la foto."));
       return false;
     }
-    setResult({ blob, url: URL.createObjectURL(blob) });
+    setResult({ ...value, url: URL.createObjectURL(value.blob) });
     return true;
   };
 
@@ -70,13 +75,19 @@ export function useScan(file) {
   };
 
   const toResult = async () => {
-    if (await render(filter)) setStep("result");
+    if (await render({ filter, straighten })) setStep("result");
   };
 
   const chooseFilter = async (next) => {
     if (next === filter || busy) return;
     setFilter(next);
-    await render(next);
+    await render({ filter: next, straighten });
+  };
+
+  const toggleStraighten = async () => {
+    if (busy) return;
+    setStraighten(!straighten);
+    await render({ filter, straighten: !straighten });
   };
 
   const fitWholePhoto = () => {
@@ -86,5 +97,19 @@ export function useScan(file) {
     setPhoto({ ...photo, corners });
   };
 
-  return { backToEdges, busy, chooseFilter, error, filter, photo, result, setCorners, step, toResult, fitWholePhoto };
+  return {
+    backToEdges,
+    busy,
+    chooseFilter,
+    error,
+    filter,
+    fitWholePhoto,
+    photo,
+    result,
+    setCorners,
+    step,
+    straighten,
+    toggleStraighten,
+    toResult,
+  };
 }
