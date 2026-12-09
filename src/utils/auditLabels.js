@@ -63,6 +63,10 @@ export const ENTITY_META = {
     searchable: true,
   },
   carrier: { labelEs: "Transportista", service: carriersService, searchFields: ["alias", "name"], labelOf: (d) => d?.alias || d?.name, searchable: true },
+  // Las escribe la app de asistencia, que no tiene servicio en TeRRa: el
+  // nombre sale del snapshot del log, y si no, se muestra el id.
+  attendanceSheet: { labelEs: "Planilla de asistencia", labelOf: (d) => (d?.date ? `${d.date}${d.faenaName ? " · " + d.faenaName : ""}` : null) },
+  workerRequest: { labelEs: "Solicitud de alta", labelOf: (d) => d?.name },
   company: { labelEs: "Empresa", service: companiesService, searchFields: ["alias", "razonSocial", "rut"], labelOf: (d) => d?.alias || d?.razonSocial, searchable: true },
   costCenter: { labelEs: "Centro de costo", service: costCentersService, searchFields: ["label"], labelOf: (d) => (d?.emoji ? `${d.emoji} ${d.label}` : d?.label), searchable: true },
   laborGroup: { labelEs: "Grupo de labor", service: laborGroupsService, searchFields: ["name"], labelOf: (d) => d?.name, searchable: true },
