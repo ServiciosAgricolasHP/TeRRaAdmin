@@ -82,6 +82,7 @@ React 19 · Vite 7 · Tailwind CSS 4 · Firebase (Firestore + Auth) · ag-grid �
 - `marked` y `minisearch` van solo en el chunk de la ayuda (`screens/Help.jsx`, cargada con `React.lazy`).
 - `firebase/storage` se carga lazy en `services/storageFiles.js`, recién al subir o ver un adjunto.
 - `qrcode-generator` se carga lazy en `utils/qrImages.js`, recién al abrir la ficha para compartir de un trabajador.
+- `scanic` (el escáner de documentos, con su WASM adentro) se carga lazy en `utils/documentScan.js`, recién al limpiar una foto.
 
 ### Arquitectura
 
@@ -493,6 +494,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Imposiciones | `contributions` | |
 | AFP / Salud (previsión) | `pensionFund` / `healthInsurance` | dentro de `worker` |
 | Adjunto (foto o PDF de un vencimiento, de una nómina o de un resumen de transporte) | `attachment` | dentro de `commitments`, `payrolls` y `transportPayments` (`attachments`); el archivo, en Cloud Storage |
+| Escáner de documentos (limpiar la foto de una hoja: enderezarla y dejarla en blanco) | `documentScan` | |
 
 Los nombres guardados en Firestore se conservan aunque no calcen con la tabla (las colecciones `faenas` y `transportPayrolls`, el campo `faenaId`, el campo `payrollId` de un resumen, los campos en español de `dteDocuments`): el código los lee y escribe con su nombre guardado. La lista con el nombre propuesto para cada uno está en `docs/data-model.md` ("Nombres en español pendientes de migración"); un campo nuevo nace en inglés.
 

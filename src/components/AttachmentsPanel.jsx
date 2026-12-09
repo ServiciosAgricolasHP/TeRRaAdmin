@@ -4,6 +4,7 @@ import { ProgressBar } from "./ProgressBar";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { attachmentSummary, transferFiles } from "../utils/attachments";
 import { FileViewer } from "./FileViewer";
+import { ScanModal } from "./ScanModal";
 import { useFileUrl } from "../hooks/useFileUrl";
 
 const ACCEPT = "image/*,application/pdf";
@@ -58,12 +59,13 @@ export function AttachmentRow({ attachment, disabled, onOpen, onRemove }) {
 // El recuadro para subir, el avance y la lista de `attachments` con su visor.
 // `uploads` es lo que devuelve `useAttachments` (hooks/): los archivos se
 // suben apenas se eligen, se arrastran o se pegan (Ctrl+V, por ejemplo una
-// imagen copiada de WhatsApp Web, o 📋 Pegar imagen en el teléfono).
-// `renderProgress(stage)` dibuja el avance a la manera de la pantalla; sin él,
-// una barra.
+// imagen copiada de WhatsApp Web, o 📋 Pegar imagen en el teléfono). Con
+// ✨ Limpiar las fotos marcado, cada foto pasa antes por el escáner
+// (`ScanModal`). `renderProgress(stage)` dibuja el avance a la manera de la
+// pantalla; sin él, una barra.
 export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
   const isMobile = useIsMobile();
-  const { busy, stage, rejected, add, pasteFromClipboard, remove } = uploads;
+  const { busy, stage, rejected, add, pasteFromClipboard, remove, scan, setScan, scanPhoto, scanPosition, scanTotal, scanAnswered } = uploads;
   const [removing, setRemoving] = useState(null);
   const [viewing, setViewing] = useState(null); // índice del adjunto abierto en el visor
   const [dragging, setDragging] = useState(false);
@@ -71,9 +73,10 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
   const cameraRef = useRef(null);
   const canReadClipboard = typeof navigator !== "undefined" && !!navigator.clipboard?.read;
 
-  // Ctrl+V en cualquier parte del modal abierto, salvo con el visor encima.
+  // Ctrl+V en cualquier parte del modal abierto, salvo con el visor o el
+  // escáner encima.
   const onPaste = useEffectEvent((e) => {
-    if (viewing !== null) return;
+    if (viewing !== null || scanPhoto) return;
     const files = transferFiles(e.clipboardData);
     if (files.length === 0) return;
     e.preventDefault();
@@ -138,6 +141,13 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
             : "Arrastra los archivos aquí o pega una imagen con Ctrl+V, como una copiada de WhatsApp Web. Fotos, imágenes y PDF, hasta 10 MB; las fotos se achican antes de subirlas."}{" "}
           Word y Excel se guardan como PDF primero.
         </p>
+        <label className="mt-2 inline-flex min-h-8 cursor-pointer flex-wrap items-center justify-center gap-x-2 text-sm">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <input type="checkbox" checked={scan} disabled={busy} onChange={(e) => setScan(e.target.checked)} />
+            ✨ Limpiar las fotos
+          </span>
+          <span className="text-xs text-[var(--color-muted)]">(enderezar la hoja y dejarla en blanco)</span>
+        </label>
         <input ref={pickRef} type="file" accept={ACCEPT} multiple hidden onChange={fromInput} />
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={fromInput} />
       </div>
@@ -167,6 +177,18 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
             <AttachmentRow key={a.id} attachment={a} disabled={busy} onOpen={() => setViewing(i)} onRemove={setRemoving} />
           ))}
         </div>
+      )}
+
+      {scanPhoto && (
+        <ScanModal
+          key={`${scanPosition}-${scanPhoto.name}`}
+          file={scanPhoto}
+          position={scanPosition}
+          total={scanTotal}
+          onScanned={(scanned) => scanAnswered({ scanned })}
+          onKeep={() => scanAnswered({ kept: scanPhoto })}
+          onSkip={() => scanAnswered()}
+        />
       )}
 
       {viewing !== null && attachments.length > 0 && (
