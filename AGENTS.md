@@ -185,7 +185,7 @@ Se consulta con `firebase firestore:databases:get hpdatabase`.
 
 - Firebase Email/Password.
 - Perfiles en colección `users` de Firestore (doc id = Firebase uid).
-- Roles: `admin`, `user` y `harvest` ("Cosecha QR", las supervisoras de terreno); cualquier otro valor cuenta como usuario (`roleLabel` en `utils/userAccounts.js`). Una cuenta `harvest` abre solo Cosecha QR y la ayuda (`harvestAllows`; `ProtectedRoute` la lleva a Cosecha QR desde cualquier otra ruta), y las reglas le dejan lo de la cosecha y lo de la asistencia.
+- Roles: `admin`, `user` y `harvest` ("Terreno" en pantalla, las supervisoras de terreno); cualquier otro valor cuenta como usuario (`roleLabel` en `utils/userAccounts.js`). Una cuenta `harvest` abre solo Cosecha QR y la ayuda (`harvestAllows`; `ProtectedRoute` la lleva a Cosecha QR desde cualquier otra ruta), y las reglas le dejan lo de la cosecha y lo de la asistencia. **El valor guardado es `harvest` y no se renombra:** lo comparan las reglas y la función que pone la marca `appAccess`, y está escrito en los perfiles.
 - `ProtectedRoute` envuelve rutas autenticadas; prop `adminOnly` restringe a admins.
 - `Login` redirige a la app cuando `user` ya está cargado en `AuthContext`.
 - **La cuenta lleva una marca de acceso en Authentication** (`appAccess`, una *custom claim*), que es lo que revisan las reglas de Storage. La pone al día la función `syncAccessClaim` (`functions/access.js`) con cada escritura de `users/{uid}`: `true` con perfil, sin `disabled` y sin el rol `harvest`. La sesión la recibe al renovar su token, como mucho en una hora; si Storage rechaza una operación, `services/storageFiles.js` renueva el token y reintenta una vez, y si la marca aún no está escribe la visita en el perfil y la espera (`services/storageAccess.js`).
@@ -458,7 +458,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Asistencia de una persona | `attendanceEntry` | `attendanceSheets/{id}/entries` |
 | La labor del día, escrita a mano por el supervisor | `laborText` | dentro de `attendanceSheets` |
 | Solicitud de alta de un trabajador | `workerRequest` | `workerRequests` |
-| Cosecha QR (el rol de las supervisoras de terreno) | `harvest` | dentro de `users` (`role: "harvest"`) |
+| Terreno (el rol de las supervisoras de terreno) | `harvest` | dentro de `users` (`role: "harvest"`) |
 | Importar la cosecha de la empresa | `harvestImport` | escribe en `workdays` (`harvestImported`) |
 | Formato del archivo de cosecha de una empresa | `harvestFormat` (`harvestLaguada`…) | |
 | Cómo trae a una persona el archivo de una empresa (RUT y nombre) | `fileAliases` | dentro de `worker` |
