@@ -17,7 +17,7 @@
   - Un admin no se suspende: primero se le quita el rol.
   - Una cuenta suspendida no pasa a admin: primero se reactiva.
 - El rol y la suspensión pasan por `usersService.update`, así que quedan en la auditoría.
-- Suspender o reactivar cambia también la marca de acceso de la cuenta (`appAccess`, ver Auth en AGENTS.md), que revisan los adjuntos de Cheques y pagos, Nómina y Transportes. Una sesión abierta la recibe al renovar su token: una cuenta suspendida deja de ver los adjuntos como mucho en una hora, aunque la app ya no la deja entrar.
+- Suspender o reactivar cambia también la marca de acceso de la cuenta (`appAccess`, ver Auth en AGENTS.md), que revisan los adjuntos de Cheques y pagos, Nómina, Transportes y las anotaciones del día de un ciclo. Una sesión abierta la recibe al renovar su token: una cuenta suspendida deja de ver los adjuntos como mucho en una hora, aunque la app ya no la deja entrar.
 - **+ Nueva cuenta** usa el job `createUser` (Cloud Functions): crea la cuenta en Authentication y el perfil con el mismo UID, y lo registra en la auditoría. La contraseña se elige en el mismo modal: el correo para que la persona elija una (por defecto; la app lo envía después de crearla), una que asigna el admin (`params.password`; no para una cuenta admin) o ninguna por ahora, con una al azar que no se guarda.
   - Si el correo ya tiene cuenta (por ejemplo, de la app Calendario), la función responde `errorCode: "account-exists"` y la pantalla pide confirmación antes de darle acceso a esa cuenta (`params.useExisting`): quien conozca su contraseña va a poder entrar. Esa cuenta conserva su contraseña, aunque se haya escrito otra.
   - La función vuelve a comprobar que quien pide sea admin, leyendo su perfil, además de la regla de `functionJobs`.

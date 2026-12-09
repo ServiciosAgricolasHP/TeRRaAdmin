@@ -5,10 +5,11 @@ import { laborGroupsService, workdaysService } from "../../services";
 import { toTitleName } from "../../utils/textCase";
 import { newId, SINGLE_COMBO } from "./rows";
 import { getDaySingle, workdayDocId } from "../../utils/cosechaCombos";
+import { deleteLaborFiles } from "../../services/cycleAttachments";
 
 // Crear, editar y quitar labores del ciclo. Editar una de horas extras
 // recalcula sus jornadas con las tarifas nuevas.
-export function useLaborForm({ activeLabor, catalogs, computeOvertimeDayAmount, cycle, cycleWrite, dayPrices, id, setActiveLaborId, setCycle, setLaborGroups, setWorkdaysByLabor, toast, wdWrite, workdaysByLabor, workerIdFor }) {
+export function useLaborForm({ activeLabor, catalogs, computeOvertimeDayAmount, cycle, cycleWrite, dayPrices, guardedWrite, id, setActiveLaborId, setCycle, setLaborGroups, setWorkdaysByLabor, toast, wdWrite, workdaysByLabor, workerIdFor }) {
   const [laborForm, setLaborForm] = useState(null);
   const [removeLabor, setRemoveLabor] = useState(null);
 
@@ -177,9 +178,17 @@ export function useLaborForm({ activeLabor, catalogs, computeOvertimeDayAmount, 
       setRemoveLabor(null);
       return;
     }
+    // Los archivos de sus anotaciones del día se borran primero, con el ciclo
+    // abierto, y el ciclo se guarda sin ellos.
     const nextLabors = cycle.labors.filter((l) => l.id !== removeLabor.id);
-    await cycleWrite({ labors: nextLabors });
-    setCycle((c) => ({ ...c, labors: nextLabors }));
+    const before = cycle.attachments || [];
+    const patch = await guardedWrite(async () => {
+      const attachments = await deleteLaborFiles(before, removeLabor.id);
+      const next = attachments.length === before.length ? { labors: nextLabors } : { labors: nextLabors, attachments };
+      await cycleWrite(next);
+      return next;
+    });
+    setCycle((c) => ({ ...c, ...patch }));
     setActiveLaborId(nextLabors[0]?.id || null);
     setRemoveLabor(null);
   };

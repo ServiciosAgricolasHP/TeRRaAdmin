@@ -92,3 +92,30 @@ export async function printNodeAsImage(node, { title = "", page = "landscape", m
   `;
   openPrintWindow(printDocument({ title, body, css, page, margin, autoPrint: false }));
 }
+
+// El documento que imprime fotos (los adjuntos), una por hoja, ajustada al
+// área de la página y con su leyenda arriba (`caption`). Imprime cuando
+// cargaron todas: antes, la hoja sale en blanco. Una que no carga no lo
+// detiene.
+export function photosDocument(photos, { title = "" } = {}) {
+  const pages = photos
+    .map(
+      ({ url, caption }) =>
+        `<div class="photo-page">${caption ? `<p>${escapeHtml(caption)}</p>` : ""}<img src="${escapeHtml(url)}" alt="${escapeHtml(caption || title)}" onload="photoReady()" onerror="photoReady()"></div>`,
+    )
+    .join("");
+  const script = `<script>let pending = ${photos.length}; function photoReady() { pending -= 1; if (pending === 0) { window.focus(); window.print(); } }</script>`;
+  const css = `
+    body { background: #fff; }
+    .photo-page { display: flex; flex-direction: column; align-items: center; page-break-after: always; }
+    .photo-page:last-child { page-break-after: auto; }
+    .photo-page p { margin: 0 0 6px; font-size: 11px; color: #333; }
+    .photo-page img { display: block; max-width: 100%; max-height: calc(100vh - 28px); object-fit: contain; }
+  `;
+  return printDocument({ title, body: script + pages, css, page: "portrait", margin: "8mm", autoPrint: false });
+}
+
+// Imprime fotos, una por hoja (`photosDocument`).
+export function printPhotos(photos, options) {
+  openPrintWindow(photosDocument(photos, options));
+}

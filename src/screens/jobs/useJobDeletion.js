@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cyclesService, subjobsService, workdaysService, jobsService } from "../../services";
 import { payrollsService } from "../../services/payrollsService";
 import { deleteCascade } from "../../services/workdayBatches";
+import { deleteCycleFiles } from "../../services/cycleAttachments";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
 
@@ -125,6 +126,7 @@ export function useJobDeletion({ isAdmin, loadCycles, loadJobs, loadSubjobs, ord
       await loadCycles(confirm.item.faenaId);
       return;
     }
+    await deleteCycleFiles(confirm.item.id);
     await cyclesService.remove(confirm.item.id);
     await loadCycles(confirm.item.faenaId);
   };

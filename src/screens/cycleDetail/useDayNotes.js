@@ -3,9 +3,11 @@ import { hasChanges } from "../../utils/formChanges";
 import { unshout } from "../../utils/textCase";
 import { attempt } from "../../utils/attempt";
 
-// Anotaciones de cada día de la labor activa: cuál se muestra, qué días se
-// pueden anotar y el modal que las edita, con el paso al día anterior y al
-// siguiente.
+const NONE = [];
+
+// Anotaciones de cada día de la labor activa: cuál se muestra, sus fotos y
+// documentos (`cycle.attachments`, ver `useDayAttachments`) y el modal que las
+// edita, con el paso al día anterior y al siguiente que tengan algo.
 export function useDayNotes({ activeLabor, activeLaborDatesWithProduction, cycle, cycleWrite, days, setCycle }) {
   // Anotaciones por (labor, día) en cycle.dayNotesByLabor = { [laborId]:
   // { "YYYY-MM-DD": "texto" } }. cycle.dayNotes (compartido entre labores)
@@ -21,12 +23,17 @@ export function useDayNotes({ activeLabor, activeLaborDatesWithProduction, cycle
   // Manda la anotación de la labor; si no tiene una para ese día, se usa la
   // compartida del ciclo.
   const noteForDay = (d) => activeLaborDayNotes[d] ?? legacyDayNotes[d] ?? "";
-  // Se puede anotar un día con producción de esta labor o que ya tenga
-  // anotación.
-  const dayHasContent = (d) => activeLaborDatesWithProduction.has(d) || !!noteForDay(d);
+  // Los adjuntos de la labor activa en un día.
+  const activeLaborFiles = activeLabor ? (cycle?.attachments || NONE).filter((a) => a.laborId === activeLabor.id) : NONE;
+  const filesForDay = (d) => activeLaborFiles.filter((a) => a.date === d);
+  // Un día con producción de esta labor, anotación o adjuntos. ◀ ▶ pasan
+  // solo por estos días.
+  const dayHasContent = (d) => activeLaborDatesWithProduction.has(d) || !!noteForDay(d) || filesForDay(d).length > 0;
 
+  // Cualquier día del ciclo se puede anotar: la planilla de asistencia se
+  // adjunta también antes de cargar las jornadas.
   const openDayNote = (date) => {
-    if (!activeLabor || !dayHasContent(date)) return;
+    if (!activeLabor || !days.includes(date)) return;
     setEditingDayNote({ laborId: activeLabor.id, date });
     setEditingDayNoteText(String(noteForDay(date) || ""));
   };
@@ -84,6 +91,7 @@ export function useDayNotes({ activeLabor, activeLaborDatesWithProduction, cycle
     dayNoteDirty,
     editingDayNote,
     editingDayNoteText,
+    filesForDay,
     goToDayNote,
     hasNextDayNote,
     hasPrevDayNote,

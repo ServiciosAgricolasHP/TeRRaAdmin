@@ -46,7 +46,9 @@ Período de trabajo en una subfaena. Contiene labores anidadas y la matriz de pr
 | `days` | string[] | fechas YYYY-MM-DD |
 | `labors` | `Labor[]` | embebido (ver abajo) |
 | `dayPrices` | `{ [laborId]: { [date]: PriceEntry } }` | combos/tiers. En cosecha y trato, el día puede llevar `piso` (monto del piso del día) y, en cosecha, `floorByContainer` (`{ [envase]: monto }`, un piso por envase; ver `docs/labor-types.md`) |
-| `dayNotes` | `{ [date]: string }` | anotación compartida del día (click sobre el header) |
+| `dayNotes` | `{ [date]: string }` | anotación compartida del día, de antes de que cada labor tuviera la suya: la app solo la lee |
+| `dayNotesByLabor` | `{ [laborId]: { [date]: string } }`? | anotación del día de cada labor (clic sobre la fecha del encabezado de la grilla) |
+| `attachments` | `[{ id, name, path, contentType, size, uploadedAt, uploadedBy, uploadedByName, laborId, date }]`? | fotos y documentos de las anotaciones del día (la hoja de asistencia, por ejemplo), igual que en `commitments`: el archivo en Cloud Storage, en `path` (`cycles/{cycleId}/{id}-{name}`), y acá su ficha, con la labor (`laborId`) y el día (`date`, YYYY-MM-DD) que respalda. Quitar la labor borra sus archivos, y eliminar el ciclo (o su faena o subfaena), todos. Con el ciclo cerrado no se escribe |
 | `summaryTotals` | `{ pagar, cobrar, at }`? | totales del resumen del ciclo, escritos por `CycleSummaryModal` al cerrarse (solo si cambiaron). Alimentan el margen por ciclo del Dashboard: van acá y no en `cycleSummaries` porque el Dashboard ya carga la lista de ciclos y así le salen gratis. Ausente en los ciclos cuyo resumen nunca se abrió. |
 | `createdAt/By`, `updatedAt/By` | ts, string | toda escritura de TeRRa pone `updatedAt`. La copia que comparten las pantallas se pone al día con él (`listCycles`) |
 

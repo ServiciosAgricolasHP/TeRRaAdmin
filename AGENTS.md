@@ -82,6 +82,7 @@ React 19 · Vite 7 · Tailwind CSS 4 · Firebase (Firestore + Auth) · ag-grid �
 - `marked` y `minisearch` van solo en el chunk de la ayuda (`screens/Help.jsx`, cargada con `React.lazy`).
 - `firebase/storage` se carga lazy en `services/storageFiles.js`, recién al subir o ver un adjunto.
 - `qrcode-generator` se carga lazy en `utils/qrImages.js`, recién al abrir la ficha para compartir de un trabajador.
+- `scanic` (el escáner de documentos, con su WASM adentro) se carga lazy en `utils/documentScan.js`, recién al limpiar una foto.
 
 ### Arquitectura
 
@@ -346,7 +347,7 @@ Cuatro capas, ninguna toca datos reales.
   acceso (`appAccess`) en la sesión de cada cuenta de prueba. Usa
   `@firebase/rules-unit-testing` y su propio project id (`demo-terra-rules`).
 - **Humo** (`tests/smoke/smoke.mjs`): abre cada pantalla y sus modales clave (la
-  grilla, el resumen del ciclo, la ficha del trabajador, generar una nómina y su
+  grilla, el resumen del ciclo, la anotación del día, la ficha del trabajador, generar una nómina y su
   detalle, el resumen de un transportista, los adjuntos) en el navegador, en
   escritorio y a 412 px. Usa la maquinaria de las capturas de la ayuda: Vite
   contra los emuladores, los datos de demo de `scripts/help/seed.mjs` y el Edge
@@ -373,7 +374,7 @@ de Firebase, en la base `hpdatabase`. `firebase.json` no las referencia a
 propósito: el emulador de los e2e las cargaría, y esos tests hablan con la base
 sin sesión. **`storage.rules`** se publica igual, en Storage → Reglas: los
 respaldos quedan cerrados desde el navegador, y los adjuntos de Cheques y pagos,
-Nómina y Transportes los usa una cuenta con acceso. Esas reglas no leen Firestore: revisan la marca
+Nómina, Transportes y las anotaciones del día de un ciclo los usa una cuenta con acceso. Esas reglas no leen Firestore: revisan la marca
 `appAccess` de la sesión (ver Auth).
 
 - **Una sesión sola no da acceso.** Lo que da acceso es tener perfil en
@@ -492,7 +493,8 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Finiquito | `settlement` | dentro de `employments` (`settlementStatus`) |
 | Imposiciones | `contributions` | |
 | AFP / Salud (previsión) | `pensionFund` / `healthInsurance` | dentro de `worker` |
-| Adjunto (foto o PDF de un vencimiento, de una nómina o de un resumen de transporte) | `attachment` | dentro de `commitments`, `payrolls` y `transportPayments` (`attachments`); el archivo, en Cloud Storage |
+| Adjunto (foto o PDF de un vencimiento, de una nómina, de un resumen de transporte o de la anotación de un día del ciclo) | `attachment` | dentro de `commitments`, `payrolls`, `transportPayments` y `cycles` (`attachments`); el archivo, en Cloud Storage |
+| Escáner de documentos (limpiar la foto de una hoja: enderezarla y dejarla en blanco) | `documentScan` | |
 
 Los nombres guardados en Firestore se conservan aunque no calcen con la tabla (las colecciones `faenas` y `transportPayrolls`, el campo `faenaId`, el campo `payrollId` de un resumen, los campos en español de `dteDocuments`): el código los lee y escribe con su nombre guardado. La lista con el nombre propuesto para cada uno está en `docs/data-model.md` ("Nombres en español pendientes de migración"); un campo nuevo nace en inglés.
 

@@ -65,6 +65,13 @@ describe("adjuntos", () => {
     await assertFails(upload("sup1", "payrolls/p1/a3-planilla.xlsx", { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   });
 
+  it("los de las anotaciones del día de un ciclo, en su carpeta, igual", async () => {
+    await assertSucceeds(upload("sup1", "cycles/C1/a1-asistencia.jpg"));
+    await assertSucceeds(getMetadata(ref(storageOf("sup1"), "cycles/C1/a1-asistencia.jpg")));
+    await assertSucceeds(deleteObject(ref(storageOf("sup1"), "cycles/C1/a1-asistencia.jpg")));
+    await assertFails(upload(null, "cycles/C1/a2-asistencia.jpg"));
+  });
+
   it("no acepta Word, Excel ni otros tipos", async () => {
     await assertFails(upload("sup1", "commitments/c1/a3-carta.docx", { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
     await assertFails(upload("sup1", "commitments/c1/a4-planilla.xlsx", { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));

@@ -101,7 +101,7 @@ export function buildColumnDefs(ctx) {
   }];
 
   // Encabezado del día con su anotación (`dayHeaders[d]`: `note` y
-  // `clickable`). Una columna simple usa `headerComponent`; un grupo con
+  // `files`, cuántos adjuntos). Una columna simple usa `headerComponent`; un grupo con
   // hijos, `headerGroupComponent`.
   const dayHdrParams = (d) => ({ date: d, ...dayHeaders[d] });
   const dayCellHdr = (d) => ({

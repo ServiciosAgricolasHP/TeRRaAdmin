@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Modal, { ModalCloseButton } from "../../../components/Modal";
-import { AttachmentRow } from "../../../components/AttachmentsModal";
+import { AttachmentRow } from "../../../components/AttachmentsPanel";
 import { FileViewer } from "../../../components/FileViewer";
 
 // Los archivos de todos los resúmenes de un transportista (`carrierFiles`,

@@ -1,7 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Modal, { ModalCloseButton } from "./Modal";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useToast } from "../contexts/ToastContext";
 import { attachmentSummary, viewerKind } from "../utils/attachments";
+import { attempt } from "../utils/attempt";
+import { errorText } from "../utils/errorText";
+import { printPhotos } from "../utils/printWindow";
 import { useFileUrl } from "../hooks/useFileUrl";
 
 const BTN =
@@ -30,9 +34,11 @@ function OpenOutside({ url, kind }) {
 // las flechas del teclado o deslizar en el teléfono pasan al anterior o al
 // siguiente de `files`. Cada archivo puede traer `context` (de dónde viene),
 // que se muestra junto a su tamaño y fecha. Un clic en la imagen la muestra en
-// su tamaño real, y otro la vuelve a ajustar.
+// su tamaño real, y otro la vuelve a ajustar. 🖨 Imprimir imprime la imagen en
+// una hoja, con de dónde viene y su nombre arriba.
 export function FileViewer({ files, startIndex = 0, onClose }) {
   const isMobile = useIsMobile();
+  const toast = useToast();
   const [index, setIndex] = useState(startIndex);
   const [zoomed, setZoomed] = useState(false);
   const touchX = useRef(null);
@@ -72,6 +78,12 @@ export function FileViewer({ files, startIndex = 0, onClose }) {
 
   if (!file) return null;
   const details = [file.context, attachmentSummary(file)].filter(Boolean);
+
+  const print = async () => {
+    const caption = [file.context, file.name].filter(Boolean).join(" · ");
+    const { error: err } = await attempt(() => printPhotos([{ url, caption }], { title: file.name }));
+    if (err) toast.error(errorText(err));
+  };
 
   const outside = !(kind === "image" || (kind === "pdf" && !isMobile));
   let media;
@@ -115,6 +127,11 @@ export function FileViewer({ files, startIndex = 0, onClose }) {
                 ›
               </button>
             </div>
+          )}
+          {url && kind === "image" && (
+            <button type="button" className={BTN} onClick={print}>
+              🖨 Imprimir
+            </button>
           )}
           {url && !outside && (
             <a href={url} target="_blank" rel="noreferrer" title="Abrir en otra pestaña" className={`${BTN} inline-flex items-center`}>

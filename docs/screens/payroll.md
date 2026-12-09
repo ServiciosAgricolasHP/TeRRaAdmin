@@ -283,7 +283,7 @@ Una nómina pendiente puede **pagarle** a una persona un anticipo que ya existe 
 
 ## Adjuntos de la nómina
 
-**📎 Adjuntos**, en el encabezado del detalle (`PayrollAttachments`), guarda los archivos que respaldan el pago: el comprobante de las transferencias, la cartola del banco. Abre el mismo modal de adjuntos que Cheques y pagos (`AttachmentsModal`, `components/`), con la nómina como dueña (`payrollAttachments`, `payrollsService`), y se ve con el mismo visor.
+**📎 Adjuntos**, en el encabezado del detalle (`PayrollAttachments`), guarda los archivos que respaldan el pago: el comprobante de las transferencias, la cartola del banco. Abre el mismo modal de adjuntos que Cheques y pagos (`AttachmentsModal`, `components/`), con la nómina como dueña (`payrollAttachments`, `payrollsService`), y se ve con el mismo visor. Una foto de un papel se puede limpiar antes de subirla (✨ Limpiar las fotos, ver `docs/screens/commitments.md`).
 
 - Se puede adjuntar en cualquier estado, también con la nómina pagada, que es cuando llega el comprobante.
 - Subir, preparar y quitar muestran el gato con la barra (`ProgressOverlay`); quitar, el que persigue su cola.
