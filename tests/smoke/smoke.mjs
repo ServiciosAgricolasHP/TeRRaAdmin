@@ -15,6 +15,7 @@ import { chromium } from "playwright-core";
 import { DESKTOP, PHONE, findBrowser, login, preparePage, requireEmulators, startApp } from "../../scripts/help/lib.mjs";
 import {
   DEMO_CYCLE,
+  DEMO_DAYS,
   LABOR_TYPES_CYCLE,
   clearDemo,
   seedAdmin,
@@ -108,6 +109,21 @@ const FLOWS = [
       await informal.getByText(/^Este ciclo ya tiene esta factura informal/).waitFor(LOAD);
       await closeTop(page, informal);
       await closeTop(page, summary);
+    },
+  },
+  {
+    name: "Anotación del día",
+    run: async (page, base) => {
+      await page.goto(`${base}/cycles/${DEMO_CYCLE}`);
+      await seen(page.getByText("Ana Pérez Soto")).waitFor(LOAD);
+      // En el teléfono la lista no tiene el encabezado de los días: el día se elige.
+      const picker = page.getByRole("combobox", { name: "Anotación de un día" });
+      if (await picker.isVisible()) await picker.selectOption(DEMO_DAYS[1]);
+      else await page.locator("span[title^='Llovió']").first().click();
+      const note = modal(page, /Anotación del/);
+      await note.getByRole("checkbox", { name: /Limpiar las fotos/, checked: true }).waitFor();
+      await note.getByText("Todavía no hay adjuntos.").waitFor();
+      await closeTop(page, note);
     },
   },
   {

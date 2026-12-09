@@ -1,8 +1,9 @@
 rules_version = '2';
 
 // Cloud Storage guarda los respaldos en JSON (`backups/`) y los adjuntos: los
-// de Cheques y pagos (`commitments/{id}/…`), los de Nómina (`payrolls/{id}/…`)
-// y los de los resúmenes de Transportes (`transportPayments/{id}/…`).
+// de Cheques y pagos (`commitments/{id}/…`), los de Nómina (`payrolls/{id}/…`),
+// los de los resúmenes de Transportes (`transportPayments/{id}/…`) y los de las
+// anotaciones del día de un ciclo (`cycles/{id}/…`).
 //
 // Los respaldos tienen la base entera (RUT, cuentas y montos) y nadie los lee
 // ni los escribe desde el navegador: los escriben las funciones con el admin
@@ -27,7 +28,7 @@ service firebase.storage {
 
     // Las carpetas de adjuntos, una por colección (`services/attachments.js`).
     function isAttachmentFolder(folder) {
-      return folder in ["commitments", "payrolls", "transportPayments"];
+      return folder in ["commitments", "payrolls", "transportPayments", "cycles"];
     }
 
     function isAttachmentType() {

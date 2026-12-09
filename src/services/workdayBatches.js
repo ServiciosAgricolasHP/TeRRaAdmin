@@ -5,6 +5,7 @@ import { commitInChunks } from "./batchWrites";
 import { deleteWorkdayInBatch } from "./workdayDeletions";
 import { logAction } from "./logger";
 import { movedWorkday } from "../utils/cycleCreation";
+import { deleteCycleFiles } from "./cycleAttachments";
 
 // Una jornada eliminada deja su marca en el mismo lote (dos operaciones), y una
 // movida además se escribe en su id nuevo (tres).
@@ -53,8 +54,9 @@ export async function writeWorkdays({ sets = [], deletes = [], moves = [], onPro
 }
 
 // Elimina en cascada ciclos con sus jornadas, y las subfaenas que se pidan:
-// las jornadas en lotes y después cada ciclo y cada subfaena, con su propio
-// registro. Las jornadas dejan uno solo, `cascadeDelete`, a nombre de lo que
+// primero los archivos de los ciclos (los adjuntos de sus anotaciones del día,
+// `deleteCycleFiles`), las jornadas en lotes y después cada ciclo y cada
+// subfaena, con su propio registro. Las jornadas dejan uno solo, `cascadeDelete`, a nombre de lo que
 // se eliminó (`entity`, `entityId`: la faena o el ciclo). Quien llama ya
 // revisó que ninguna jornada esté en una nómina.
 //
@@ -62,6 +64,7 @@ export async function writeWorkdays({ sets = [], deletes = [], moves = [], onPro
 // "cycles".
 export async function deleteCascade({ entity, entityId, cycles, subjobs = [], workdays, onProgress = () => {} }) {
   const ids = workdays.map((w) => w.id);
+  for (const c of cycles) await deleteCycleFiles(c.id);
   onProgress({ stage: "workdays", done: 0, total: ids.length });
   await writeWorkdays({ deletes: ids, onProgress: (done, total) => onProgress({ stage: "workdays", done, total }) });
   onProgress({ stage: "cycles" });

@@ -71,6 +71,7 @@ import { LaborToolbar } from "./cycleDetail/LaborToolbar";
 import { PricesPanel } from "./cycleDetail/PricesPanel";
 import { GridToolbar } from "./cycleDetail/GridToolbar";
 import { DayNoteModal } from "./cycleDetail/DayNoteModal";
+import { MobileDayNotePicker } from "./cycleDetail/MobileDayNotePicker";
 import { AddPriceModal } from "./cycleDetail/AddPriceModal";
 import { AddDaysModal } from "./cycleDetail/AddDaysModal";
 import { LaborFormModal } from "./cycleDetail/LaborFormModal";
@@ -331,11 +332,11 @@ export default function CycleDetail() {
 
   const {
     closeDayNote,
-    dayHasContent,
     dayNoteBusy,
     dayNoteDirty,
     editingDayNote,
     editingDayNoteText,
+    filesForDay,
     goToDayNote,
     hasNextDayNote,
     hasPrevDayNote,
@@ -598,6 +599,7 @@ export default function CycleDetail() {
     cycle,
     cycleWrite,
     dayPrices,
+    guardedWrite,
     id,
     setActiveLaborId,
     setCycle,
@@ -729,7 +731,7 @@ export default function CycleDetail() {
   const gridDayTiers = useStableValue(dayTiersByDate, JSON.stringify(dayTiersByDate));
   const gridDayStages = useStableValue(dayStagesByDate, JSON.stringify(dayStagesByDate));
   const gridFloorsByDate = useStableValue(floorsByDate, JSON.stringify(floorsByDate));
-  const dayHeaderInfo = Object.fromEntries(days.map((d) => [d, { note: noteForDay(d), clickable: dayHasContent(d) }]));
+  const dayHeaderInfo = Object.fromEntries(days.map((d) => [d, { note: noteForDay(d), files: filesForDay(d).length }]));
   const gridDayHeaders = useStableValue(dayHeaderInfo, JSON.stringify(dayHeaderInfo));
 
   const columnDefs = useMemo(
@@ -855,6 +857,7 @@ export default function CycleDetail() {
     editingDayNote,
     editingDayNoteText,
     enabledLeaders,
+    filesForDay,
     floorBulk,
     floorBulkBusy,
     floorMetricsByLabor,
@@ -894,10 +897,12 @@ export default function CycleDetail() {
     monthlyConfirm,
     navigate,
     nextCycle,
+    noteForDay,
     onlyWithProduction,
     employmentLoading,
     isEmploymentView,
     openCreateLabor,
+    openDayNote,
     openEditLabor,
     orderedGroups,
     overtimeDayMetricsByLabor,
@@ -1039,15 +1044,18 @@ export default function CycleDetail() {
             </>
             )}
 
-            {isMobile && workers.length > 0 && (
-              <div className="mb-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDesktopGrid((v) => !v)}
-                  className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-xs hover:bg-[var(--color-accent-soft)]"
-                >
-                  {showDesktopGrid ? "📋 Ver por trabajador" : "🗂 Ver grilla completa"}
-                </button>
+            {isMobile && activeLabor && (
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {workers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDesktopGrid((v) => !v)}
+                    className="min-h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-xs hover:bg-[var(--color-accent-soft)]"
+                  >
+                    {showDesktopGrid ? "📋 Ver por trabajador" : "🗂 Ver grilla completa"}
+                  </button>
+                )}
+                <MobileDayNotePicker />
               </div>
             )}
 

@@ -62,8 +62,9 @@ export function AttachmentRow({ attachment, disabled, onOpen, onRemove }) {
 // imagen copiada de WhatsApp Web, o 📋 Pegar imagen en el teléfono). Con
 // ✨ Limpiar las fotos marcado, cada foto pasa antes por el escáner
 // (`ScanModal`). `renderProgress(stage)` dibuja el avance a la manera de la
-// pantalla; sin él, una barra.
-export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
+// pantalla; sin él, una barra. Con `readOnly` (un ciclo cerrado) solo se ven:
+// sin el recuadro para subir y sin quitar.
+export function AttachmentsPanel({ attachments, uploads, renderProgress, readOnly = false }) {
   const isMobile = useIsMobile();
   const { busy, stage, rejected, add, pasteFromClipboard, remove, scan, setScan, scanPhoto, scanPosition, scanTotal, scanAnswered } = uploads;
   const [removing, setRemoving] = useState(null);
@@ -76,7 +77,7 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
   // Ctrl+V en cualquier parte del modal abierto, salvo con el visor o el
   // escáner encima.
   const onPaste = useEffectEvent((e) => {
-    if (viewing !== null || scanPhoto) return;
+    if (readOnly || viewing !== null || scanPhoto) return;
     const files = transferFiles(e.clipboardData);
     if (files.length === 0) return;
     e.preventDefault();
@@ -109,48 +110,50 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
 
   return (
     <>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={drop}
-        className={`rounded-lg border-2 border-dashed p-4 text-center ${
-          dragging ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border)]"
-        }`}
-      >
-        <div className="flex flex-wrap justify-center gap-2">
-          {isMobile && (
-            <button type="button" className={BTN} disabled={busy} onClick={() => cameraRef.current?.click()}>
-              📷 Sacar foto
+      {!readOnly && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={drop}
+          className={`rounded-lg border-2 border-dashed p-4 text-center ${
+            dragging ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border)]"
+          }`}
+        >
+          <div className="flex flex-wrap justify-center gap-2">
+            {isMobile && (
+              <button type="button" className={BTN} disabled={busy} onClick={() => cameraRef.current?.click()}>
+                📷 Sacar foto
+              </button>
+            )}
+            <button type="button" className={BTN} disabled={busy} onClick={() => pickRef.current?.click()}>
+              📎 Elegir archivos
             </button>
-          )}
-          <button type="button" className={BTN} disabled={busy} onClick={() => pickRef.current?.click()}>
-            📎 Elegir archivos
-          </button>
-          {canReadClipboard && (
-            <button type="button" className={BTN} disabled={busy} onClick={pasteFromClipboard}>
-              📋 Pegar imagen
-            </button>
-          )}
+            {canReadClipboard && (
+              <button type="button" className={BTN} disabled={busy} onClick={pasteFromClipboard}>
+                📋 Pegar imagen
+              </button>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-[var(--color-muted)]">
+            {isMobile
+              ? "Fotos, imágenes y PDF, hasta 10 MB. Las fotos se achican antes de subirlas."
+              : "Arrastra los archivos aquí o pega una imagen con Ctrl+V, como una copiada de WhatsApp Web. Fotos, imágenes y PDF, hasta 10 MB; las fotos se achican antes de subirlas."}{" "}
+            Word y Excel se guardan como PDF primero.
+          </p>
+          <label className="mt-2 inline-flex min-h-8 cursor-pointer flex-wrap items-center justify-center gap-x-2 text-sm">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <input type="checkbox" checked={scan} disabled={busy} onChange={(e) => setScan(e.target.checked)} />
+              ✨ Limpiar las fotos
+            </span>
+            <span className="text-xs text-[var(--color-muted)]">(enderezar la hoja y dejarla en blanco)</span>
+          </label>
+          <input ref={pickRef} type="file" accept={ACCEPT} multiple hidden onChange={fromInput} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={fromInput} />
         </div>
-        <p className="mt-2 text-xs text-[var(--color-muted)]">
-          {isMobile
-            ? "Fotos, imágenes y PDF, hasta 10 MB. Las fotos se achican antes de subirlas."
-            : "Arrastra los archivos aquí o pega una imagen con Ctrl+V, como una copiada de WhatsApp Web. Fotos, imágenes y PDF, hasta 10 MB; las fotos se achican antes de subirlas."}{" "}
-          Word y Excel se guardan como PDF primero.
-        </p>
-        <label className="mt-2 inline-flex min-h-8 cursor-pointer flex-wrap items-center justify-center gap-x-2 text-sm">
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <input type="checkbox" checked={scan} disabled={busy} onChange={(e) => setScan(e.target.checked)} />
-            ✨ Limpiar las fotos
-          </span>
-          <span className="text-xs text-[var(--color-muted)]">(enderezar la hoja y dejarla en blanco)</span>
-        </label>
-        <input ref={pickRef} type="file" accept={ACCEPT} multiple hidden onChange={fromInput} />
-        <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={fromInput} />
-      </div>
+      )}
 
       {stage &&
         (renderProgress ? (
@@ -168,13 +171,13 @@ export function AttachmentsPanel({ attachments, uploads, renderProgress }) {
         </ul>
       )}
 
-      <h3 className="mb-2 mt-5 text-sm font-semibold">Adjuntos ({attachments.length})</h3>
+      <h3 className={`mb-2 text-sm font-semibold ${readOnly ? "" : "mt-5"}`}>Adjuntos ({attachments.length})</h3>
       {attachments.length === 0 ? (
         <p className="text-sm text-[var(--color-muted)]">Todavía no hay adjuntos.</p>
       ) : (
         <div className="divide-y divide-[var(--color-border)] rounded-md border border-[var(--color-border)]">
           {attachments.map((a, i) => (
-            <AttachmentRow key={a.id} attachment={a} disabled={busy} onOpen={() => setViewing(i)} onRemove={setRemoving} />
+            <AttachmentRow key={a.id} attachment={a} disabled={busy} onOpen={() => setViewing(i)} onRemove={readOnly ? null : setRemoving} />
           ))}
         </div>
       )}
