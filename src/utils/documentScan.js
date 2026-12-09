@@ -2,9 +2,11 @@
 // foto en un canvas, los bordes de la hoja y el editor de sus esquinas
 // (scanic, que se carga recién al usarlo, en un chunk aparte, con su WASM
 // adentro y sin pedir nada a otro sitio), la hoja enderezada con el filtro
-// (`utils/scanImage.js`) y el JPEG que se sube.
+// (`utils/scanImage.js`) y las líneas de su tabla derechas
+// (`utils/straightenLines.js`), y el JPEG que se sube.
 import { IMAGE_MAX_SIDE, shrinkSize } from "./attachments";
 import { applyScanFilter, fullPageCorners, growToPaper } from "./scanImage";
+import { straightenPage } from "./straightenLines";
 
 // El lado más largo de la foto con que se trabaja: más que lo que se sube,
 // así la hoja enderezada no pierde detalle.
@@ -96,9 +98,29 @@ export async function openCornerEditor(container, canvas, corners, onChange) {
   });
 }
 
+// Los píxeles en un canvas, con el lado más largo en `IMAGE_MAX_SIDE` como
+// mucho.
+function imageToCanvas(image) {
+  const full = document.createElement("canvas");
+  full.width = image.width;
+  full.height = image.height;
+  full.getContext("2d").putImageData(image, 0, 0);
+  const { width, height } = shrinkSize(image.width, image.height, IMAGE_MAX_SIDE);
+  if (width === image.width && height === image.height) return full;
+  const out = document.createElement("canvas");
+  out.width = width;
+  out.height = height;
+  const ctx = out.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(full, 0, 0, width, height);
+  return out;
+}
+
 // La hoja enderezada desde sus esquinas, con el lado más largo en
-// `IMAGE_MAX_SIDE` como mucho y el filtro aplicado (`SCAN_FILTERS`).
-export async function renderPage(canvas, corners, filter) {
+// `IMAGE_MAX_SIDE` como mucho y el filtro aplicado (`SCAN_FILTERS`). Con
+// `straighten`, si la hoja tiene una tabla, sus filas y columnas quedan
+// derechas (`straightenPage`); `straightened` dice si las encontró.
+export async function renderPage(canvas, corners, { filter, straighten }) {
   const { extractDocument } = await scanic();
   const result = await extractDocument(canvas, corners, { output: "canvas" });
   if (!result?.success || !result.output) throw new Error("No se pudo enderezar la hoja. Prueba moviendo las esquinas.");
@@ -110,12 +132,17 @@ export async function renderPage(canvas, corners, filter) {
   const ctx = out.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(page, 0, 0, width, height);
-  if (filter !== "none") {
-    const image = ctx.getImageData(0, 0, width, height);
-    applyScanFilter(image, filter);
-    ctx.putImageData(image, 0, 0);
+  if (filter === "none" && !straighten) return { canvas: out, straightened: false };
+  const image = ctx.getImageData(0, 0, width, height);
+  applyScanFilter(image, filter);
+  if (straighten) {
+    // Las líneas se buscan en la hoja limpia: sin filtro, en una copia.
+    const inkSource = filter === "none" ? applyScanFilter(new ImageData(Uint8ClampedArray.from(image.data), width, height), "clean") : image;
+    const flat = straightenPage(image, inkSource);
+    if (flat) return { canvas: imageToCanvas(new ImageData(flat.data, flat.width, flat.height)), straightened: true };
   }
-  return out;
+  ctx.putImageData(image, 0, 0);
+  return { canvas: out, straightened: false };
 }
 
 // El canvas en JPEG, listo para subir.

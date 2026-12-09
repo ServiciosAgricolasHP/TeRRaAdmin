@@ -9,12 +9,13 @@ const PRIMARY =
   "min-h-9 rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50";
 
 // Limpia una foto de un documento antes de subirla, como un escáner: busca
-// la hoja, deja ajustar sus esquinas, la endereza y deja el papel blanco
-// (`useScan`). `onScanned({ blob, name, contentType })` recibe la hoja
+// la hoja, deja ajustar sus esquinas, la endereza, deja el papel blanco y
+// pone derechas las filas y columnas de una tabla (`useScan`). `onScanned({ blob, name, contentType })` recibe la hoja
 // limpia; `onKeep` sube la foto tal cual y `onSkip` (el ✕) no la sube.
 // `position` y `total` cuentan las fotos de una tanda.
 export function ScanModal({ file, position, total, onScanned, onKeep, onSkip }) {
-  const { backToEdges, busy, chooseFilter, error, filter, photo, result, setCorners, step, toResult, fitWholePhoto } = useScan(file);
+  const { backToEdges, busy, chooseFilter, error, filter, fitWholePhoto, photo, result, setCorners, step, straighten, toggleStraighten, toResult } =
+    useScan(file);
   const title = `✨ Limpiar la foto${total > 1 ? ` (${position} de ${total})` : ""}`;
   const save = () => result && onScanned({ blob: result.blob, name: file.name, contentType: "image/jpeg" });
 
@@ -57,6 +58,18 @@ export function ScanModal({ file, position, total, onScanned, onKeep, onSkip }) 
               {f.label}
             </button>
           ))}
+        </div>
+        <div className="mb-3 flex flex-col items-center">
+          <label
+            className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm"
+            title="Deja horizontales las filas y verticales las columnas de una tabla, aunque la foto se haya sacado en ángulo o la hoja esté curvada"
+          >
+            <input type="checkbox" checked={straighten} disabled={busy} onChange={toggleStraighten} />
+            📐 Enderezar las líneas
+          </label>
+          {straighten && result && !result.straightened && !busy && (
+            <p className="text-xs text-[var(--color-muted)]">No se encontraron las líneas de una tabla: la hoja queda como está.</p>
+          )}
         </div>
         {result && (
           <img
