@@ -14,9 +14,11 @@ import {
 } from "../../utils/cycleSummary";
 import { importedLaborsDataOf, chargeLaborsOf, chargeCarriersOf, chargeSubtotal } from "../../utils/cycleCharge";
 import { fmtCurrency } from "../../utils/format";
+import { cycleFiles } from "../../utils/cycleAttachments";
 import { DEFAULT_HIDDEN_COLUMNS, hiddenColumnsOf } from "../../utils/summaryTables";
 import { ChargeEditor } from "./cycleSummaryModal/ChargeEditor";
 import { ColumnsMenu } from "./cycleSummaryModal/ColumnsMenu";
+import { CycleFilesModal } from "./cycleSummaryModal/CycleFilesModal";
 import { EditingWatermark } from "./cycleSummaryModal/EditingWatermark";
 import { ImportCyclesModal } from "./cycleSummaryModal/ImportCyclesModal";
 import { ImportLaborsModal } from "./cycleSummaryModal/ImportLaborsModal";
@@ -56,6 +58,7 @@ export default function CycleSummaryModal({
   // para posicionar el popover por portal, sin que el overflow del Modal
   // padre lo recorte.
   const [colsMenuOpen, setColsMenuOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const colsBtnRef = useRef(null);
   const printRef = useRef(null);
   const cycleId = cycle?.id;
@@ -133,6 +136,8 @@ export default function CycleSummaryModal({
   const laborWorkerGrids = useMemo(() => laborWorkerGridsOf(cycle?.labors, workdaysByLabor), [cycle?.labors, workdaysByLabor]);
 
   const transportData = useMemo(() => transportByCarrier(trips), [trips]);
+
+  const files = useMemo(() => cycleFiles(cycle?.attachments, cycle?.labors), [cycle?.attachments, cycle?.labors]);
 
   const carrierById = useMemo(() => new Map(carriers.map((c) => [c.id, c])), [carriers]);
 
@@ -348,6 +353,15 @@ export default function CycleSummaryModal({
             )}
           </>
         )}
+        {files.length > 0 && (
+          <button
+            onClick={() => setFilesOpen(true)}
+            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
+            title="Las fotos y documentos de las anotaciones del día, para verlos o imprimirlos"
+          >
+            📎 Adjuntos ({files.length})
+          </button>
+        )}
         {loading && <span className="text-xs text-[var(--color-muted)]">Cargando...</span>}
         <span className="ml-auto flex items-center gap-3 text-sm">
           {lastEditLabel && (
@@ -474,6 +488,8 @@ export default function CycleSummaryModal({
           onConfirm={applyImport}
         />
       )}
+
+      {filesOpen && <CycleFilesModal cycleLabel={cycle?.label || ""} files={files} onClose={() => setFilesOpen(false)} />}
 
       {informalInvoice.form && (
         <InformalInvoiceFormModal

@@ -5,7 +5,8 @@
 // nombra: si Storage falla, el ciclo queda como estaba.
 import { cyclesService } from "./index";
 import { deleteAttachmentFiles } from "./attachments";
-import { deleteFile } from "./storageFiles";
+import { deleteFile, fileUrl } from "./storageFiles";
+import { printPhotos } from "../utils/printWindow";
 
 export const CYCLE_ATTACHMENTS_FOLDER = "cycles";
 
@@ -22,4 +23,15 @@ export async function deleteLaborFiles(attachments, laborId) {
   const list = attachments || [];
   await Promise.all(list.filter((a) => a.laborId === laborId).map((a) => deleteFile(a.path)));
   return list.filter((a) => a.laborId !== laborId);
+}
+
+// Imprime las fotos de `files` (`cycleFiles`, `utils/cycleAttachments.js`), una
+// por hoja con su labor, día y nombre arriba. Los PDF no van.
+export async function printCycleFiles(files, title) {
+  const photos = files.filter((f) => f.contentType?.startsWith("image/"));
+  const urls = await Promise.all(photos.map((f) => fileUrl(f.path)));
+  printPhotos(
+    photos.map((f, i) => ({ url: urls[i], caption: f.caption })),
+    { title },
+  );
 }
