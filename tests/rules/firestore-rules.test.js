@@ -38,6 +38,25 @@ const as = (uid, token) => env.authenticatedContext(uid, token).firestore();
 // Cuenta de Authentication sin perfil en `users`.
 const stranger = () => as("stranger");
 
+// El id de una planilla de asistencia: `{fecha}__{faenaId}__{uid}`.
+const SHEET = "attendanceSheets/2026-12-07__f1__harv1";
+const CLOSED_SHEET = "attendanceSheets/2026-12-06__f1__harv1";
+
+// Asistencia con la forma que escribe la app de terreno.
+function entry(extra = {}) {
+  return {
+    workerId: "22222222-2",
+    rut: "22222222-2",
+    name: "Beto",
+    idType: "rut",
+    idMethod: "companyQr",
+    state: "present",
+    deviceAt: Timestamp.fromDate(new Date("2026-12-07T10:00:00Z")),
+    serverAt: serverTimestamp(),
+    ...extra,
+  };
+}
+
 // Pesaje con la forma que escribe el escáner.
 function weight(extra = {}) {
   return {
@@ -101,6 +120,10 @@ beforeEach(async () => {
     await setDoc(doc(db, "functionJobs/j1"), { type: "ping", status: "done", requestedBy: "admin1" });
     await setDoc(doc(db, "commitmentNotifications/2026-10-16"), { status: "sent", count: 1 });
     await setDoc(doc(db, "harvestWorkers/11111111-1"), { name: "Ana", rut: "11111111-1", idQr: ["HP-001"] });
+    await setDoc(doc(db, "attendanceCycles/c1"), { faenaId: "f1", faenaName: "Fundo Uno", cycleLabel: "Fundo Uno/Cuartel/Temporada", status: "open" });
+    await setDoc(doc(db, SHEET), { date: "2026-12-07", faenaId: "f1", supervisorUid: "harv1", status: "open" });
+    await setDoc(doc(db, `${SHEET}/entries/11111111-1`), { workerId: "11111111-1", state: "present", idMethod: "idCard" });
+    await setDoc(doc(db, CLOSED_SHEET), { date: "2026-12-06", faenaId: "f1", supervisorUid: "harv1", status: "closed" });
   });
 });
 
@@ -415,6 +438,124 @@ describe("ficha esencial (harvestWorkers)", () => {
     await assertFails(setDoc(doc(as("admin1"), "harvestWorkers/22222222-2"), { name: "Beto" }));
     await assertFails(updateDoc(doc(as("sup1"), "harvestWorkers/11111111-1"), { name: "Otra" }));
     await assertFails(deleteDoc(doc(as("admin1"), "harvestWorkers/11111111-1")));
+  });
+});
+
+describe("árbol de asistencia (attendanceCycles)", () => {
+  it("se lee con perfil, pero nadie lo escribe desde la app", async () => {
+    await assertSucceeds(getDoc(doc(as("harv1"), "attendanceCycles/c1")));
+    await assertSucceeds(getDocs(collection(as("sup1"), "attendanceCycles")));
+    await assertFails(getDoc(doc(anon(), "attendanceCycles/c1")));
+    await assertFails(setDoc(doc(as("admin1"), "attendanceCycles/c2"), { faenaId: "f1" }));
+    await assertFails(updateDoc(doc(as("sup1"), "attendanceCycles/c1"), { cycleLabel: "Otra" }));
+    await assertFails(deleteDoc(doc(as("admin1"), "attendanceCycles/c1")));
+  });
+
+  it("el ciclo con los precios sigue cerrado para una cuenta de terreno", async () => {
+    await assertFails(getDoc(doc(as("harv1"), "cycles/c1")));
+    await assertFails(getDocs(collection(as("harv1"), "faenas")));
+  });
+});
+
+describe("planillas de asistencia (attendanceSheets)", () => {
+  const sheet = (extra = {}) => ({ date: "2026-12-08", faenaId: "f1", supervisorUid: "harv1", status: "open", ...extra });
+
+  it("una cuenta de terreno crea las suyas, con su uid en el id", async () => {
+    const db = as("harv1");
+    await assertSucceeds(setDoc(doc(db, "attendanceSheets/2026-12-08__f1__harv1"), sheet()));
+    // El id termina en el uid de otra persona.
+    await assertFails(setDoc(doc(db, "attendanceSheets/2026-12-08__f1__harv2"), sheet({ supervisorUid: "harv2" })));
+    // El id es suyo, pero la planilla dice que es de otra persona.
+    await assertFails(setDoc(doc(db, "attendanceSheets/2026-12-08__f2__harv1"), sheet({ supervisorUid: "harv2" })));
+    // Nace cerrada.
+    await assertFails(setDoc(doc(db, "attendanceSheets/2026-12-09__f1__harv1"), sheet({ status: "closed" })));
+  });
+
+  it("lee las suyas y no las ajenas", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "attendanceSheets/2026-12-07__f1__harv2"), sheet({ supervisorUid: "harv2" }));
+    });
+    const db = as("harv1");
+    await assertSucceeds(getDoc(doc(db, SHEET)));
+    await assertFails(getDoc(doc(db, "attendanceSheets/2026-12-07__f1__harv2")));
+    await assertSucceeds(getDocs(query(collection(db, "attendanceSheets"), where("supervisorUid", "==", "harv1"))));
+    // Sin el filtro, la consulta traería las de todos.
+    await assertFails(getDocs(collection(db, "attendanceSheets")));
+  });
+
+  it("la edita mientras está abierta, la cierra y no la reabre", async () => {
+    const db = as("harv1");
+    await assertSucceeds(updateDoc(doc(db, SHEET), { laborText: "Máquinas de frambuesa", endTime: "20:00" }));
+    await assertFails(updateDoc(doc(db, SHEET), { date: "2026-12-08" }));
+    await assertFails(updateDoc(doc(db, SHEET), { faenaId: "f2" }));
+    await assertFails(updateDoc(doc(db, SHEET), { supervisorUid: "harv2" }));
+    await assertSucceeds(updateDoc(doc(db, SHEET), { status: "closed", closedBy: "harv1" }));
+    await assertFails(updateDoc(doc(db, CLOSED_SHEET), { status: "open" }));
+    await assertFails(updateDoc(doc(db, CLOSED_SHEET), { notes: "otra cosa" }));
+  });
+
+  it("nadie borra una planilla, ni la oficina", async () => {
+    await assertFails(deleteDoc(doc(as("harv1"), SHEET)));
+    await assertFails(deleteDoc(doc(as("sup1"), SHEET)));
+    await assertFails(deleteDoc(doc(as("admin1"), SHEET)));
+  });
+
+  it("la oficina las lee y las corrige", async () => {
+    await assertSucceeds(getDocs(collection(as("sup1"), "attendanceSheets")));
+    await assertSucceeds(updateDoc(doc(as("admin1"), CLOSED_SHEET), { notes: "corregida en la oficina" }));
+  });
+});
+
+describe("asistencias (attendanceSheets/{id}/entries)", () => {
+  it("se registran con la hora del servidor, en una planilla propia y abierta", async () => {
+    const db = as("harv1");
+    await assertSucceeds(setDoc(doc(db, `${SHEET}/entries/22222222-2`), entry()));
+    // El id del documento es el del trabajador: nadie queda dos veces.
+    await assertFails(setDoc(doc(db, `${SHEET}/entries/33333333-3`), entry()));
+    // `serverAt` tiene que ser la hora del servidor, no una del teléfono.
+    await assertFails(
+      setDoc(doc(db, `${SHEET}/entries/44444444-4`), entry({ workerId: "44444444-4", serverAt: Timestamp.fromDate(new Date("2020-01-01")) })),
+    );
+    // Una planilla cerrada no recibe más asistencias.
+    await assertFails(setDoc(doc(db, `${CLOSED_SHEET}/entries/22222222-2`), entry()));
+  });
+
+  it("no entra a la planilla de otra persona", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "attendanceSheets/2026-12-07__f1__harv2"), { date: "2026-12-07", faenaId: "f1", supervisorUid: "harv2", status: "open" });
+    });
+    const db = as("harv1");
+    await assertFails(setDoc(doc(db, "attendanceSheets/2026-12-07__f1__harv2/entries/22222222-2"), entry()));
+    await assertFails(getDoc(doc(db, "attendanceSheets/2026-12-07__f1__harv2/entries/22222222-2")));
+  });
+
+  it("se anulan con motivo; no se borran ni se reescribe cómo se registraron", async () => {
+    const db = as("harv1");
+    await assertSucceeds(updateDoc(doc(db, `${SHEET}/entries/11111111-1`), { voidedAt: serverTimestamp(), voidedBy: "harv1", voidReason: "se retiró antes" }));
+    await assertSucceeds(updateDoc(doc(db, `${SHEET}/entries/11111111-1`), { state: "earlyLeave" }));
+    await assertFails(updateDoc(doc(db, `${SHEET}/entries/11111111-1`), { idMethod: "manual" }));
+    await assertFails(updateDoc(doc(db, `${SHEET}/entries/11111111-1`), { deviceAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, `${SHEET}/entries/11111111-1`), { serverAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(db, `${SHEET}/entries/11111111-1`)));
+    await assertFails(deleteDoc(doc(as("admin1"), `${SHEET}/entries/11111111-1`)));
+  });
+
+  it("la oficina las lee", async () => {
+    await assertSucceeds(getDocs(collection(as("sup1"), `${SHEET}/entries`)));
+  });
+});
+
+describe("solicitudes de alta (workerRequests)", () => {
+  it("una cuenta de terreno pide un alta a su nombre y lee las suyas", async () => {
+    const db = as("harv1");
+    const request = { name: "Nueva Persona", rut: "33333333-3", status: "pending", requestedBy: "harv1", idMethod: "manual" };
+    await assertSucceeds(setDoc(doc(db, "workerRequests/r1"), request));
+    await assertFails(setDoc(doc(db, "workerRequests/r2"), { ...request, requestedBy: "harv2" }));
+    await assertFails(setDoc(doc(db, "workerRequests/r3"), { ...request, status: "linked" }));
+    await assertSucceeds(getDoc(doc(db, "workerRequests/r1")));
+    // Resolverla es de la oficina.
+    await assertFails(updateDoc(doc(db, "workerRequests/r1"), { status: "linked" }));
+    await assertSucceeds(updateDoc(doc(as("sup1"), "workerRequests/r1"), { status: "linked", workerId: "33333333-3" }));
   });
 });
 
