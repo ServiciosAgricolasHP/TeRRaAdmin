@@ -53,26 +53,6 @@ if (typeof window !== "undefined") {
   });
 }
 
-// Intenta fijar la orientación horizontal desde JS. El `orientation:
-// landscape` del manifest solo aplica con la PWA instalada, y este lock falla
-// en silencio fuera de pantalla completa: en la práctica cubre la PWA
-// instalada en Android.
-if (typeof window !== "undefined" && typeof screen !== "undefined" && screen.orientation) {
-  const tryLock = () => {
-    try {
-      const p = screen.orientation.lock?.("landscape");
-      // Puede devolver una Promise o undefined; el rechazo se ignora.
-      if (p && typeof p.then === "function") p.catch(() => { /* noop */ });
-    } catch { /* noop */ }
-  };
-  tryLock();
-  document.addEventListener("fullscreenchange", tryLock);
-  // Al volver a la pestaña el lock pudo haberse liberado.
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) tryLock();
-  });
-}
-
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <App />
