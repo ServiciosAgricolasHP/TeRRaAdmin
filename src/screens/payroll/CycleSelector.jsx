@@ -81,7 +81,7 @@ export function CycleSelector({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
         <input
           value={search}

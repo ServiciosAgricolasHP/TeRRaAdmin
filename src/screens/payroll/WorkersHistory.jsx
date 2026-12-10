@@ -334,7 +334,7 @@ export function WorkersHistory({ faenas, workers }) {
       </div>
 
       {/* Contenido principal */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="list-fill overflow-y-auto">
         {!selectedWorker ? (
           <WorkersList
             workers={filteredWorkers}

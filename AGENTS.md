@@ -300,7 +300,9 @@ Se consulta con `firebase firestore:databases:get hpdatabase`.
 
 ### Alto de las listas y grillas
 
-- **Regla**: la lista va `min-h-0 flex-1` dentro del `flex h-full flex-col` de la raíz y toma el alto que queda libre (Advances, Workers). Sin alto fijo ni control para arrastrarlo.
+- **Regla**: la lista va con `list-fill` (`index.css`) dentro del `flex h-full flex-col` de la raíz y toma el alto que queda libre (Advances, Workers). Sin alto fijo ni control para arrastrarlo.
+  - `list-fill` es `min-h-0 flex-1` y, en una pantalla de 560 px de alto o menos, un alto mínimo igual a lo que se ve del `<main>`. Es el caso de un teléfono en horizontal, que ya pasa de `md` y muestra la vista de escritorio: el título y los filtros se comerían el alto, así que la lista llena la pantalla y se desplaza la página.
+  - La app mide `h-dvh` (`Layout`), el alto que se ve: en el teléfono, la barra de direcciones del navegador no tapa el final de la lista.
 - Si la lista tiene algo debajo, eso va con `shrink-0` y un `max-h` propio, y la lista lleva además un alto mínimo para que no desaparezca en pantallas bajas: es el caso de la vista previa de Nómina, con el panel de efectivo abajo (`min-h-[240px] flex-1`). Cuando no cabe, desplaza el `<main>`.
 
 ### Páginas

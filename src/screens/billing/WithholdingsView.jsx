@@ -132,7 +132,7 @@ export function WithholdingsView({ groups, onSelectDoc, onSetStatus, onGroupExpo
     );
   }
   return (
-    <div className="flex-1 overflow-auto rounded-md border border-[var(--color-border)]">
+    <div className="list-fill overflow-auto rounded-md border border-[var(--color-border)]">
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-[var(--color-surface-2)] text-xs uppercase tracking-wide text-[var(--color-muted)]">
           <tr>

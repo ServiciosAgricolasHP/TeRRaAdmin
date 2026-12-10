@@ -263,7 +263,7 @@ export default function Advances() {
         </div>
       </div>
 
-      <div className={`flex-1 overflow-auto ${isMobile && !loading && filtered.length > 0 ? "" : "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]"}`}>
+      <div className={`list-fill overflow-auto ${isMobile && !loading && filtered.length > 0 ? "" : "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]"}`}>
         {loading ? (
           <ScreenLoader />
         ) : filtered.length === 0 ? (
