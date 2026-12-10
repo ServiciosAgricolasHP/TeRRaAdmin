@@ -230,7 +230,7 @@ export default function CleanupPaidWorkdays() {
         )}
       </div>
 
-      <div className="flex-1 overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+      <div className="list-fill overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
         {loading ? (
           <ScreenLoader />
         ) : filtered.length === 0 ? (

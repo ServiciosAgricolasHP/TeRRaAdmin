@@ -42,6 +42,8 @@ export default function CycleWorkerEditModal({
   const {
     activeLabor,
     days,
+    qrLocked,
+    qrLockedLabors,
   } = useCycleDetail();
   const [drafts, setDrafts] = useState({});
   const [configuringDate, setConfiguringDate] = useState(null);
@@ -274,6 +276,14 @@ export default function CycleWorkerEditModal({
         ) : (
           <div className="space-y-3 pb-2">
             <WorkerTopActions />
+            {qrLocked && (
+              <div className="rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-xs text-[var(--color-text)]">
+                <span className="font-semibold text-[var(--color-accent)]">📱 Sincronizada desde QR</span>{" "}
+                La producción la escribe la app de escaneo del prefijo{" "}
+                <span className="font-mono font-semibold">{qrLockedLabors.get(activeLabor.id)?.id}</span>, así
+                que no se edita a mano. El piso sí se puede cargar.
+              </div>
+            )}
             <div className="inline-flex overflow-hidden rounded-md border border-[var(--color-border)] text-xs">
               <button
                 type="button"

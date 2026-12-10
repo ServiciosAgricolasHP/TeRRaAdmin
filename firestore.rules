@@ -65,7 +65,9 @@ service cloud.firestore {
     // trabajadores tienen reglas propias.
     match /{coll}/{docId} {
       allow read, write: if isStaff()
-        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'harvestWorkers', 'portalPayslips', 'portalMeta', 'portalIndex']);
+        && !(coll in ['users', 'functionJobs', 'logs', 'commitmentNotifications', 'harvestWorkers',
+                      'attendanceCycles', 'attendanceSheets',
+                      'portalPayslips', 'portalMeta', 'portalIndex']);
     }
 
     // ── Perfiles ───────────────────────────────────────────────────────────
@@ -154,6 +156,95 @@ service cloud.firestore {
     }
     match /helpQuestions/{questionId} {
       allow create: if isHarvest();
+    }
+
+    // ── Asistencia ─────────────────────────────────────────────────────────
+    // La app de terreno (`AsistenciasPWA_HP`) registra la asistencia diaria de
+    // una cuadrilla. Es su propio registro: no escribe `workdays`.
+
+    // El árbol de faenas y ciclos sin montos, para elegir dónde pasar lista.
+    // Lo escribe solo la función `syncAttendanceCycle`
+    // (functions/attendanceCycles.js). Un ciclo trae la matriz de precios, las
+    // tarifas de cada labor y el margen, y una regla autoriza el documento
+    // entero: por eso la proyección existe y por eso `cycles` sigue cerrada
+    // para una cuenta de terreno.
+    match /attendanceCycles/{cycleId} {
+      allow read: if hasProfile();
+    }
+
+    // Las empresas: la razón social y el RUT que la imagen de la planilla de
+    // asistencia lleva en el pie. Una cuenta de terreno las lee; escribirlas
+    // sigue siendo cosa de Facturación, por la regla general de más arriba.
+    match /companies/{companyId} {
+      allow read: if hasProfile();
+    }
+
+    // El id de una planilla es `{fecha}__{faenaId}__{uid}`. Que termine en el
+    // uid de quien escribe es lo que impide pisar la planilla de otra persona,
+    // y se revisa sin leer el documento: no cuesta una lectura por escritura.
+    function mySheet(sheetId) {
+      return isHarvest()
+        && sheetId.split('__').size() == 3
+        && sheetId.split('__')[2] == request.auth.uid;
+    }
+
+    function sheetIsOpen(sheetId) {
+      return get(/databases/$(database)/documents/attendanceSheets/$(sheetId)).data.get('status', '') == 'open';
+    }
+
+    // La planilla del día. Una cuenta de terreno ve las suyas y las edita
+    // mientras están abiertas; cerrarla sí, reabrirla no. **Nadie la borra**:
+    // una asistencia no se elimina, se anula con motivo.
+    match /attendanceSheets/{sheetId} {
+      // Una planilla que todavía no existe no tiene `supervisorUid`: ahí lo
+      // que autoriza es el id, igual que para crearla. La app busca la
+      // planilla del día antes de abrirla, y la primera vez no está.
+      allow read: if isStaff()
+        || mySheet(sheetId)
+        || (isHarvest() && resource != null
+          && resource.data.get('supervisorUid', '') == request.auth.uid);
+      allow create, update: if isStaff();
+
+      allow create: if mySheet(sheetId)
+        && request.resource.data.supervisorUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.date is string
+        && request.resource.data.faenaId is string;
+
+      allow update: if mySheet(sheetId)
+        && resource.data.status == 'open'
+        && request.resource.data.status in ['open', 'closed']
+        && !changed().hasAny(['date', 'faenaId', 'supervisorUid', 'createdAt', 'createdBy']);
+    }
+
+    // La asistencia de cada persona, una por documento: `serverTimestamp()` no
+    // se resuelve dentro de un elemento de un array, y `serverAt` es la prueba
+    // de integridad de cada registro. `deviceAt` es la hora del teléfono, que
+    // sin señal es la única real.
+    match /attendanceSheets/{sheetId}/entries/{workerId} {
+      allow read, create, update: if isStaff();
+      allow read: if mySheet(sheetId);
+
+      allow create: if mySheet(sheetId)
+        && sheetIsOpen(sheetId)
+        && request.resource.data.workerId == workerId
+        && request.resource.data.serverAt == request.time
+        && request.resource.data.deviceAt is timestamp;
+
+      // Anular es escribir el motivo, no borrar. Cómo se identificó a la
+      // persona y cuándo quedó registrada no se reescriben.
+      allow update: if mySheet(sheetId)
+        && sheetIsOpen(sheetId)
+        && !changed().hasAny(['workerId', 'deviceAt', 'serverAt', 'idMethod']);
+    }
+
+    // La solicitud de alta de alguien sin ficha. La oficina la valida y la liga
+    // a `worker` (por el `match /{coll}/{docId}` de más arriba).
+    match /workerRequests/{requestId} {
+      allow read: if isHarvest() && resource.data.get('requestedBy', '') == request.auth.uid;
+      allow create: if isHarvest()
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'pending';
     }
 
     // ── Portal de trabajadores ─────────────────────────────────────────────

@@ -67,12 +67,8 @@ export default defineConfig({
         theme_color: '#16a34a',
         background_color: '#ffffff',
         display: 'standalone',
-        // landscape (no landscape-primary): permite rotar 180° pero fuerza
-        // horizontal en la PWA instalada. Solo tiene efecto real cuando el
-        // usuario abre la PWA instalada — en tab de browser normal el sistema
-        // lo ignora. iOS Safari ignora esto siempre; ver el lock en runtime
-        // (src/main.jsx) que apunta al mismo objetivo con screen.orientation.
-        orientation: 'landscape',
+        // Sin `orientation`: la app instalada gira con el teléfono, igual que en
+        // el navegador, y respeta el bloqueo de rotación del sistema.
         scope: '/TeRRaAdmin/',
         start_url: '/TeRRaAdmin/',
         icons: [

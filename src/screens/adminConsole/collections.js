@@ -14,6 +14,7 @@ export const MAIN_COLLECTIONS = [
   // Personas y pagos
   { id: "worker", group: "Personas y pagos", label: "Trabajadores", note: "id del documento = RUT" },
   { id: "groupLeader", group: "Personas y pagos", label: "Líderes de grupo", note: "lista curada" },
+  { id: "workerRequests", group: "Personas y pagos", label: "Solicitudes de alta", note: "de la app de asistencia; la oficina las liga a una ficha" },
   { id: "payrolls", group: "Personas y pagos", label: "Nóminas", note: "" },
   { id: "payrollSnapshots", group: "Personas y pagos", label: "JSON de nóminas", note: "la cabecera, uno por nómina" },
   { id: "payrollSnapshotWorkdays", group: "Personas y pagos", label: "JSON de nóminas: jornadas", note: "de a unas 1.000 jornadas por documento" },
@@ -57,6 +58,8 @@ export const MAIN_COLLECTIONS = [
   { id: "harvestWeights", group: "Otros registros", label: "Pesajes QR", note: "la escribe la app de escaneo; acá solo se lee" },
   { id: "qrPrefixes", group: "Otros registros", label: "Prefijos QR", note: "1 por código físico" },
   { id: "harvestWorkers", group: "Otros registros", label: "Fichas esenciales", note: "1 por trabajador; la escribe una Cloud Function" },
+  { id: "attendanceCycles", group: "Otros registros", label: "Árbol de asistencia", note: "1 por ciclo, sin montos; la escribe una Cloud Function" },
+  { id: "attendanceSheets", group: "Otros registros", label: "Planillas de asistencia", note: "1 por día, faena y supervisor; las escribe la app de terreno" },
 
   // Sistema
   { id: "users", group: "Sistema", label: "Perfiles de usuario", note: "id del documento = UID de Firebase" },

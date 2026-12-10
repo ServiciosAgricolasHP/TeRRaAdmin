@@ -141,7 +141,7 @@ export function ReceivablesTab({ docs, informal, companyId, companiesById, setDo
 
       {/* En el escritorio la lista toma el alto que queda y se desplaza sola;
           en el teléfono se desplaza la página. */}
-      <div className="md:min-h-0 md:flex-1 md:overflow-auto">
+      <div className="md:list-fill md:overflow-auto">
         {empty && !hasInformal ? (
           <div className="flex h-40 items-center justify-center rounded-md border border-dashed border-[var(--color-border)] text-sm text-[var(--color-muted)]">
             {category || search ? "Sin coincidencias para los filtros aplicados." : "🎉 No hay facturas con saldo pendiente. Todo al día."}

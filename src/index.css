@@ -190,6 +190,22 @@ input, select, textarea {
 ::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }
 
 /* =========================
+   LISTAS QUE OCUPAN EL ALTO LIBRE
+========================= */
+/* La lista de una pantalla de alto fijo (`flex h-full flex-col`) toma el alto
+   que le dejan el título y los filtros, y se desplaza por dentro. En una
+   pantalla baja, como un teléfono en horizontal, ese alto se acaba: ahí la
+   lista mide al menos lo que se ve del <main> (el alto de la pantalla menos el
+   encabezado, la barra de indicadores y el margen) y se desplaza la página. */
+@utility list-fill {
+  flex: 1 1 0%;
+  min-height: 0;
+  @media (max-height: 560px) {
+    min-height: max(200px, calc(100dvh - 7.5rem));
+  }
+}
+
+/* =========================
    PUENTE DEL TEMA CON AG GRID
 ========================= */
 .ag-theme-app {
