@@ -498,6 +498,12 @@ describe("planillas de asistencia (attendanceSheets)", () => {
     await assertFails(getDocs(collection(db, "attendanceSheets")));
   });
 
+  it("lee la planilla del día antes de abrirla, cuando todavía no existe", async () => {
+    const db = as("harv1");
+    await assertSucceeds(getDoc(doc(db, "attendanceSheets/2026-12-20__f1__harv1")));
+    await assertFails(getDoc(doc(db, "attendanceSheets/2026-12-20__f1__harv2")));
+  });
+
   it("la edita mientras está abierta, la cierra y no la reabre", async () => {
     const db = as("harv1");
     await assertSucceeds(updateDoc(doc(db, SHEET), { laborText: "Máquinas de frambuesa", endTime: "20:00" }));

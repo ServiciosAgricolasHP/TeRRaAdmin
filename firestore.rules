@@ -196,7 +196,13 @@ service cloud.firestore {
     // mientras están abiertas; cerrarla sí, reabrirla no. **Nadie la borra**:
     // una asistencia no se elimina, se anula con motivo.
     match /attendanceSheets/{sheetId} {
-      allow read: if isStaff() || (isHarvest() && resource.data.get('supervisorUid', '') == request.auth.uid);
+      // Una planilla que todavía no existe no tiene `supervisorUid`: ahí lo
+      // que autoriza es el id, igual que para crearla. La app busca la
+      // planilla del día antes de abrirla, y la primera vez no está.
+      allow read: if isStaff()
+        || mySheet(sheetId)
+        || (isHarvest() && resource != null
+          && resource.data.get('supervisorUid', '') == request.auth.uid);
       allow create, update: if isStaff();
 
       allow create: if mySheet(sheetId)
