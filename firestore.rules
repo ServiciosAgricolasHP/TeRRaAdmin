@@ -172,6 +172,13 @@ service cloud.firestore {
       allow read: if hasProfile();
     }
 
+    // Las empresas: la razón social y el RUT que la imagen de la planilla de
+    // asistencia lleva en el pie. Una cuenta de terreno las lee; escribirlas
+    // sigue siendo cosa de Facturación, por la regla general de más arriba.
+    match /companies/{companyId} {
+      allow read: if hasProfile();
+    }
+
     // El id de una planilla es `{fecha}__{faenaId}__{uid}`. Que termine en el
     // uid de quien escribe es lo que impide pisar la planilla de otra persona,
     // y se revisa sin leer el documento: no cuesta una lectura por escritura.

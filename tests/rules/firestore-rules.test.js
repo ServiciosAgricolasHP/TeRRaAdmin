@@ -121,6 +121,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "commitmentNotifications/2026-10-16"), { status: "sent", count: 1 });
     await setDoc(doc(db, "harvestWorkers/11111111-1"), { name: "Ana", rut: "11111111-1", idQr: ["HP-001"] });
     await setDoc(doc(db, "attendanceCycles/c1"), { faenaId: "f1", faenaName: "Fundo Uno", cycleLabel: "Fundo Uno/Cuartel/Temporada", status: "open" });
+    await setDoc(doc(db, "companies/emp1"), { rut: "77000000-0", razonSocial: "Servicios Inventados SpA", enabled: true });
     await setDoc(doc(db, SHEET), { date: "2026-12-07", faenaId: "f1", supervisorUid: "harv1", status: "open" });
     await setDoc(doc(db, `${SHEET}/entries/11111111-1`), { workerId: "11111111-1", state: "present", idMethod: "idCard" });
     await setDoc(doc(db, CLOSED_SHEET), { date: "2026-12-06", faenaId: "f1", supervisorUid: "harv1", status: "closed" });
@@ -454,6 +455,20 @@ describe("árbol de asistencia (attendanceCycles)", () => {
   it("el ciclo con los precios sigue cerrado para una cuenta de terreno", async () => {
     await assertFails(getDoc(doc(as("harv1"), "cycles/c1")));
     await assertFails(getDocs(collection(as("harv1"), "faenas")));
+  });
+});
+
+describe("empresas (companies)", () => {
+  it("una cuenta de terreno lee la empresa del pie de la imagen, y no la escribe", async () => {
+    await assertSucceeds(getDoc(doc(as("harv1"), "companies/emp1")));
+    await assertSucceeds(getDocs(collection(as("harv1"), "companies")));
+    await assertFails(getDoc(doc(anon(), "companies/emp1")));
+    await assertFails(updateDoc(doc(as("harv1"), "companies/emp1"), { razonSocial: "Otra" }));
+    await assertFails(deleteDoc(doc(as("harv1"), "companies/emp1")));
+  });
+
+  it("la oficina sigue administrándolas", async () => {
+    await assertSucceeds(setDoc(doc(as("sup1"), "companies/emp2"), { rut: "76000000-K", enabled: true }));
   });
 });
 

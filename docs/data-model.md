@@ -433,6 +433,8 @@ Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el us
 | `alias` | string | display; default = `razonSocial` |
 | `enabled` | bool | |
 
+La **app de asistencia** la lee (cualquier cuenta con perfil, también una de terreno): la razón social y el RUT van en el pie de la imagen de la planilla, y no se escriben en el código. Escribirlas sigue siendo cosa de Facturación.
+
 ### `dteDocuments`
 Documento tributario electrónico (factura / boleta / NC / etc.) importado del **RCV del SII**. **DocId determinístico** (`buildDteDocId`) para que reimportar el mismo período sea idempotente:
 - ventas: `{companyId}_V_{tipo}_{folio}`
@@ -868,12 +870,13 @@ Lo que alguien buscó en la ayuda (`/ayuda`) sin encontrarlo, guardado con **Avi
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `readLogs`
-El registro de lecturas (`services/readMeter.js`): un documento por persona, día y entorno mientras el registro está encendido. **DocId = `{fecha}_{uid}_{env}`** (`2026-11-03_abc123_prod`). El registro lo suma con `setDoc` + `merge` e `increment`, cada 5 minutos y al ocultar la pestaña, sin leerlo. Solo lo lee el informe de la Consola admin (**📊 Informe de lecturas**), por rango de `date`.
+El registro de lecturas (`services/readMeter.js`): un documento por persona, día, app y entorno mientras el registro está encendido. **DocId = `{fecha}_{uid}_{env}`** (`2026-11-03_abc123_prod`) para TeRRa, y **`{fecha}_{uid}_{app}-{env}`** (`2026-12-10_abc123_asistencia-prod`) para la app de asistencia, que lleva su propio documento: la misma cuenta de terreno usa las dos y el informe las suma por el campo `date`, así que cada una cuenta aparte sin pisar a la otra. El registro lo suma con `setDoc` + `merge` e `increment`, cada 5 minutos y al ocultar la pestaña, sin leerlo. Solo lo lee el informe de la Consola admin (**📊 Informe de lecturas**), por rango de `date`.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `date` | string (YYYY-MM-DD) | |
 | `userId` | string | uid |
 | `env` | `"prod"` \| `"local"` | `local`: la app corriendo en un computador contra la base real |
+| `app` | string? | qué app escribió el documento (`"asistencia"`). Los de TeRRa no lo traen |
 | `appVersion` | string | la del encabezado |
 | `opens` | number | veces que se abrió la app |
 | `flushes` | number | envíos (cada uno es una escritura y la lectura de las reglas) |
