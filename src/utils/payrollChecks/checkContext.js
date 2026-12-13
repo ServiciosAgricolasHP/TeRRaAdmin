@@ -8,6 +8,7 @@ import { isCashBank } from "../banks";
 import { getTratoTierTotals, isFloorKey, workdayComboKeyOf } from "../cosechaCombos";
 import { workdayPayAmount } from "../payroll";
 import { millisOf } from "../syncedList";
+import { normalizeRut } from "../rutUtils";
 import { mergedTargetResolver } from "../workerMerge";
 import { workerIdResolver } from "../workerRut";
 
@@ -67,7 +68,16 @@ export function buildCheckContext({
   prefixes = null,
   today = "",
 } = {}) {
-  const workerById = new Map(workers.filter((w) => w?.id).map((w) => [w.id, w]));
+  const workerById = new Map();
+  for (const w of workers) {
+    if (!w?.id) continue;
+    for (const k of [w.id, w.rut, ...(w.rutHistory || [])]) {
+      if (!k) continue;
+      if (!workerById.has(k)) workerById.set(k, w);
+      const n = normalizeRut(k);
+      if (n && !workerById.has(n)) workerById.set(n, w);
+    }
+  }
   const idOf = workerIdResolver(workers);
   const targetOf = mergedTargetResolver(workers);
   const personOfWorkday = (wd) => targetOf(idOf(wd));

@@ -4,7 +4,10 @@ const FOREIGN_SUFFIX = /^[BH]$/;
 
 export function normalizeRut(value) {
   if (!value) return "";
-  return String(value).replace(/[.\s]/g, "").toUpperCase();
+  // El cero inicial de un RUT chileno no cambia la persona: 07.337.750-1 y
+  // 7.337.750-1 son el mismo. Se quita solo cuando hay guion, para no tocar
+  // entradas sin DV.
+  return String(value).replace(/[.\s]/g, "").toUpperCase().replace(/^0+(?=\d+-)/, "");
 }
 
 export function isForeignRut(rut) {
