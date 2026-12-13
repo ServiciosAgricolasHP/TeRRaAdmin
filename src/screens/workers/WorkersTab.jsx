@@ -14,6 +14,8 @@ import {
   isCashBank,
   paysToOtherPerson,
   lacksPaymentName,
+  lacksAccount,
+  needsRutReview,
 } from "../../utils/banks";
 import WorkerEditModal from "../../components/WorkerEditModal";
 import { useToast } from "../../contexts/ToastContext";
@@ -65,9 +67,11 @@ export default function WorkersTab() {
   const [cacheLoading, setCacheLoading] = useState(false);
   // Filtros opcionales componibles con la búsqueda de texto.
   // leaderFilter: "" | "__none__" | <nombre líder UPPER>
-  // payFilter: "" | "cash" | "transfer"
+  // payFilter: "" | "cash" | "transfer" | "none"
   const [leaderFilter, setLeaderFilter] = useState("");
   const [payFilter, setPayFilter] = useState("");
+  // Solo el tramo de RUT que hay que revisar a mano (23M a 30M).
+  const [reviewRutOnly, setReviewRutOnly] = useState(false);
   // Solo quienes cobran en la cuenta de otra persona sin su nombre.
   const [missingPayeeOnly, setMissingPayeeOnly] = useState(false);
   // Contrato u honorarios vigentes hoy: "" | "contract" | "fees" | "none", el
@@ -84,7 +88,7 @@ export default function WorkersTab() {
   const queryKind = detectQueryKind(search);
   const queryRaw = search.trim();
   const queryReady = workerQueryReady(queryRaw);
-  const filtersActive = leaderFilter !== "" || payFilter !== "" || employmentOn || missingPayeeOnly;
+  const filtersActive = leaderFilter !== "" || payFilter !== "" || reviewRutOnly || employmentOn || missingPayeeOnly;
 
   // Carga la lista completa de trabajadores; lee Firestore solo si la caché
   // venció o no existe. Si ya está cargada, la devuelve sin esperar.
@@ -123,6 +127,18 @@ export default function WorkersTab() {
   // ofrece mientras quede alguno.
   const missingPayeeCount = useMemo(() => allWorkers.filter(lacksPaymentName).length, [allWorkers]);
 
+  // Cuántas fichas no cobran en efectivo y les falta banco o número de cuenta.
+  const missingAccountCount = useMemo(
+    () => allWorkers.filter((w) => lacksAccount(w.bankDetails)).length,
+    [allWorkers],
+  );
+
+  // Cuántas quedan en el tramo de RUT que se revisa a mano (23M a 30M).
+  const reviewRutCount = useMemo(
+    () => allWorkers.filter((w) => needsRutReview(w.rut || w.id)).length,
+    [allWorkers],
+  );
+
   // Filtrado en cliente sobre `allWorkers`:
   //   1. Líder, si hay uno elegido.
   //   2. Forma de pago (efectivo o transferencia) y la cuenta de otra
@@ -144,7 +160,10 @@ export default function WorkersTab() {
       arr = arr.filter((w) => isCashBank(w.bankDetails?.[3]));
     } else if (payFilter === "transfer") {
       arr = arr.filter((w) => w.bankDetails?.[3] && !isCashBank(w.bankDetails?.[3]));
+    } else if (payFilter === "none") {
+      arr = arr.filter((w) => lacksAccount(w.bankDetails));
     }
+    if (reviewRutOnly) arr = arr.filter((w) => needsRutReview(w.rut || w.id));
     if (missingPayeeOnly) arr = arr.filter(lacksPaymentName);
     if (employmentOn) {
       const active = activeByWorker(employments, today);
@@ -154,12 +173,13 @@ export default function WorkersTab() {
     }
     if (queryReady) arr = arr.filter((w) => workerMatchesQuery(w, queryRaw));
     return arr;
-  }, [queryReady, filtersActive, leaderFilter, payFilter, missingPayeeOnly, allWorkers, queryRaw, employmentOn, employments, today, employmentFilter, employerFilter, principalFilter]);
+  }, [queryReady, filtersActive, leaderFilter, payFilter, reviewRutOnly, missingPayeeOnly, allWorkers, queryRaw, employmentOn, employments, today, employmentFilter, employerFilter, principalFilter]);
 
   const showResults = filtersActive || queryReady;
   const clearFilters = () => {
     setLeaderFilter("");
     setPayFilter("");
+    setReviewRutOnly(false);
     setMissingPayeeOnly(false);
     setEmploymentFilter("");
     setEmployerFilter("");
@@ -406,6 +426,34 @@ export default function WorkersTab() {
         >
           🏦 Transferencia
         </button>
+        {(missingAccountCount > 0 || payFilter === "none") && (
+          <button
+            type="button"
+            onClick={() => setPayFilter((v) => (v === "none" ? "" : "none"))}
+            title="No cobran en efectivo y les falta el banco o el número de cuenta"
+            className={`rounded-md border px-2 py-1.5 ${
+              payFilter === "none"
+                ? "border-[var(--color-danger)] bg-[var(--color-danger)] text-white"
+                : "border-[var(--color-danger)] bg-[var(--color-danger-soft)] text-[var(--color-danger)] hover:opacity-80"
+            }`}
+          >
+            ⚠ Sin cuenta ({missingAccountCount})
+          </button>
+        )}
+        {(reviewRutCount > 0 || reviewRutOnly) && (
+          <button
+            type="button"
+            onClick={() => setReviewRutOnly((v) => !v)}
+            title="RUT entre 23 y 30 millones: la importación no decide si es chileno o extranjero"
+            className={`rounded-md border px-2 py-1.5 ${
+              reviewRutOnly
+                ? "border-[var(--color-warning)] bg-[var(--color-warning)] text-white"
+                : "border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)] hover:opacity-80"
+            }`}
+          >
+            🔎 RUT 23–30M ({reviewRutCount})
+          </button>
+        )}
         {(missingPayeeCount > 0 || missingPayeeOnly) && (
           <button
             type="button"
