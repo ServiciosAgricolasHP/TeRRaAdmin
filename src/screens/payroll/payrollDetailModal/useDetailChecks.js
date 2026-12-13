@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useToast } from "../../../contexts/ToastContext";
-import { saveReviewChange, setItemsGroupLeader } from "../../../services/payrollsService";
+import { saveReviewChange, setItemsGroupLeader, setItemsPayment } from "../../../services/payrollsService";
 import { attempt } from "../../../utils/attempt";
 import { errorText } from "../../../utils/errorText";
 import { usePayrollChecks } from "../usePayrollChecks";
@@ -74,11 +74,25 @@ export function useDetailChecks({ payroll, snapshot, snapshotLoading, cycles, wo
     await onChanged?.();
   };
 
+  // La cuenta va primero a las fichas y después a la nómina.
+  const assignAccounts = async (assignments) => {
+    if (!(await checks.assignAccounts(assignments))) return;
+    setSaving(true);
+    const { error } = await attempt(() => setItemsPayment(payroll.id, assignments));
+    setSaving(false);
+    if (error) {
+      toast.error(`La cuenta quedó en las fichas, pero no en la nómina: ${errorText(error)}`);
+      return;
+    }
+    await onChanged?.();
+  };
+
   return {
     ...checks,
     editable,
     saving,
     review: editable ? review : null,
     assign: editable ? assign : null,
+    assignAccounts: editable ? assignAccounts : null,
   };
 }

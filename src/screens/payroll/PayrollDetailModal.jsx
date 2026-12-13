@@ -925,6 +925,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
           leaderTools={
             checks.assign && { leaderOptions: checks.leaderOptions, onAssign: checks.assign, onAdd: checks.addLeaders, busy: checks.assigning || checks.saving }
           }
+          accountTools={checks.assignAccounts && { onAssign: checks.assignAccounts, busy: checks.assigning || checks.saving }}
           onClose={() => setChecksSearch(null)}
         />
       )}

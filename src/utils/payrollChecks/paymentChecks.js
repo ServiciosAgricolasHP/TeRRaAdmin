@@ -1,6 +1,7 @@
 // Revisiones de los datos de pago de la nómina. Cada una devuelve
 // `[{ person, severity, lines }]`.
 import { accountTypeLabel, bankName, isCashBank, rutWithoutDv } from "../banks";
+import { validateAccountNumber } from "../payroll";
 import { formatRutForDisplay, normalizeRut } from "../rutUtils";
 import { SEVERITY, listText } from "./checkContext";
 
@@ -16,6 +17,7 @@ function accountOf(item) {
     cash: isCashBank(bankCode),
     bankCode,
     number: digits(item?.accountNumber ?? bd[1]),
+    rawNumber: String(item?.accountNumber ?? bd[1] ?? "").trim(),
     type: type == null || type === "" ? null : Number(type),
     paymentRut: normalizeRut(item?.paymentRut ?? bd[0] ?? ""),
   };
@@ -67,6 +69,30 @@ export function cuentaRutMismatch(ctx) {
       severity: SEVERITY.red,
       lines: [`La Cuenta RUT ${a.number} no es el RUT de pago ${formatRutForDisplay(payRut)}`],
     });
+  }
+  return found;
+}
+
+// La nómina le paga por banco y la cuenta falta o no es válida: el archivo del
+// banco no se puede armar bien. El número se valida crudo, con sus ceros
+// iniciales, que son parte de la cuenta. En efectivo no hay cuenta, y a quien
+// no tiene ficha lo marca "Sin ficha".
+export function missingAccount(ctx) {
+  const found = [];
+  for (const r of ctx.rows) {
+    if (!r.worker) continue;
+    const a = accountOf(r.item);
+    if (a.cash) continue;
+    if (!a.bankCode) {
+      found.push({ person: r.person, severity: SEVERITY.red, lines: ["Sin banco: no dice en cuál depositar"] });
+      continue;
+    }
+    if (!a.rawNumber) {
+      found.push({ person: r.person, severity: SEVERITY.red, lines: ["Sin número de cuenta"] });
+      continue;
+    }
+    const issue = validateAccountNumber(a.rawNumber, a.bankCode);
+    if (issue) found.push({ person: r.person, severity: SEVERITY.red, lines: [`La cuenta ${a.rawNumber} no es válida: ${issue}`] });
   }
   return found;
 }

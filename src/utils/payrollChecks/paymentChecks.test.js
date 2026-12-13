@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCheckContext } from "./checkContext";
-import { accountChanged, cuentaRutMismatch, firstPayment, missingPayee, sharedAccount, sharedAccountGroups } from "./paymentChecks";
+import { accountChanged, cuentaRutMismatch, firstPayment, missingAccount, missingPayee, sharedAccount, sharedAccountGroups } from "./paymentChecks";
 
 const workers = [
   { id: "11111111-1", rut: "11111111-1", name: "ANA PÉREZ" },
@@ -95,6 +95,34 @@ describe("sharedAccount", () => {
     const old = { paymentRut: "33333333-3", accountNumber: "33333333" };
     const res = sharedAccount(ctxOf([account("22222222-2", old), account("44444444-4", old)]));
     expect(res.map((r) => [r.person, r.lines[0]])).toEqual([["44444444-4", "Cobra en la cuenta de LUIS SOTO"]]);
+  });
+});
+
+describe("missingAccount", () => {
+  const noWorker = { rut: "99999999-9", workerId: "99999999-9", name: "", bankCode: "012", accountType: 3, accountNumber: "" };
+
+  it("marca la cuenta que no tiene banco o número", () => {
+    const res = missingAccount(
+      ctxOf([
+        account("11111111-1", { accountNumber: "" }),
+        account("44444444-4", { bankCode: "", accountNumber: "12345" }),
+      ]),
+    );
+    expect(res.map((r) => [r.person, r.severity, r.lines[0]])).toEqual([
+      ["11111111-1", "red", "Sin número de cuenta"],
+      ["44444444-4", "red", "Sin banco: no dice en cuál depositar"],
+    ]);
+  });
+
+  it("marca una cuenta inválida mirando el número crudo", () => {
+    const res = missingAccount(ctxOf([account("11111111-1", { accountNumber: "12" })]));
+    expect(res[0].lines[0]).toBe("La cuenta 12 no es válida: muy corta (<4 dígitos)");
+  });
+
+  it("no marca en efectivo, ni a quien no tiene ficha, ni una cuenta con ceros iniciales", () => {
+    expect(missingAccount(ctxOf([account("11111111-1", { bankCode: "EFE" })]))).toEqual([]);
+    expect(missingAccount(ctxOf([noWorker]))).toEqual([]);
+    expect(missingAccount(ctxOf([account("11111111-1", { accountNumber: "0011111111" })]))).toEqual([]);
   });
 });
 

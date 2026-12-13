@@ -6,11 +6,12 @@ import { ensureGroupLeaders, listGroupLeaders } from "../../services";
 import { listEmployments } from "../../services/employmentsService";
 import { listQrPrefixes } from "../../services/qrPrefixesList";
 import { signerName } from "../../services/signer";
-import { assignGroupLeaders } from "../../services/workersService";
+import { assignGroupLeaders, assignPaymentAccounts } from "../../services/workersService";
 import { errorText } from "../../utils/errorText";
 import { enabledLeaderNames } from "../../utils/groupLeaders";
 import { attempt } from "../../utils/attempt";
 import { localIsoDate } from "../../utils/dates";
+import { normalizeRut } from "../../utils/rutUtils";
 import { alertSignature, applyReviewChange, checkSummary, payrollChecksOf, withReviews } from "../../utils/payrollChecks/payrollChecks";
 
 const NO_REVIEWS = [];
@@ -27,8 +28,8 @@ const NO_REVIEWS = [];
 // cuando cambian ellas o `resetKey` (otra nómina). Una marca vale mientras la
 // alerta diga lo mismo (`withReviews`), así que rehacer la vista previa no la
 // suelta. `place` ("generate" o "detail") queda en cada marca. Con `enabled` en
-// `false` no lee nada. `onWorkersChanged` corre después de asignar grupos,
-// para que la pantalla traiga las fichas al día.
+// `false` no lee nada. `onWorkersChanged` corre después de asignar grupos o
+// cuentas, para que la pantalla traiga las fichas al día.
 export function usePayrollChecks({
   enabled = true,
   items,
@@ -161,5 +162,33 @@ export function usePayrollChecks({
     return true;
   };
 
-  return { alerts, summary, alertsByRut, reviewed, setReviewed, resetReviewed, leaderOptions, assignGroups, addLeaders, assigning };
+  // Les pone los datos de pago en su ficha a `assignments` (`[{ person, rut,
+  // bankDetails }]`). Devuelve si se guardó.
+  const assignAccounts = async (assignments) => {
+    const byKey = new Map();
+    for (const w of workers) {
+      for (const k of [w.id, w.rut, ...(w.rutHistory || [])]) {
+        if (!k) continue;
+        if (!byKey.has(k)) byKey.set(k, w);
+        const n = normalizeRut(k);
+        if (n && !byKey.has(n)) byKey.set(n, w);
+      }
+    }
+    const list = assignments
+      .map((a) => ({ worker: byKey.get(a.person) || byKey.get(normalizeRut(a.rut)), bankDetails: a.bankDetails }))
+      .filter((a) => a.worker);
+    if (!list.length) return false;
+    setAssigning(true);
+    const { value: count, error } = await attempt(() => assignPaymentAccounts(list));
+    setAssigning(false);
+    if (error) {
+      toast.error(`No se pudo asignar la cuenta: ${errorText(error)}`);
+      return false;
+    }
+    toast.success(count === 1 ? "Cuenta asignada a 1 persona" : `Cuenta asignada a ${count} personas`);
+    onWorkersChanged?.();
+    return true;
+  };
+
+  return { alerts, summary, alertsByRut, reviewed, setReviewed, resetReviewed, leaderOptions, assignGroups, addLeaders, assignAccounts, assigning };
 }
