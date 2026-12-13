@@ -12,6 +12,7 @@ export function HarvestDay({ d }) {
     commitHarvestCombo,
     dayCombosByDate,
     floorsByDate,
+    qrLocked,
     readOnly,
   } = useCycleDetail();
   const {
@@ -60,7 +61,8 @@ export function HarvestDay({ d }) {
                 <input
                   type="text"
                   inputMode="decimal"
-                  disabled={readOnly}
+                  disabled={readOnly || qrLocked}
+                  title={qrLocked ? "Labor sincronizada por QR: la producción no se escribe a mano" : undefined}
                   value={displayValue(field)}
                   onChange={(e) => setDraft(field, e.target.value)}
                   onBlur={async () => {

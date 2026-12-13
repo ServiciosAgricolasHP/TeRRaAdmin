@@ -156,7 +156,7 @@ export function HistoryList({ payrolls, onMarkPaid, onMarkPending, onMarkBankPai
     );
   }
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-1 w-fit">
         {[
           { key: "nomina", label: "Nóminas", count: classificationCounts.nomina },
@@ -217,7 +217,7 @@ export function HistoryList({ payrolls, onMarkPaid, onMarkPending, onMarkBankPai
 
     {isMobile ? (
       <>
-      <div className="flex-1 space-y-2 overflow-auto">
+      <div className="list-fill space-y-2 overflow-auto">
         {filtered.length === 0 ? (
           <div className="rounded-lg border border-dashed border-[var(--color-border)] py-8 text-center text-sm text-[var(--color-muted)]">
             Ninguna nómina coincide con el filtro.
@@ -282,7 +282,7 @@ export function HistoryList({ payrolls, onMarkPaid, onMarkPending, onMarkBankPai
       </>
     ) : (
     <>
-    <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <div className="list-fill overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
       <table className="w-full text-sm">
         <thead className="sticky top-0 z-10 bg-[var(--color-surface-2)] text-left">
           <tr className="whitespace-nowrap">

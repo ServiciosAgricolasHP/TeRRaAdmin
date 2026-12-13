@@ -1,3 +1,4 @@
+import { AttendanceTreeSection } from "./adminConsole/AttendanceTreeSection";
 import { AuthDebugSection } from "./adminConsole/AuthDebugSection";
 import { BackfillWorkerRutFieldSection } from "./adminConsole/BackfillWorkerRutFieldSection";
 import { BackupSection } from "./adminConsole/BackupSection";
@@ -43,6 +44,10 @@ export default function AdminConsole() {
       <Group title="Diagnóstico">
         <AuthDebugSection />
         <PingSection />
+      </Group>
+
+      <Group title="Asistencia">
+        <AttendanceTreeSection />
       </Group>
 
       <Group title="Respaldos">

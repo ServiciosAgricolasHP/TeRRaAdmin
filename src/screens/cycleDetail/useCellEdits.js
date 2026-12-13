@@ -114,11 +114,16 @@ export function useCellEdits({ activeLabor, computeOvertimeDayAmount, cycle, day
 
   // Guarda la cantidad de un combo (calidad×envase) de un trabajador en un día
   // de cosecha; qty 0 borra el workday. Lo usan la grilla
-  // (onCellValueChanged) y el modal de edición por trabajador.
+  // (onCellValueChanged) y el modal de edición por trabajador. En una labor
+  // sincronizada por QR no escribe: la sincronización pisaría el valor.
   const commitHarvestCombo = async (date, comboKey, workerRut, rawQty) => {
     const laborId = activeLabor.id;
     const { x, y } = parseComboKey(comboKey);
     const mapKey = workdayMapKey(workerRut, date, comboKey);
+    if (qrLocked) {
+      toast.error("Labor sincronizada por QR: la producción no se escribe a mano");
+      return { qty: wdMap[mapKey]?.qty || 0, amount: wdMap[mapKey]?.amount || 0 };
+    }
     const docId = wdMap[mapKey]?.id || workdayDocId(id, laborId, workerRut, date, comboKey);
     const qty = parseAmount(rawQty) || 0;
     const combo = getCombo(laborId, date, comboKey);

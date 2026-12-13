@@ -314,6 +314,21 @@ PowerShell **no** entiende el prefijo `VAR=valor comando`: lo lee como el nombre
 de un ejecutable y falla con `CommandNotFoundException`. El límite de discovery
 solo hace falta para `deploy` — el emulador descubre las funciones sin él.
 
+**Un trigger con `retry: true` exige `--force`.** Los que se reintentan
+(`syncHarvestWorker`, `syncAttendanceCycle`, `syncAttendanceFaena`,
+`syncAttendanceSubfaena`) tienen lo que Firebase llama una *failure policy*, y
+el deploy se corta con *"Pass the --force option to deploy functions with a
+failure policy"* la primera vez que se crea uno. Es una confirmación de que la
+función es idempotente, y lo son: calculan desde el documento vivo, no desde el
+evento, así que repetir la entrega deja el mismo valor. Un reintento se factura
+como cualquier ejecución y puede durar hasta 7 días.
+
+Para deployar solo lo que cambió, en vez de todo:
+
+```bash
+firebase deploy --only functions:syncAttendanceCycle,functions:runFunctionJob
+```
+
 ### Correo de avisos (Cheques y pagos)
 
 Los avisos salen de una cuenta Gmail con **contraseña de aplicación** (la cuenta

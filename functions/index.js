@@ -35,6 +35,7 @@ import { publishPortal, unpublishPortal } from "./portal.js";
 import { backupDownloadLink, runBackup } from "./backup.js";
 import { applyAccessClaim } from "./access.js";
 import { applyHarvestWorker, rebuildHarvestWorkers, touchesHarvestData } from "./harvestWorkers.js";
+import { applyAttendanceCycle, applyParentName, rebuildAttendanceCycles, touchesAttendanceCycle } from "./attendanceCycles.js";
 import { createHarvestLookup, LOOKUP_ORIGINS } from "./harvestLookup.js";
 
 // La base NO se llama `(default)`: es `hpdatabase`. Un trigger que no la
@@ -53,6 +54,9 @@ const db = getFirestore(DATABASE);
 const FUNCTION_JOBS = "functionJobs";
 const USERS = "users";
 const LOGS = "logs";
+const CYCLES = "cycles";
+const FAENAS = "faenas";
+const SUBFAENAS = "subfaenas";
 
 // Contraseña de aplicación de la cuenta Gmail que envía los avisos de Cheques
 // y pagos (`firebase functions:secrets:set SMTP_PASS`). La cuenta en sí está
@@ -301,6 +305,14 @@ const handlers = {
     await assertAdmin(functionJob.requestedBy, "Solo un admin puede reconstruir los padrones.");
     return rebuildHarvestWorkers(db);
   },
+
+  // Rehace desde `cycles` el árbol que ve la app de asistencia
+  // (`./attendanceCycles.js`) y cuenta en qué diferían. Repara lo que
+  // `syncAttendanceCycle` no alcanzó a escribir.
+  async rebuildAttendanceCycles(functionJob) {
+    await assertAdmin(functionJob.requestedBy, "Solo un admin puede reconstruir el árbol de asistencia.");
+    return rebuildAttendanceCycles(db);
+  },
 };
 
 export const runFunctionJob = onDocumentCreated(
@@ -421,6 +433,60 @@ export const syncHarvestWorker = onDocumentWritten(
     const result = await applyHarvestWorker(db, id, before);
     logger.info("syncHarvestWorker", { id, ...result });
   },
+);
+
+// El árbol de faenas y ciclos que ve la app de asistencia
+// (`./attendanceCycles.js`). Un fallo se reintenta: el cálculo parte de los
+// documentos vivos, así que repetirlo deja lo mismo.
+export const syncAttendanceCycle = onDocumentWritten(
+  {
+    document: CYCLES + "/{cycleId}",
+    database: DATABASE,
+    region: REGION,
+    memory: "256MiB",
+    timeoutSeconds: 60,
+    retry: true,
+  },
+  async (event) => {
+    const id = event.params.cycleId;
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    if (!touchesAttendanceCycle(before, after)) return;
+    const result = await applyAttendanceCycle(db, id);
+    logger.info("syncAttendanceCycle", { id, ...result });
+  },
+);
+
+// El nombre de la faena y el de la subfaena van copiados dentro de cada
+// proyección: renombrarlas los deja viejos. Estos dos triggers los corrigen, y
+// solo cuando el nombre cambió.
+function renameParent(collection, param) {
+  return async (event) => {
+    const id = event.params[param];
+    const before = event.data?.before?.exists ? event.data.before.data() : null;
+    const after = event.data?.after?.exists ? event.data.after.data() : null;
+    if (String(before?.name ?? "") === String(after?.name ?? "")) return;
+    const result = await applyParentName(db, collection, id);
+    logger.info("syncAttendanceParent", { collection, id, ...result });
+  };
+}
+
+const PARENT_TRIGGER = {
+  database: DATABASE,
+  region: REGION,
+  memory: "256MiB",
+  timeoutSeconds: 120,
+  retry: true,
+};
+
+export const syncAttendanceFaena = onDocumentWritten(
+  { ...PARENT_TRIGGER, document: FAENAS + "/{faenaId}" },
+  renameParent(FAENAS, "faenaId"),
+);
+
+export const syncAttendanceSubfaena = onDocumentWritten(
+  { ...PARENT_TRIGGER, document: SUBFAENAS + "/{subfaenaId}" },
+  renameParent(SUBFAENAS, "subfaenaId"),
 );
 
 // La consulta pública de los visores de la cosecha (`./harvestLookup.js`). Es

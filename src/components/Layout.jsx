@@ -175,7 +175,7 @@ export default function Layout() {
   );
 
   return (
-    <div className="flex h-screen bg-[var(--color-bg)] text-[var(--color-text)]">
+    <div className="flex h-dvh bg-[var(--color-bg)] text-[var(--color-text)]">
       {/* Barra lateral de escritorio */}
       <aside className={`relative z-0 hidden w-60 flex-col overflow-hidden border-r border-[var(--color-border)] bg-[var(--color-surface)] ${sidebarOpen ? "md:flex" : ""}`}>
         {sidebarContent}

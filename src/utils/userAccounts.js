@@ -8,8 +8,8 @@ export const ROLE_OPTIONS = [
   { value: "user", label: "Usuario", description: "Todo TeRRa, menos las pantallas de admin." },
   {
     value: "harvest",
-    label: "Cosecha QR",
-    description: "Las supervisoras de terreno: en el escáner, y en TeRRa solo los pesajes de Cosecha QR.",
+    label: "Terreno",
+    description: "Las supervisoras de terreno: el escáner de la cosecha, la app de asistencia y, en TeRRa, solo los pesajes de Cosecha QR.",
   },
   { value: "admin", label: "Admin", description: "Todo TeRRa, con las pantallas de admin." },
 ];
@@ -30,15 +30,17 @@ export function isAdminRole(role) {
   return String(role || "").toLowerCase() === "admin";
 }
 
-// El rol de las supervisoras de terreno: solo lo de la cosecha QR.
+// El rol de las supervisoras de terreno. El valor guardado es `harvest` y no
+// cambia: lo comparan `firestore.rules` y la función que pone la marca
+// `appAccess` (functions/access.js), y los perfiles ya lo tienen escrito así.
 export function isHarvestRole(role) {
   return String(role || "").toLowerCase() === "harvest";
 }
 
-// Un rol que no es admin ni de cosecha cuenta como usuario.
+// Un rol que no es admin ni de terreno cuenta como usuario.
 export function roleLabel(role) {
   if (isAdminRole(role)) return "Admin";
-  return isHarvestRole(role) ? "Cosecha QR" : "Usuario";
+  return isHarvestRole(role) ? "Terreno" : "Usuario";
 }
 
 // Las rutas que abre una cuenta de cosecha; cualquier otra la lleva a

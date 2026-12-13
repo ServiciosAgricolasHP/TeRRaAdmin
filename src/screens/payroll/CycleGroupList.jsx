@@ -39,7 +39,7 @@ export function CycleGroupList({
   };
 
   return (
-    <div className="flex-1 space-y-3 overflow-auto">
+    <div className="list-fill space-y-3 overflow-auto">
       {visibleGroups.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[var(--color-border)] py-10 text-center text-sm text-[var(--color-muted)]">
           {search ? "Ningún ciclo coincide con la búsqueda." : "No hay ciclos con pendientes por pagar."}

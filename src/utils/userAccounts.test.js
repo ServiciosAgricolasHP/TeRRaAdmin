@@ -51,7 +51,7 @@ describe("roles", () => {
 
   it("todo lo que no es admin ni cosecha se muestra como usuario", () => {
     expect(roleLabel("Admin")).toBe("Admin");
-    expect(roleLabel("harvest")).toBe("Cosecha QR");
+    expect(roleLabel("harvest")).toBe("Terreno");
     expect(roleLabel("user")).toBe("Usuario");
     expect(roleLabel("supervisor")).toBe("Usuario");
     expect(roleLabel(null)).toBe("Usuario");

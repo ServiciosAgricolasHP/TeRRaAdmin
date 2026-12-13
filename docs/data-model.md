@@ -433,6 +433,8 @@ Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el us
 | `alias` | string | display; default = `razonSocial` |
 | `enabled` | bool | |
 
+La **app de asistencia** la lee (cualquier cuenta con perfil, también una de terreno): la razón social y el RUT van en el pie de la imagen de la planilla, y no se escriben en el código. Escribirlas sigue siendo cosa de Facturación.
+
 ### `dteDocuments`
 Documento tributario electrónico (factura / boleta / NC / etc.) importado del **RCV del SII**. **DocId determinístico** (`buildDteDocId`) para que reimportar el mismo período sea idempotente:
 - ventas: `{companyId}_V_{tipo}_{folio}`
@@ -727,6 +729,70 @@ La ficha esencial de cada trabajador: lo que ve de él la app de escaneo, que no
 | `paymentName`, `email` | string | vacíos si la ficha no los tiene |
 | `updatedAt` | ts | cuándo la escribió la función |
 
+### `attendanceCycles`
+El árbol de faenas y ciclos que ve la app de asistencia (`AsistenciasPWA_HP`) para elegir dónde pasar lista, **sin un solo monto**. Existe por lo mismo que `harvestWorkers`: las reglas no filtran campos, y un documento de `cycles` trae `dayPrices`, las tarifas de cada labor y `summaryTotals` (el margen). **DocId = el de `cycles`.** La escribe solo la función `syncAttendanceCycle` (`functions/attendanceCycles.js`), que no la reescribe cuando el cambio del ciclo fue de precios; `syncAttendanceFaena` y `syncAttendanceSubfaena` corrigen los nombres copiados cuando se renombra una faena o una subfaena, y el job `rebuildAttendanceCycles` la rehace entera. Se lee con perfil.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `faenaId`, `subfaenaId` | ref | como en `cycles`; `subfaenaId` vacío si no tiene |
+| `faenaName`, `subfaenaName` | string | resueltos desde `faenas` y `subfaenas`, así la app lee una sola colección |
+| `cycleLabel` | string | `cycles.label` |
+| `status` | `"open"` \| `"closed"` | |
+| `startDate` | string (YYYY-MM-DD) | |
+| `days` | string[] | `cycles.days` |
+| `labors` | `[{ id, name, type }]` | solo esos tres campos: `baseDayDefault`, `bonusManejo`, `bonusSupervision` y `overtimeRate` son montos |
+| `workers` | `[{ rut, name, isTemp?, groupLeader? }]` | la nómina del ciclo, las personas de todas sus labores una sola vez, ordenadas por RUT. `monthly` no se copia: dice cómo se le paga a esa persona |
+| `updatedAt` | ts | cuándo la escribió la función. La copia del teléfono se pone al día con él |
+
+### `attendanceSheets`
+La planilla de asistencia de un día, de la app de terreno. Es su propio registro y **no escribe `workdays`**: sirve para tener la constancia del día y para compararla después con lo que se pagó por cosecha o por trato. **DocId = `{date}__{faenaId}__{supervisorUid}`**: que termine en el uid es lo que impide que un supervisor pise la planilla de otro, y la regla lo revisa sin leer el documento. **Nadie la borra**, ni la oficina.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `date` | string (YYYY-MM-DD) | `localIsoDate()` en el teléfono |
+| `faenaId`, `cycleId`, `laborId` | ref | `cycleId` vacío si no había ciclo abierto; `laborId` opcional |
+| `faenaName`, `subfaenaName`, `cycleLabel` | string | copia para la imagen |
+| `groupLeader` | string | "PERSONAL (grupo de)" de la planilla de papel |
+| `transportName` | string | "TRANSPORTE": el nombre del conductor, texto libre |
+| `laborText` | string | "OTROS": la labor del día escrita a mano ("máquinas de frambuesa"). **No se normaliza**: no tiene nombre estandarizado y se entiende por quién manda la planilla y por lo que escribió. Nota libre (`unshout`), no nombre de registro |
+| `startTime`, `endTime` | string "HH:MM" | horario de ingreso y de salida |
+| `overtimeHours` | number? | horas extra de todo el grupo |
+| `notes` | string? | las observaciones que en el papel se escriben en las filas que sobran |
+| `supervisorUid`, `supervisorName` | string | quién pasó lista; el nombre sale de `signerName()` |
+| `deviceId` | string? | identifica el teléfono, no a la persona |
+| `status` | `"open"` \| `"closed"` | cerrada queda bloqueada para el supervisor; de `"closed"` no vuelve |
+| `workerIds` | string[] | denormalizado: quiénes están en la planilla. Evita la consulta de grupo de colecciones (y su índice) al buscar a alguien repetido en otra planilla del mismo día |
+| `counts` | `{ present, late, earlyLeave, absent }` | se escriben en el mismo lote que la asistencia |
+| `createdAt/By`, `updatedAt/By`, `closedAt/By` | ts, string | |
+
+`attendanceSheets/{sheetId}/entries/{workerId}` — la asistencia de cada persona, **una por documento**: `serverTimestamp()` no se resuelve dentro de un elemento de un array, y `serverAt` es la prueba de integridad de cada registro. El docId es el `workerId`, así nadie queda dos veces en la misma planilla.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `workerId` | ref→`worker` | == docId, el id estable de la ficha |
+| `rut`, `name` | string | el RUT normalizado que tenía al pasar lista, y el nombre, como copia para la imagen |
+| `idType` | `"rut"` \| `"foreign"` | |
+| `idMethod` | `"idCard"` \| `"companyQr"` \| `"manual"` | cómo se identificó a la persona. Es lo que ocupa el lugar de la firma del papel |
+| `qrCode` | string? | el código leído, solo como constancia |
+| `workerRequestId` | ref→`workerRequests`? | si no tenía ficha |
+| `state` | `"present"` \| `"late"` \| `"earlyLeave"` \| `"absent"` | `absent` solo cuando hay nómina del ciclo con la cual comparar |
+| `deviceAt` | ts | la hora del teléfono al registrar. Sin señal es la única real: un `serverTimestamp()` escrito sin conexión se resuelve al sincronizar, horas después |
+| `serverAt` | ts | `request.time`, que la regla exige al crear |
+| `overtimeHours` | number? | |
+| `notes` | string? | |
+| `voidedAt/By`, `voidReason` | ts, string | anulación. **No hay borrado físico de asistencias** |
+
+### `workerRequests`
+La solicitud de alta de alguien que pasó lista y no tiene ficha. En terreno el supervisor tiene delante un nombre y un RUT y nada más, así que no crea la ficha: la pide, y la oficina la valida y la liga a `worker`.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `rut` | string? | normalizado, si se pudo leer |
+| `name` | string | |
+| `idMethod` | `"idCard"` \| `"companyQr"` \| `"manual"` | |
+| `note` | string? | |
+| `sheetId` | ref→`attendanceSheets`? | en qué planilla apareció |
+| `status` | `"pending"` \| `"linked"` \| `"rejected"` | nace en `pending`; la regla lo exige |
+| `workerId` | ref→`worker`? | lo escribe la oficina al validarla |
+| `requestedBy`, `requestedByName`, `createdAt` | string, ts | |
+| `resolvedBy`, `resolvedAt` | string, ts | |
+
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.
 
@@ -804,12 +870,13 @@ Lo que alguien buscó en la ayuda (`/ayuda`) sin encontrarlo, guardado con **Avi
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `readLogs`
-El registro de lecturas (`services/readMeter.js`): un documento por persona, día y entorno mientras el registro está encendido. **DocId = `{fecha}_{uid}_{env}`** (`2026-11-03_abc123_prod`). El registro lo suma con `setDoc` + `merge` e `increment`, cada 5 minutos y al ocultar la pestaña, sin leerlo. Solo lo lee el informe de la Consola admin (**📊 Informe de lecturas**), por rango de `date`.
+El registro de lecturas (`services/readMeter.js`): un documento por persona, día, app y entorno mientras el registro está encendido. **DocId = `{fecha}_{uid}_{env}`** (`2026-11-03_abc123_prod`) para TeRRa, y **`{fecha}_{uid}_{app}-{env}`** (`2026-12-10_abc123_asistencia-prod`) para la app de asistencia, que lleva su propio documento: la misma cuenta de terreno usa las dos y el informe las suma por el campo `date`, así que cada una cuenta aparte sin pisar a la otra. El registro lo suma con `setDoc` + `merge` e `increment`, cada 5 minutos y al ocultar la pestaña, sin leerlo. Solo lo lee el informe de la Consola admin (**📊 Informe de lecturas**), por rango de `date`.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `date` | string (YYYY-MM-DD) | |
 | `userId` | string | uid |
 | `env` | `"prod"` \| `"local"` | `local`: la app corriendo en un computador contra la base real |
+| `app` | string? | qué app escribió el documento (`"asistencia"`). Los de TeRRa no lo traen |
 | `appVersion` | string | la del encabezado |
 | `opens` | number | veces que se abrió la app |
 | `flushes` | number | envíos (cada uno es una escritura y la lectura de las reglas) |

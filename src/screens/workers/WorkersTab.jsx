@@ -468,7 +468,7 @@ export default function WorkersTab() {
       {/* Ocupa el alto restante, sin alto fijo: la lista es el último
           elemento de la pantalla. Mismo patrón que Advances.jsx. */}
       <div
-        className={`min-h-0 flex-1 ${isMobile ? "overflow-y-auto" : "ag-theme-quartz ag-theme-app"}`}
+        className={`list-fill ${isMobile ? "overflow-y-auto" : "ag-theme-quartz ag-theme-app"}`}
       >
         {cacheLoading && allWorkers.length === 0 ? (
           <ScreenLoader label="Cargando trabajadores…" className="h-full" />

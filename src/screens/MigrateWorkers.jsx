@@ -154,7 +154,7 @@ export default function MigrateWorkers() {
               {filteredRows.length} de {parsed.rows.length}
             </span>
           </div>
-          <div className="flex-1 overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+          <div className="list-fill overflow-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="sticky top-0 bg-[var(--color-surface-2)] text-left text-xs">
                 <tr>

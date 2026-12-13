@@ -59,7 +59,13 @@
 //      salga de los dos; que un cambio que no los toca no escriba, y que no
 //      cree un prefijo que no existe. Y que `rebuildHarvestWorkers` repare los
 //      padrones y las fichas esenciales, solo a pedido de un admin.
-//  10. Que `harvestLookup` conteste por RUT (completo) y por QR (parcial) con
+//  10. Que `syncAttendanceCycle` deje el árbol que ve la app de asistencia con
+//      los nombres de la faena y la subfaena resueltos y **ningún monto** del
+//      ciclo; que renombrar la faena o la subfaena llegue a la proyección; que
+//      cambiar precios no la reescriba y una labor nueva sí; que borrar el
+//      ciclo la borre, y que `rebuildAttendanceCycles` saque la proyección de un
+//      ciclo que ya no está, solo a pedido de un admin.
+//  11. Que `harvestLookup` conteste por RUT (completo) y por QR (parcial) con
 //      solo lo que ve el visor de cada pesaje, nunca datos de pago, correo,
 //      quién pesó ni el padrón; que salte los pesajes eliminados en la app de
 //      escaneo, junte los pesajes del id de la ficha y de su RUT legal, filtre
@@ -1030,6 +1036,112 @@ console.log("consulta pública de la cosecha (harvestLookup)");
     burst.push((await ask({ leaders: "1" }, { headers: { "X-Forwarded-For": "203.0.113.7" } })).status);
   }
   check("una IP que pasa su tope recibe 429", burst[0] === 200 && burst.at(-1) === 429, burst.join(","));
+}
+
+console.log("");
+console.log("árbol de asistencia (syncAttendanceCycle, rebuildAttendanceCycles)");
+{
+  const cycles = db.collection("cycles");
+  const faenas = db.collection("faenas");
+  const subfaenas = db.collection("subfaenas");
+  const tree = db.collection("attendanceCycles");
+  const waitFor = async (read, ok) => {
+    const deadline = Date.now() + TIMEOUT_MS;
+    for (;;) {
+      const value = await read();
+      if (ok(value) || Date.now() > deadline) return value;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  };
+  const treeOf = async (id) => {
+    const snap = await tree.doc(id).get();
+    return snap.exists ? snap.data() : null;
+  };
+
+  await faenas.doc("fv1").set({ name: "Fundo Verificación", counterparties: [{ rut: "76000000-0", name: "Cliente SpA" }] });
+  await subfaenas.doc("sv1").set({ faenaId: "fv1", name: "Cuartel Uno", counterpartyRut: "76000000-0" });
+  await cycles.doc("cv1").set({
+    faenaId: "fv1",
+    subfaenaId: "sv1",
+    label: "Fundo Verificación/Cuartel Uno/Temporada",
+    status: "open",
+    startDate: "2026-12-01",
+    days: ["2026-12-01", "2026-12-02"],
+    notes: "nota de la oficina",
+    dayPrices: { l1: { "2026-12-01": { piso: 25000 } } },
+    summaryTotals: { pagar: 1200000, cobrar: 1800000 },
+    labors: [
+      {
+        id: "l1",
+        name: "Cosecha",
+        type: "cosecha",
+        baseDayDefault: 22000,
+        bonusManejo: 5000,
+        workers: [
+          { rut: "11111111-1", name: "ANA PRUEBA", monthly: true },
+          { rut: "22222222-2", name: "BETO PRUEBA", isTemp: true, groupLeader: "CHILENOS" },
+        ],
+      },
+    ],
+  });
+
+  const projection = await waitFor(() => treeOf("cv1"), Boolean);
+  check(
+    "la proyección trae el ciclo con los nombres resueltos",
+    projection?.cycleLabel === "Fundo Verificación/Cuartel Uno/Temporada" &&
+      projection?.faenaName === "Fundo Verificación" &&
+      projection?.subfaenaName === "Cuartel Uno" &&
+      projection?.days?.length === 2 &&
+      projection?.labors?.[0]?.name === "Cosecha",
+    projection,
+  );
+  check(
+    "la nómina del ciclo, sin cómo se le paga a cada persona",
+    projection?.workers?.length === 2 && projection.workers[1].groupLeader === "CHILENOS" && !("monthly" in projection.workers[0]),
+    projection?.workers,
+  );
+  // Es la razón de ser de la colección: las reglas no filtran campos, así que
+  // un monto que llegue acá lo ve la app de terreno.
+  const flat = JSON.stringify(projection);
+  check(
+    "y ningún monto del ciclo",
+    !["dayPrices", "summaryTotals", "baseDayDefault", "bonusManejo", "bonusSupervision", "overtimeRate", "notes"].some((k) => flat.includes(k)),
+    projection,
+  );
+
+  const stamp = projection.updatedAt?.toMillis?.();
+  await cycles.doc("cv1").update({ dayPrices: { l1: { "2026-12-01": { piso: 99000 } } }, summaryTotals: { pagar: 1, cobrar: 2 } });
+  await new Promise((r) => setTimeout(r, 2000));
+  check("cambiar precios no reescribe la proyección", (await treeOf("cv1"))?.updatedAt?.toMillis?.() === stamp);
+
+  await cycles.doc("cv1").update({ labors: [{ id: "l1", name: "Cosecha", type: "cosecha", workers: [] }, { id: "l2", name: "Poda", type: "trato", workers: [] }] });
+  check(
+    "una labor nueva sí la reescribe",
+    (await waitFor(() => treeOf("cv1"), (p) => p?.labors?.length === 2))?.labors?.[1]?.name === "Poda",
+  );
+
+  await faenas.doc("fv1").update({ name: "Fundo Renombrado" });
+  check(
+    "renombrar la faena llega a la proyección",
+    (await waitFor(() => treeOf("cv1"), (p) => p?.faenaName === "Fundo Renombrado"))?.faenaName === "Fundo Renombrado",
+  );
+  await subfaenas.doc("sv1").update({ name: "Cuartel Dos" });
+  check(
+    "y renombrar la subfaena también",
+    (await waitFor(() => treeOf("cv1"), (p) => p?.subfaenaName === "Cuartel Dos"))?.subfaenaName === "Cuartel Dos",
+  );
+
+  // La reparación: una proyección que quedó de un ciclo que ya no existe.
+  await tree.doc("fantasma").set({ faenaId: "fv1", cycleLabel: "No existe" });
+  const rebuild = (requestedBy) =>
+    enqueue({ type: "rebuildAttendanceCycles", requestedBy }).then((ref) => waitForResolution(ref));
+  check("reconstruir lo pide solo un admin", (await rebuild("verify-user"))?.errorCode === "not-admin");
+  const rebuilt = await rebuild("verify-admin");
+  check("reconstruir borra la proyección de un ciclo que no está", rebuilt?.status === "done" && (await treeOf("fantasma")) === null, rebuilt?.result);
+  check("y deja en pie la del ciclo vivo", (await treeOf("cv1"))?.faenaName === "Fundo Renombrado");
+
+  await cycles.doc("cv1").delete();
+  check("borrar el ciclo borra su proyección", (await waitFor(() => treeOf("cv1"), (p) => p === null)) === null);
 }
 
 console.log("");
