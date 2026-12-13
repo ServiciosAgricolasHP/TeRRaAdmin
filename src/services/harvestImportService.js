@@ -11,12 +11,17 @@ import { toProperName } from "../utils/nameUtils";
 import { ACCOUNT_TYPE_RUT, CASH_BANK_CODE, rutWithoutDv } from "../utils/banks";
 
 // Lo que se guarda de una ficha nueva: el RUT, el nombre y, según
-// `newWorkerDefaults`, el líder y el pago en efectivo.
+// `newWorkerDefaults`, el líder y la forma de pago (la Cuenta RUT del chileno o
+// el efectivo del extranjero).
 const newWorkerDoc = (c) => ({
   rut: c.rut,
   name: toProperName(c.name),
   ...(c.groupLeader ? { groupLeader: [c.groupLeader] } : {}),
-  ...(c.cash ? { bankDetails: [c.rut, rutWithoutDv(c.rut), ACCOUNT_TYPE_RUT, CASH_BANK_CODE] } : {}),
+  ...(c.bankDetails
+    ? { bankDetails: c.bankDetails }
+    : c.cash
+      ? { bankDetails: [c.rut, rutWithoutDv(c.rut), ACCOUNT_TYPE_RUT, CASH_BANK_CODE] }
+      : {}),
 });
 
 // Escribe una importación de cosecha armada con `buildHarvestImportPlan`

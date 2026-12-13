@@ -156,13 +156,24 @@ describe("emparejar a las personas", () => {
     expect(m.candidates.map((w) => w.id)).toEqual(["1-9", "2-7"]);
   });
 
-  it("una ficha nueva va como chilena bajo 22 millones y como extranjera en efectivo sobre 30", () => {
-    expect(newWorkerDefaults("15.555.555-6")).toEqual({ groupLeader: "CHILENOS" });
-    expect(newWorkerDefaults("21999999-2")).toEqual({ groupLeader: "CHILENOS" });
+  it("una ficha nueva bajo 23 millones es chilena con Cuenta RUT y sobre 30 es extranjera en efectivo", () => {
+    expect(newWorkerDefaults("15.555.555-6")).toEqual({
+      groupLeader: "CHILENOS",
+      bankDetails: ["15555555-6", "15555555", 3, "012"],
+    });
+    expect(newWorkerDefaults("22999999-2")).toEqual({
+      groupLeader: "CHILENOS",
+      bankDetails: ["22999999-2", "22999999", 3, "012"],
+    });
+    // El cero inicial no cambia la persona ni la cuenta.
+    expect(newWorkerDefaults("07.337.750-1")).toEqual({
+      groupLeader: "CHILENOS",
+      bankDetails: ["7337750-1", "7337750", 3, "012"],
+    });
     expect(newWorkerDefaults("31111111-6")).toEqual({ groupLeader: "EXTRANJEROS", cash: true });
     expect(newWorkerDefaults("100000001-B")).toEqual({ groupLeader: "EXTRANJEROS", cash: true });
-    // Entre 22 y 30 millones, y en los bordes, queda para completar a mano.
-    expect(newWorkerDefaults("22000000-1")).toEqual({});
+    // Entre 23 y 30 millones, y en los bordes, queda para completar a mano.
+    expect(newWorkerDefaults("23000000-2")).toEqual({});
     expect(newWorkerDefaults("25555555-3")).toEqual({});
     expect(newWorkerDefaults("30000000-2")).toEqual({});
     expect(newWorkerDefaults("")).toEqual({});
@@ -237,8 +248,13 @@ describe("el plan de la importación", () => {
   it("lo que cambia en el ciclo: días, personas en la labor, pares guardados y fichas nuevas", () => {
     const p = plan({ decisions: { ...decisions, "22222222-2": { action: "create" } } });
     expect(p.daysToAdd).toEqual(["2025-12-30"]);
-    // 22.222.222 queda entre 22 y 30 millones: sin líder ni forma de pago.
-    expect(p.creates).toEqual([{ rut: "22222222-2", name: "BETO RUIZ" }]);
+    // 22.222.222 queda bajo 23 millones: chileno con su Cuenta RUT.
+    expect(p.creates).toEqual([{
+      rut: "22222222-2",
+      name: "BETO RUIZ",
+      groupLeader: "CHILENOS",
+      bankDetails: ["22222222-2", "22222222", 3, "012"],
+    }]);
     expect(p.laborWorkersToAdd).toEqual([{ id: "22222222-2", rut: "22222222-2", name: "BETO RUIZ" }]);
     expect(p.aliases).toEqual([]);
     const q = plan();
