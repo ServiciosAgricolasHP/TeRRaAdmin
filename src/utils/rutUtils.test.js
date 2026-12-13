@@ -25,6 +25,12 @@ describe("normalizeRut", () => {
     expect(normalizeRut("123456785")).toBe("123456785");
   });
 
+  it("quita el cero inicial cuando el RUT trae guion", () => {
+    expect(normalizeRut("07.337.750-1")).toBe("7337750-1");
+    expect(normalizeRut("07337750-1")).toBe("7337750-1");
+    expect(normalizeRut("0000-0")).toBe("0-0");
+  });
+
   it("devuelve vacío para valores sin contenido", () => {
     for (const v of [null, undefined, "", 0]) expect(normalizeRut(v)).toBe("");
   });

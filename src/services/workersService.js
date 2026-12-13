@@ -137,4 +137,32 @@ export async function assignGroupLeaders(assignments) {
   return changes.length;
 }
 
+// Le pone los datos de pago a varias fichas de una vez (la revisión de la
+// nómina): `bankDetails` es la tupla `[RUT de pago, número, tipo, banco]`.
+// `assignments` es `[{ worker, bankDetails }]`; la que ya los tiene no se
+// escribe. Devuelve cuántas fichas cambió.
+export async function assignPaymentAccounts(assignments) {
+  const uid = auth.currentUser?.uid || null;
+  const changes = assignments
+    .filter(({ worker, bankDetails }) => worker?.id && Array.isArray(bankDetails) && JSON.stringify(worker.bankDetails || []) !== JSON.stringify(bankDetails))
+    .map(({ worker, bankDetails }) => ({ id: worker.id, beforeBank: worker.bankDetails?.[3] || "", bankDetails }));
+  if (!changes.length) return 0;
+  await commitInChunks(
+    changes.map((c) => (batch) => batch.update(doc(db, "worker", c.id), { bankDetails: c.bankDetails, updatedAt: serverTimestamp(), updatedBy: uid })),
+  );
+  await logAction({
+    action: "paymentAccountAssign",
+    entity: "worker",
+    meta: { count: changes.length, workers: changes.map((c) => ({ id: c.id, bankCode: c.bankDetails[3], beforeBank: c.beforeBank })) },
+  });
+  // La lista de trabajadores trae las fichas cambiadas. Si no se puede, las
+  // trae la próxima puesta al día: la escritura ya está hecha.
+  try {
+    await syncWorkers({ fresh: true });
+  } catch {
+    /* la lista se pone al día la próxima vez que se pida */
+  }
+  return changes.length;
+}
+
 export { workersService };

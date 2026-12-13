@@ -68,3 +68,25 @@ export function isCuentaRut(bankDetails) {
 export function isCashBank(bankCode) {
   return String(bankCode || "").toUpperCase() === CASH_BANK_CODE;
 }
+
+// Una ficha que no cobra en efectivo y no tiene cuenta: le falta el banco o el
+// número. En efectivo no hay cuenta, así que no falta.
+export function lacksAccount(bankDetails) {
+  if (isCashBank(bankDetails?.[3])) return false;
+  return !bankDetails?.[3] || !String(bankDetails?.[1] || "").trim();
+}
+
+// El número de un RUT, sin dígito verificador.
+export function rutNumber(rut) {
+  return Number(rutWithoutDv(normalizeRut(rut)));
+}
+
+// El tramo de RUT que no permite decidir si la persona es chilena o extranjera:
+// queda sin líder ni forma de pago al importar y se revisa a mano.
+export const REVIEW_RUT_FROM = 23_000_000;
+export const REVIEW_RUT_TO = 30_000_000;
+
+export function needsRutReview(rut) {
+  const n = rutNumber(rut);
+  return n >= REVIEW_RUT_FROM && n <= REVIEW_RUT_TO;
+}

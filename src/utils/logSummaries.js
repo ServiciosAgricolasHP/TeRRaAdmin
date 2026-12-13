@@ -24,6 +24,10 @@ export function itemFigures(it) {
     payout: round(it?.payoutTotal),
     amount: round(it?.amount),
     days: (it?.workdayIds || []).length,
+    paymentRut: String(it?.paymentRut || ""),
+    account: String(it?.accountNumber || ""),
+    accountType: Number(it?.accountType) || 0,
+    bank: String(it?.bankCode || ""),
   };
 }
 
@@ -32,8 +36,8 @@ const person = (it) => ({ key: itemKeyOf(it), rut: it?.rut || "", name: it?.name
 const leaderOf = (it) => String(it?.groupLeader || "");
 
 // Quién entró a la nómina, quién salió y a quién le cambió algo, con sus
-// cifras antes y después. Cambiar solo el grupo también cuenta: las cifras
-// llevan además el grupo (`leader`).
+// cifras antes y después. Cambiar solo el grupo o solo la cuenta también
+// cuenta: las cifras llevan además el grupo (`leader`) y los datos de pago.
 export function payrollItemsChange(from = [], to = []) {
   const before = new Map((from || []).map((it) => [itemKeyOf(it), it]));
   const after = new Map((to || []).map((it) => [itemKeyOf(it), it]));

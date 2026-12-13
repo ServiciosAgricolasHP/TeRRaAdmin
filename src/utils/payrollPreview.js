@@ -5,6 +5,7 @@ import { advanceSign, hasInstallmentPlan, installmentProgress } from "../service
 import { isCashBank } from "./banks";
 import { normalizeLeader, splitBankAndCash, validateAccountNumber } from "./payroll";
 import { advanceNote, allocateAdvances } from "./payrollItem";
+import { normalizeRut } from "./rutUtils";
 
 // Una fila por trabajador con jornadas en la nómina, con sus datos de pago y el
 // reparto de sus anticipos y bonos pendientes, ordenadas por nombre. Entra
@@ -13,7 +14,18 @@ import { advanceNote, allocateAdvances } from "./payrollItem";
 // pendientes. `payrollCycles` son los ciclos de la nómina: cada fila lleva una
 // entrada por cada uno, incluso en $0.
 export function previewItemsOf({ aggregates, workers, payrollCycles, pendingAdvances }) {
-  const workerById = (rut) => workers.find((w) => w.id === rut);
+  // La ficha se busca por su id (el que guardan las jornadas) y, si el id viejo
+  // trae un cero que el `rut` ya no tiene, por el RUT normalizado.
+  const byId = new Map();
+  const byRut = new Map();
+  for (const w of workers || []) {
+    if (w?.id) byId.set(w.id, w);
+    for (const k of [w?.id, w?.rut, ...(w?.rutHistory || [])]) {
+      const n = normalizeRut(k);
+      if (n && !byRut.has(n)) byRut.set(n, w);
+    }
+  }
+  const workerOf = (a) => byId.get(a.workerId) || byId.get(a.rut) || byRut.get(normalizeRut(a.rut)) || null;
   const advancesByRut = new Map();
   for (const adv of pendingAdvances) {
     const key = adv.workerId || adv.workerRut;
@@ -25,7 +37,7 @@ export function previewItemsOf({ aggregates, workers, payrollCycles, pendingAdva
 
   return aggregates
     .map((a) => {
-      const w = workerById(a.rut);
+      const w = workerOf(a);
       const bd = w?.bankDetails || [];
       const bankCode = bd[3] || "";
       const cash = isCashBank(bankCode);

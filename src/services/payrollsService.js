@@ -14,6 +14,7 @@ import {
   setPayrollAdvanceAmounts,
 } from "./advancesService";
 import { mergeCycleDetails, inChosenCycles, stillFreeWorkdays, withPaidPeriods } from "../utils/payrollItem";
+import { normalizeRut } from "../utils/rutUtils";
 import { pruneSnapshot, syncSnapshotAmounts } from "./payrollSnapshots";
 import { payoutTotalOf } from "../utils/advancePayouts";
 import { withoutReadmitted, withRemovedKeys } from "../utils/payrollRemoval";
@@ -296,6 +297,29 @@ export async function setItemsGroupLeader(payrollId, leaderByRut) {
   if (!p) throw new Error("La nómina ya no existe.");
   if (p.status === "paid") throw new Error("La nómina está pagada — revierte el pago antes de cambiar grupos.");
   const items = (p.items || []).map((it) => (leaderByRut[it.rut] ? { ...it, groupLeader: leaderByRut[it.rut] } : it));
+  await payrollsService.update(payrollId, { items });
+  await syncSnapshotAmounts(payrollId, { items });
+}
+
+// Los datos de pago de varias personas de una nómina pendiente
+// (`assignments`: `[{ rut, person, bankDetails }]`), en la nómina y en su
+// JSON. Cada `bankDetails` es `[RUT de pago, número, tipo, banco]`, y el pago
+// queda a nombre de la propia persona. Se puede con las transferencias
+// pagadas: la cuenta no mueve plata ya pagada, solo el archivo por pagar.
+export async function setItemsPayment(payrollId, assignments) {
+  const p = await payrollsService.getById(payrollId);
+  if (!p) throw new Error("La nómina ya no existe.");
+  if (p.status === "paid") throw new Error("La nómina está pagada — revierte el pago antes de cambiar cuentas.");
+  const keys = assignments.map((a) => ({
+    ids: new Set([a.rut, a.person].filter(Boolean).map(normalizeRut)),
+    bankDetails: a.bankDetails,
+  }));
+  const items = (p.items || []).map((it) => {
+    const match = keys.find((k) => k.ids.has(normalizeRut(it.rut)) || (it.workerId && k.ids.has(normalizeRut(it.workerId))));
+    if (!match) return it;
+    const [paymentRut, accountNumber, accountType, bankCode] = match.bankDetails;
+    return { ...it, paymentRut, paymentName: "", accountNumber, accountType, bankCode };
+  });
   await payrollsService.update(payrollId, { items });
   await syncSnapshotAmounts(payrollId, { items });
 }

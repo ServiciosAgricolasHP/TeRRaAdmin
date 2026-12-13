@@ -90,6 +90,16 @@ export function PreviewTable({
     if (saved) for (const a of assignments) updatePreview(a.rut, { groupLeader: a.leader });
   };
 
+  // Asigna la cuenta en las fichas y en las filas de la vista previa.
+  const assignAccounts = async (assignments) => {
+    const saved = await checks.assignAccounts(assignments);
+    if (!saved) return;
+    for (const a of assignments) {
+      const [paymentRut, accountNumber, accountType, bankCode] = a.bankDetails;
+      updatePreview(a.rut, { paymentRut, accountNumber, accountType, bankCode, paymentName: "", _missing: false, _accountIssue: null });
+    }
+  };
+
   const showCheckInTable = (checkId) => {
     setFilter(`check:${checkId}`);
     setChecksModal(null);
@@ -417,6 +427,7 @@ export function PreviewTable({
           onReview={checks.setReviewed}
           onShowInTable={showCheckInTable}
           leaderTools={{ leaderOptions: checks.leaderOptions, onAssign: assignGroups, onAdd: checks.addLeaders, busy: checks.assigning }}
+          accountTools={{ onAssign: assignAccounts, busy: checks.assigning }}
           onClose={() => setChecksModal(null)}
         />
       )}

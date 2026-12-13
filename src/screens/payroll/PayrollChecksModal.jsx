@@ -6,6 +6,7 @@ import { checksText } from "../../utils/payrollChecks/checksText";
 import { matchesSearchQuery } from "../../utils/textSearch";
 import { workerSearchInput } from "../../utils/workerSearch";
 import { CheckGroup } from "./payrollChecksModal/CheckGroup";
+import { AccountAssignList } from "./payrollChecksModal/AccountAssignList";
 import { GroupAssignList } from "./payrollChecksModal/GroupAssignList";
 import { SharedAccountList } from "./payrollChecksModal/SharedAccountList";
 import { SEVERITY_ICON, SEVERITY_LABEL, worstOpenSeverity } from "./checkSeverity";
@@ -24,7 +25,9 @@ const btn =
 // compartidas van juntas por cuenta.
 // Con `leaderTools` (`{ leaderOptions, onAssign, onAdd, busy }`), la sección
 // "Sin grupo" deja elegir el grupo de cada persona y asignarlo, y la de un
-// grupo fuera de la lista, agregarlo a la lista de líderes.
+// grupo fuera de la lista, agregarlo a la lista de líderes. Con `accountTools`
+// (`{ onAssign, busy }`), la sección "Sin cuenta" deja cargar los datos de pago
+// y asignarlos.
 export function PayrollChecksModal({
   alerts,
   summary,
@@ -34,6 +37,7 @@ export function PayrollChecksModal({
   onShowInTable = null,
   initialSearch = "",
   leaderTools = null,
+  accountTools = null,
 }) {
   const [search, setSearch] = useState(initialSearch);
   const [openIds, setOpenIds] = useState(() => new Set());
@@ -76,6 +80,9 @@ export function PayrollChecksModal({
   const toolsOf = (g) => {
     const pending = g.alerts.filter((a) => !a.review);
     if (g.check.id === "sharedAccount" && pending.length) return { body: <SharedAccountList alerts={pending} onReview={onReview} /> };
+    if (g.check.id === "missingAccount" && pending.length && accountTools) {
+      return { body: <AccountAssignList alerts={pending} onAssign={accountTools.onAssign} busy={accountTools.busy} /> };
+    }
     if (!leaderTools) return {};
     if (g.check.id === "missingGroup" && pending.length) {
       return { body: <GroupAssignList alerts={pending} leaderOptions={leaderTools.leaderOptions} onAssign={leaderTools.onAssign} busy={leaderTools.busy} /> };

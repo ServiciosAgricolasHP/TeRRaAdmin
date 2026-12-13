@@ -134,7 +134,12 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
       return setError("Confirma que es un trabajador distinto antes de continuar.");
     }
 
-    const rutChanged = !isCreate && rut !== (worker?.rut || worker?.id || "");
+    const storedRut = worker?.rut || worker?.id || "";
+    const rutChanged = !isCreate && rut !== normalizeRut(storedRut);
+    // El id de una ficha vieja puede traer un cero que el RUT ya no usa. Al
+    // guardar la ficha se deja el campo `rut` normalizado, sin contarlo como
+    // cambio de RUT. El id no se toca.
+    const writeRut = !isCreate && !rutChanged && (worker?.rut || "") !== rut;
     if (isCreate || rutChanged) {
       // Un rut nuevo no puede coincidir ni con el id (rut de creación) ni con
       // el campo `rut` actual de otro trabajador.
@@ -211,7 +216,9 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
                   ].filter(Boolean)),
                 ],
               }
-            : {}),
+            : writeRut
+              ? { rut }
+              : {}),
           name: toProperName(form.name),
           email,
           groupLeader,

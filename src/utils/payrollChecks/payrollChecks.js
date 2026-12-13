@@ -6,7 +6,7 @@
 // (`checkId|persona`), que es lo que se guarda al marcarla revisada.
 import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
 import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, withoutEmployment } from "./personChecks";
-import { accountChanged, cuentaRutMismatch, firstPayment, missingPayee, sharedAccount } from "./paymentChecks";
+import { accountChanged, cuentaRutMismatch, firstPayment, missingAccount, missingPayee, sharedAccount } from "./paymentChecks";
 import { pendingElsewhere, unusualAmount, zeroByAdvances } from "./amountChecks";
 import { SEVERITY, buildCheckContext, severityRank } from "./checkContext";
 
@@ -56,6 +56,12 @@ export const PAYROLL_CHECKS = [
     run: cuentaRutMismatch,
     title: "Cuenta RUT que no calza",
     explanation: "El número de una Cuenta RUT es el RUT de pago sin el dígito verificador, y este es otro.",
+  },
+  {
+    id: "missingAccount",
+    run: missingAccount,
+    title: "Sin cuenta",
+    explanation: "Se le paga por banco y la cuenta falta o no es válida: el archivo del banco no se puede armar bien. En efectivo no hay cuenta.",
   },
   {
     id: "outlierQuantity",

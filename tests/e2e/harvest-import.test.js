@@ -102,9 +102,13 @@ describe("importar la cosecha de la empresa", () => {
     expect(claudia.fileAliases).toEqual([{ rut: "91111111-1", name: "CLAUDIA ROJAS" }]);
     expect(claudia.updatedAt).toBeTruthy();
     // Pedro era nuevo: se crea su ficha.
-    // Su RUT es menor a 22 millones: queda con el líder de los chilenos.
-    expect(await get("worker", "15555555-6")).toMatchObject({ rut: "15555555-6", name: "Pedro Salas", groupLeader: ["CHILENOS"] });
-    expect((await get("worker", "15555555-6")).bankDetails).toBeUndefined();
+    // Su RUT es menor a 23 millones: líder de los chilenos y Cuenta RUT.
+    expect(await get("worker", "15555555-6")).toMatchObject({
+      rut: "15555555-6",
+      name: "Pedro Salas",
+      groupLeader: ["CHILENOS"],
+      bankDetails: ["15555555-6", "15555555", 3, "012"],
+    });
     expect((await get("worker", "15555555-6")).createdAt).toBeTruthy();
     // Su líder queda también en la lista de líderes.
     expect((await all("groupLeader")).map((d) => [d.name, d.habilitado])).toEqual([["CHILENOS", true]]);
