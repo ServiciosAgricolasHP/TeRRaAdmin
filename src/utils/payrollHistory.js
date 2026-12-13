@@ -4,6 +4,7 @@
 // (`utils/logSummaries.js`) y los anteriores, que traen la lista de personas
 // entera antes y después.
 import { toDate } from "./auditLogs";
+import { accountTypeLabel, bankName } from "./banks";
 import { fmtCurrency, fmtNumber } from "./format";
 import { itemKeyOf, listChange, payrollItemsChange } from "./logSummaries";
 import { checkOf, reviewDiff } from "./payrollChecks/payrollChecks";
@@ -62,6 +63,12 @@ const FIGURE_LABELS = [
   ["days", "días"],
 ];
 
+// Lo que cambia cuando se le asigna la cuenta a una persona en la nómina.
+const ACCOUNT_KEYS = ["paymentRut", "account", "accountType", "bank"];
+const accountChanged = (p) => ACCOUNT_KEYS.some((k) => p.from[k] !== p.to[k]);
+const accountText = (f) =>
+  !f.bank && !f.account ? "sin cuenta" : [accountTypeLabel(f.accountType), f.account, bankName(f.bank)].filter((x) => x && x !== "—").join(" · ");
+
 function personLines(change) {
   const lines = [];
   for (const p of change.added) {
@@ -75,6 +82,7 @@ function personLines(change) {
       .filter(([k]) => p.from[k] !== p.to[k])
       .map(([k, label]) => (k === "days" ? `${label} ${p.from[k]} → ${p.to[k]}` : `${label} ${fmtCurrency(p.from[k])} → ${fmtCurrency(p.to[k])}`));
     if (p.from.leader !== undefined && p.from.leader !== p.to.leader) details.push(`grupo ${p.from.leader || "sin grupo"} → ${p.to.leader || "sin grupo"}`);
+    if (accountChanged(p)) details.push(`cuenta ${accountText(p.from)} → ${accountText(p.to)}`);
     const net = p.from.amount !== p.to.amount ? `${fmtCurrency(p.from.amount)} → ${fmtCurrency(p.to.amount)}` : "mismo líquido";
     lines.push({ person: p.key, rut: p.rut, text: `${p.name || p.rut}: ${net}${details.length ? ` (${details.join(", ")})` : ""}` });
   }
@@ -87,7 +95,7 @@ function personLines(change) {
 function payoutOnlyChange(change) {
   const payout = (figures) => Number(figures.payout) || 0;
   const onlyPayout = (p) => p.days === 0 && p.gross === 0 && payout(p) > 0;
-  const sameRest = (p) => ["gross", "advance", "bonus", "days"].every((k) => p.from[k] === p.to[k]) && payout(p.from) !== payout(p.to);
+  const sameRest = (p) => ["gross", "advance", "bonus", "days"].every((k) => p.from[k] === p.to[k]) && !accountChanged(p) && payout(p.from) !== payout(p.to);
   if (!change.added.every(onlyPayout) || !change.removed.every(onlyPayout) || !change.changed.every(sameRest)) return null;
   if (change.added.length + change.removed.length + change.changed.length === 0) return null;
   const grew = change.added.length > 0 || change.changed.some((p) => payout(p.to) > payout(p.from));
@@ -97,7 +105,13 @@ function payoutOnlyChange(change) {
 // Si lo único que cambió en las personas es su grupo.
 function leaderOnlyChange(change) {
   if (change.added.length || change.removed.length || !change.changed.length) return false;
-  return change.changed.every((p) => p.from.leader !== p.to.leader && FIGURE_LABELS.every(([k]) => p.from[k] === p.to[k]) && p.from.amount === p.to.amount);
+  return change.changed.every((p) => p.from.leader !== p.to.leader && FIGURE_LABELS.every(([k]) => p.from[k] === p.to[k]) && p.from.amount === p.to.amount && !accountChanged(p));
+}
+
+// Si lo único que cambió en las personas es su cuenta para el pago.
+function accountOnlyChange(change) {
+  if (change.added.length || change.removed.length || !change.changed.length) return false;
+  return change.changed.every((p) => accountChanged(p) && p.from.leader === p.to.leader && p.from.amount === p.to.amount && FIGURE_LABELS.every(([k]) => p.from[k] === p.to[k]));
 }
 
 // Una línea por revisión con las personas de `keys` (`checkId|persona`):
@@ -237,6 +251,7 @@ export function payrollHistoryEntry(log, names = new Map()) {
     const payouts = has("cycleIds") ? null : payoutOnlyChange(change);
     if (payouts) titles.push(payouts === "delivered" ? "Entregó anticipos" : "Quitó anticipos entregados");
     else if (!has("cycleIds") && leaderOnlyChange(change)) titles.push("Asignó grupos");
+    else if (!has("cycleIds") && accountOnlyChange(change)) titles.push("Asignó cuentas");
     else if (!has("cycleIds")) {
       if (change.added.length && !change.removed.length && !change.changed.length) titles.push("Agregó personas");
       else if (change.removed.length && !change.added.length && !change.changed.length) titles.push("Sacó personas");

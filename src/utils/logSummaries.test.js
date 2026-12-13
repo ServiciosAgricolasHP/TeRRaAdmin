@@ -15,14 +15,20 @@ describe("payrollItemsChange", () => {
     expect(change.removed.map((p) => [p.key, p.gross])).toEqual([["12345678-5", 50000]]);
     expect(change.changed).toEqual([{
       key: "W1", rut: "11111111-1", name: "Ana Rojas",
-      from: { gross: 100000, advance: 0, bonus: 0, payout: 0, amount: 100000, days: 2, leader: "" },
-      to: { gross: 100000, advance: 20000, bonus: 0, payout: 0, amount: 80000, days: 2, leader: "" },
+      from: { gross: 100000, advance: 0, bonus: 0, payout: 0, amount: 100000, days: 2, paymentRut: "", account: "", accountType: 0, bank: "", leader: "" },
+      to: { gross: 100000, advance: 20000, bonus: 0, payout: 0, amount: 80000, days: 2, paymentRut: "", account: "", accountType: 0, bank: "", leader: "" },
     }]);
   });
 
   it("cambiar solo el grupo también cuenta", () => {
     const change = payrollItemsChange([ana], [{ ...ana, groupLeader: "NORTE" }]);
     expect(change.changed.map((p) => [p.from.leader, p.to.leader, p.to.amount])).toEqual([["", "NORTE", 100000]]);
+  });
+
+  it("cambiar solo la cuenta también cuenta", () => {
+    const withAccount = { ...ana, paymentRut: "11111111-1", accountNumber: "11111111", accountType: 3, bankCode: "012" };
+    const change = payrollItemsChange([ana], [withAccount]);
+    expect(change.changed.map((p) => [p.from.bank, p.to.bank, p.to.account, p.to.accountType])).toEqual([["", "012", "11111111", 3]]);
   });
 
   it("una persona igual no aparece", () => {

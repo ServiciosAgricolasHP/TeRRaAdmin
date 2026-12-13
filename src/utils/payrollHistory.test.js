@@ -160,6 +160,14 @@ describe("el grupo y las alertas revisadas en el historial", () => {
     expect(entry.lines.map((l) => l.text)).toEqual(["Ana Rojas: mismo líquido (grupo sin grupo → NORTE)"]);
   });
 
+  it("asignar cuentas lo nombra, con la cuenta de cada persona", () => {
+    const withAccount = { ...ana, paymentRut: "11111111-1", accountNumber: "11111111", accountType: 3, bankCode: "012" };
+    const changes = summarizeChanges("payroll", { items: { from: [ana], to: [withAccount] } });
+    const [entry] = payrollHistoryOf([log("a1", changes)], []);
+    expect(entry.title).toBe("Asignó cuentas");
+    expect(entry.lines.map((l) => l.text)).toEqual(["Ana Rojas: mismo líquido (cuenta sin cuenta → Cuenta RUT · 11111111 · Banco del Estado de Chile)"]);
+  });
+
   it("un recálculo que además cambia el grupo sigue siendo Recalculó", () => {
     const changes = summarizeChanges("payroll", { items: { from: [ana], to: [{ ...ana, groupLeader: "NORTE", amount: 90000, advance: 10000 }] } });
     const [entry] = payrollHistoryOf([log("g2", changes)], []);
