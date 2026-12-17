@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pinKeyOf, receivablesView, pendingDocsOf, withoutResolved } from "./receivables";
+import { clientKeyOf, clientReceivables, pinKeyOf, receivablesView, pendingDocsOf, withoutResolved } from "./receivables";
 
 // Datos inventados: dos empresas y dos clientes.
 const ROBLE = { rutReceptor: "77111111-1", razonSocialReceptor: "Comercial El Roble SpA" };
@@ -122,5 +122,53 @@ describe("receivablesView", () => {
     const view = withoutResolved(receivablesView(paid, { pinned }));
     expect(view.invoices.map((g) => g.razon)).toEqual(["Comercial El Roble SpA"]);
     expect(view.vat.map((g) => [g.razon, g.months.map((m) => m.periodo)])).toEqual([["Comercial El Roble SpA", ["2026-09", "2026-10"]]]);
+  });
+});
+
+describe("clientReceivables", () => {
+  const docs = [
+    sale("f1"),
+    sale("f2", { ...BRISAS, total: 5950, neto: 5000, iva: 950 }),
+    vat("v1", "2026-10-20"),
+    vat("v2", "2026-09-10"),
+  ];
+  const informalGroups = {
+    groups: [
+      { key: "77111111-1", rut: "77111111-1", razon: "Comercial El Roble SpA", total: 300000, count: 2, rows: [], byCompany: [] },
+      { key: "__sin rut", rut: "", razon: "Sin Rut Ltda", total: 50000, count: 1, rows: [], byCompany: [] },
+    ],
+  };
+
+  it("junta las tres secciones de un cliente en una entrada", () => {
+    const view = withoutResolved(receivablesView(docs));
+    const roble = clientReceivables(view, informalGroups).find((c) => c.rut === "77111111-1");
+    expect(roble.invoices.count).toBe(1);
+    expect(roble.vat.months.map((m) => m.periodo)).toEqual(["2026-09", "2026-10"]);
+    expect(roble.informal.total).toBe(300000);
+    // 1.190 de la factura + 380 de IVA de dos meses + 300.000 informales.
+    expect(roble.total).toBe(1190 + 380 + 300000);
+    expect(roble.count).toBe(1 + 2 + 2);
+  });
+
+  it("un cliente que solo debe en una sección deja las otras en null", () => {
+    const view = withoutResolved(receivablesView(docs));
+    const brisas = clientReceivables(view, informalGroups).find((c) => c.rut === "78222222-2");
+    expect(brisas.invoices.total).toBe(5950);
+    expect(brisas.vat).toBe(null);
+    expect(brisas.informal).toBe(null);
+  });
+
+  it("ordena por lo que se debe, de más a menos", () => {
+    const view = withoutResolved(receivablesView(docs));
+    expect(clientReceivables(view, informalGroups).map((c) => c.razon)).toEqual([
+      "Comercial El Roble SpA",
+      "Sin Rut Ltda",
+      "Exportadora Las Brisas SpA",
+    ]);
+  });
+
+  it("un cliente sin RUT se reconoce por su nombre", () => {
+    expect(clientKeyOf({ rut: "", razon: "Sin Rut Ltda" })).toBe(clientKeyOf({ rut: "", razon: "SIN RUT LTDA" }));
+    expect(clientKeyOf({ rut: "77.111.111-1" })).toBe("77111111-1");
   });
 });

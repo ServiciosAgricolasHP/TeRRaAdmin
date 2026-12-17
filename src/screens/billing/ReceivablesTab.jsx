@@ -7,11 +7,13 @@ import { useJobPlaces } from "../../hooks/useJobPlaces";
 import { PRINT_SHEET_CSS } from "../../utils/printWindow";
 import { fmtCurrency } from "../../utils/format";
 import { informalPlaceLabel, informalView, informalWithoutResolved } from "../../utils/informalInvoices";
-import { receivablesView, withoutResolved } from "../../utils/receivables";
+import { clientKeyOf, clientReceivables, receivablesView, withoutResolved } from "../../utils/receivables";
 import { todayIso } from "./docs";
+import { ClientExportButtons } from "./ClientExportButtons";
 import { InformalInvoiceDetailModal } from "./InformalInvoiceDetailModal";
 import { InformalSectionCards } from "./InformalSectionCards";
 import { InformalSectionTable } from "./InformalSectionTable";
+import { PrintableClientReceivable } from "./PrintableClientReceivable";
 import { PrintableReceivables } from "./PrintableReceivables";
 import { ReceivableSectionCards } from "./ReceivableSectionCards";
 import { ReceivableSectionTable } from "./ReceivableSectionTable";
@@ -66,8 +68,6 @@ export function ReceivablesTab({ docs, informal, companyId, companiesById, setDo
   });
   const hasInformal = informal.invoices.some((inv) => !companyId || inv.companyId === companyId);
   const detailInvoice = detailId ? informal.invoices.find((inv) => inv.id === detailId) : null;
-  const ctx = { actions, onOpen: setDetailDoc, showCompany, companyLabel };
-  const informalCtx = { actions: informalActions, onOpen: (inv) => setDetailId(inv.id), showCompany, companyLabel, placeOf };
   const Section = isMobile ? ReceivableSectionCards : ReceivableSectionTable;
   const InformalSection = isMobile ? InformalSectionCards : InformalSectionTable;
 
@@ -77,6 +77,38 @@ export function ReceivablesTab({ docs, informal, companyId, companiesById, setDo
   const exportView = withoutResolved(view);
   const exportInformal = informalWithoutResolved(informalSection);
   const exportProps = { view: exportView, informal: exportInformal, placeOf, scopeLabel, showCompany, companyLabel };
+
+  // Lo que debe cada cliente, juntando sus tres secciones: cada uno tiene su
+  // propio imprimible fuera de pantalla y sus botones en la franja de su
+  // nombre. Las exportaciones corren con la clave "accion:cliente", así los
+  // botones de los demás siguen disponibles mientras una está en curso.
+  const clients = clientReceivables(exportView, exportInformal);
+  const clientPrintRefs = useRef(new Map());
+  const clientCapture = useCaptureActions();
+  const busySplit = clientCapture.busy.indexOf(":");
+  const clientBusy = clientCapture.busy
+    ? { [clientCapture.busy.slice(busySplit + 1)]: clientCapture.busy.slice(0, busySplit) }
+    : {};
+  const exportClient = (group, action) => {
+    const key = clientKeyOf(group);
+    const node = clientPrintRefs.current.get(key);
+    if (!node) return;
+    const client = clients.find((c) => c.key === key);
+    const name = (client?.razon || "cliente").replace(/[^\w-]+/g, "_");
+    const opts = { key: `${action}:${key}` };
+    if (action === "copy") return clientCapture.copy(node, opts);
+    if (action === "png") return clientCapture.download(node, `Pendiente_${name}_${todayIso()}.png`, opts);
+    return clientCapture.print(node, { ...opts, title: `Pendiente — ${client?.razon || ""}`, css: PRINT_SHEET_CSS, margin: "10mm" });
+  };
+  const clientExport = (group) => {
+    // Un cliente que quedó sin nada pendiente en la visita no tiene
+    // imprimible: ahí no van los botones.
+    const key = clientKeyOf(group);
+    if (!clients.some((c) => c.key === key)) return null;
+    return <ClientExportButtons onExport={(action) => exportClient(group, action)} busy={clientBusy[key]} />;
+  };
+  const ctx = { actions, onOpen: setDetailDoc, showCompany, companyLabel, clientExport };
+  const informalCtx = { actions: informalActions, onOpen: (inv) => setDetailId(inv.id), showCompany, companyLabel, placeOf, clientExport };
 
   const { totals } = view;
   const fiscalEmpty = view.invoices.length === 0 && view.vat.length === 0;
@@ -193,6 +225,20 @@ export function ReceivablesTab({ docs, informal, companyId, companiesById, setDo
 
       <div style={{ position: "absolute", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
         <PrintableReceivables ref={printRef} {...exportProps} />
+        {clients.map((c) => (
+          <PrintableClientReceivable
+            key={`pc_${c.key}`}
+            ref={(el) => {
+              if (el) clientPrintRefs.current.set(c.key, el);
+              else clientPrintRefs.current.delete(c.key);
+            }}
+            client={c}
+            scopeLabel={scopeLabel}
+            showCompany={showCompany}
+            companyLabel={companyLabel}
+            placeOf={placeOf}
+          />
+        ))}
       </div>
 
       {detailInvoice && (

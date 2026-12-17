@@ -65,6 +65,7 @@ export function InformalSectionCards({ groups, ctx }) {
               {g.razon || "—"}
               {g.rut && <span className="ml-2 font-normal text-[var(--color-muted)]">· <CopyRut rut={g.rut} className="min-h-8" /></span>}
               <span className="ml-2 font-normal text-[var(--color-muted)]">· {informalCountLabel(g.count)}</span>
+              {ctx.clientExport?.(g)}
             </div>
             <div className="divide-y divide-[var(--color-border)]">
               {g.rows.map((r) => (
