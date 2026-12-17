@@ -40,6 +40,7 @@ export function ReceivableSectionCards({ groups, isVat, ctx }) {
             <span className="ml-2 font-normal text-[var(--color-muted)]">
               · {g.count === 0 ? "nada pendiente" : `${g.count} factura${g.count === 1 ? "" : "s"}`}
             </span>
+            {ctx.clientExport?.(g)}
           </div>
           {isVat
             ? g.months.map((m) => (

@@ -4,7 +4,8 @@
 // pendiente (las de solo neto), por cliente y por mes. Lo pendiente de cada
 // factura sale de `pendingFor` (utils/billingDocs.js).
 import { pendingFor } from "./billingDocs";
-import { matchesSearchQuery } from "./textSearch";
+import { matchesSearchQuery, normalizeSearchText } from "./textSearch";
+import { normalizeRut } from "./rutUtils";
 
 // Las categorías que van en cada sección de la pestaña.
 const INVOICE_CATEGORIES = new Set(["full", "partial"]);
@@ -155,4 +156,40 @@ export function withoutResolved(view) {
 // que marca de una vez "✓ … pagado".
 export function pendingDocsOf(rows) {
   return (rows || []).filter((r) => !r.resolved).map((r) => r.doc);
+}
+
+// La clave con la que un cliente se reconoce en las tres secciones: su RUT sin
+// puntos o, si no tiene, su nombre. Es la misma que arma `groupByClient`, acá
+// y en las informales (utils/informalInvoices.js).
+export function clientKeyOf(group) {
+  return normalizeRut(group?.rut) || `__${normalizeSearchText(group?.razon || "")}`;
+}
+
+// Todo lo que debe cada cliente, juntando las tres secciones de la pestaña: sus
+// facturas por cobrar, su IVA pendiente y sus facturas informales. Cada entrada
+// lleva el grupo de cada sección (`null` donde no debe nada) y el total de las
+// tres, de más a menos. Recibe las vistas ya sin lo resuelto en la visita
+// (`withoutResolved`, `informalWithoutResolved`), así el total es lo que sigue
+// pendiente.
+export function clientReceivables(view, informal) {
+  const byKey = new Map();
+  const add = (section, group) => {
+    const key = clientKeyOf(group);
+    let entry = byKey.get(key);
+    if (!entry) {
+      entry = { key, rut: "", razon: "", invoices: null, vat: null, informal: null, total: 0, count: 0 };
+      byKey.set(key, entry);
+    }
+    entry[section] = group;
+    if (!entry.rut && group.rut) entry.rut = group.rut;
+    if (!entry.razon && group.razon) entry.razon = group.razon;
+    entry.total += Number(group.total) || 0;
+    entry.count += Number(group.count) || 0;
+  };
+  for (const g of view?.invoices || []) add("invoices", g);
+  for (const g of view?.vat || []) add("vat", g);
+  for (const g of informal?.groups || []) add("informal", g);
+  return [...byKey.values()].sort(
+    (a, b) => b.total - a.total || a.razon.localeCompare(b.razon, "es"),
+  );
 }

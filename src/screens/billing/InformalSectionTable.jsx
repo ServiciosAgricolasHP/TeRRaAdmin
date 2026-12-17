@@ -75,6 +75,7 @@ export function InformalSectionTable({ groups, ctx }) {
                   {g.razon || "—"}
                   {g.rut && <span className="ml-2 font-normal text-[var(--color-muted)]">· <CopyRut rut={g.rut} /></span>}
                   <span className="ml-2 font-normal text-[var(--color-muted)]">· {informalCountLabel(g.count)}</span>
+                  {ctx.clientExport?.(g)}
                 </td>
               </tr>
               {g.rows.map((r) => (
