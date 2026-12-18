@@ -67,8 +67,10 @@ function eachWrite(log, fn) {
 // La colección de una consulta: "workdays · cycleId ==" → "workdays".
 export const collectionOfQuery = (query) => String(query).split(" · ")[0];
 
-// `person`: "all", "noAdmins" o el uid de una persona. `env`: "prod", "local"
-// o "all". Los admin salen de `profiles` (los documentos de `users`).
+// `person`: "all", "noAdmins" o el uid de una persona. `env`: "prod", "local",
+// "scan" (los teléfonos del escáner de cosecha, que suben su cuenta con la
+// misma forma), "scanDev" o "all". Los admin salen de `profiles` (los
+// documentos de `users`).
 export function filterLogs(logs, { person = "all", env = "prod", profiles = [] } = {}) {
   const admins = new Set(profiles.filter((p) => isAdminRole(p.role)).map((p) => p.id));
   return (logs || []).filter((log) => {

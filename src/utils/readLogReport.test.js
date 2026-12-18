@@ -85,6 +85,16 @@ describe("filterLogs", () => {
   it("un documento sin entorno cuenta como producción", () => {
     expect(filterLogs([{ id: "x", userId: "u" }])).toHaveLength(1);
   });
+
+  // El escáner de cosecha sube su cuenta con la misma forma y el entorno
+  // "scan": no se mezcla con la de los computadores.
+  it("separa lo que mandan los teléfonos del escáner", () => {
+    const telefono = { id: "2026-12-18_u-beto_scan", userId: "u-beto", date: "2026-12-18", env: "scan" };
+    const conTelefono = [...logs, telefono];
+    expect(filterLogs(conTelefono).map((l) => l.id)).toEqual([ana.id, beto.id]);
+    expect(filterLogs(conTelefono, { env: "scan" }).map((l) => l.id)).toEqual([telefono.id]);
+    expect(filterLogs(conTelefono, { env: "all" })).toHaveLength(4);
+  });
 });
 
 describe("ratesOf", () => {
