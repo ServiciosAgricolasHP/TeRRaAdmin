@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 import { workerKeys, deleteWorkerSafe } from "../../src/services/workersService";
 import { workdaysService, workersService } from "../../src/services";
 import { loadWorkerSummaryData } from "../../src/services/workerSummaryService";
-import { seedCycle, seedWorkday, set, get, CICLO } from "./helpers/seed";
+import { seedCycle, seedWorkday, set, get, all, CICLO, LABOR } from "./helpers/seed";
+import { payrollWorkdayIdsOf } from "../../src/utils/payroll";
+import { payrollsService, tagWorkdaysWithPayroll, recalcPayrollAggregates } from "../../src/services/payrollsService";
+import { planPayrollRecalc, applyPayrollRecalc } from "../../src/services/payrollRecalc";
+import { workdayDocId } from "../../src/utils/cosechaCombos";
 
 // Un trabajador que cambió de rut (de una cédula provisoria a la definitiva):
 // el doc id queda con el rut viejo (Firestore no renombra documentos) y el
@@ -125,5 +129,66 @@ describe("workersService contra el emulador", () => {
     expect(w.id).toBe(VIEJO); // el id NO cambia
     expect(w.rut).toBe(NUEVO);
     expect(await get("worker", NUEVO)).toBe(null); // no se creó otro documento
+  });
+});
+
+describe("Recalcular a quien tiene jornadas bajo los dos ruts", () => {
+  // Como las escribe la grilla: el `workerId` es el id de la ficha y el
+  // `workerRut`, el rut que tenía al escribirse.
+  async function dia(rut, date) {
+    const id = workdayDocId(CICLO, LABOR, rut, date, "1_1");
+    await set("workdays", id, { cycleId: CICLO, laborId: LABOR, workerRut: rut, workerId: VIEJO, date, qty: 1, amount: 22000, qualityX: 1, containerY: 1 });
+    return id;
+  }
+
+  it("le deja todos sus días", async () => {
+    await seedCycle();
+    await set("worker", VIEJO, { rut: NUEVO, name: "Boris Extranjero", groupLeader: ["GRUPO A"], bankDetails: [NUEVO, "12345678", 3, "012"] });
+    const despues = await dia(NUEVO, "2026-03-03");
+    const antes = await dia(VIEJO, "2026-03-02");
+    // Una sola persona con los dos días, como la deja "+ Agregar persona".
+    const items = [
+      {
+        rut: NUEVO,
+        workerId: VIEJO,
+        name: "Boris Extranjero",
+        bankCode: "012",
+        grossAmount: 44000,
+        advance: 0,
+        bonus: 0,
+        amount: 44000,
+        byCycle: { [CICLO]: 44000 },
+        workdayIds: [despues, antes],
+        anticipoApplications: [],
+        bonoApplications: [],
+        advanceApplications: [],
+        advanceIds: [],
+      },
+    ];
+    const aggregates = recalcPayrollAggregates(items);
+    const payroll = await payrollsService.create({
+      name: "Nómina",
+      status: "pending",
+      cycleIds: [CICLO],
+      cycleLabels: [CICLO],
+      cycleDetails: [{ id: CICLO, label: CICLO }],
+      ...aggregates,
+    });
+    await tagWorkdaysWithPayroll(payrollWorkdayIdsOf(aggregates), payroll.id);
+
+    const plan = await planPayrollRecalc(await get("payrolls", payroll.id), {
+      cycles: await all("cycles"),
+      faenas: await all("faenas"),
+      subfaenas: await all("subfaenas"),
+      workers: await all("worker"),
+    });
+    if (!plan.empty) await applyPayrollRecalc(payroll.id, plan);
+
+    const nomina = await get("payrolls", payroll.id);
+    expect(nomina.items).toHaveLength(1);
+    expect(nomina.items[0]).toMatchObject({ workerId: VIEJO, grossAmount: 44000 });
+    expect([...nomina.items[0].workdayIds].sort()).toEqual([antes, despues].sort());
+    expect((await get("workdays", antes)).payrollId).toBe(payroll.id);
+    expect((await get("workdays", despues)).payrollId).toBe(payroll.id);
   });
 });

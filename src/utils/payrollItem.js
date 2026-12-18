@@ -671,21 +671,8 @@ export function planAddWorkdays({
   today,
   skippedAdvanceIds = [],
 }) {
-  // Una persona puede venir partida en varios agregados: sus jornadas viejas
-  // guardan el rut que tenía entonces. Se juntan con la misma clave que usan
-  // los items.
-  const porClave = new Map();
-  for (const a of aggregateWorkerAmounts(workdays, laborTypeById)) {
-    const key = a.workerId || a.rut;
-    const e = porClave.get(key);
-    if (!e) {
-      porClave.set(key, { ...a, byCycle: { ...a.byCycle }, workdayIds: [...a.workdayIds] });
-      continue;
-    }
-    e.total += a.total;
-    for (const [cid, monto] of Object.entries(a.byCycle)) e.byCycle[cid] = (e.byCycle[cid] || 0) + monto;
-    e.workdayIds.push(...a.workdayIds);
-  }
+  // Con la misma clave que usan los items.
+  const porClave = new Map(aggregateWorkerAmounts(workdays, laborTypeById).map((a) => [a.workerId || a.rut, a]));
 
   // Un anticipo que esta nómina entrega no se descuenta en ella.
   const pendientesPorClave = new Map();
