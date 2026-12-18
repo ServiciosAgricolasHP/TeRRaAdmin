@@ -12,7 +12,9 @@ export function workdayPayAmount(wd, laborType) {
 }
 
 // Suma lo de cada trabajador, en total y por ciclo, según el tipo de labor.
-// Devuelve [{ rut, workerId, total, byCycle: { [cycleId]: amount }, workdayIds: [] }]
+// Devuelve [{ rut, workerId, total, byCycle: { [cycleId]: amount }, workdayIds: [] }],
+// una entrada por `workerId`: las jornadas de una persona que cambió de RUT
+// guardan el que tenía al escribirse, y van juntas con el RUT de la primera.
 export function aggregateWorkerAmounts(workdays, laborTypeById) {
   const byWorker = new Map();
   for (const wd of workdays) {
@@ -32,7 +34,18 @@ export function aggregateWorkerAmounts(workdays, laborTypeById) {
     e.byCycle[wd.cycleId] = (e.byCycle[wd.cycleId] || 0) + amount;
     if (wd.id) e.workdayIds.push(wd.id);
   }
-  return [...byWorker.values()];
+  const byKey = new Map();
+  for (const e of byWorker.values()) {
+    const first = byKey.get(e.workerId);
+    if (!first) {
+      byKey.set(e.workerId, e);
+      continue;
+    }
+    first.total += e.total;
+    for (const [cid, amount] of Object.entries(e.byCycle)) first.byCycle[cid] = (first.byCycle[cid] || 0) + amount;
+    first.workdayIds.push(...e.workdayIds);
+  }
+  return [...byKey.values()];
 }
 
 // Valida el número de cuenta: null si está bien (o si es efectivo), o el texto

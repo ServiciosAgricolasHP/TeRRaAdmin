@@ -41,13 +41,28 @@ describe("aggregateWorkerAmounts", () => {
     expect(ana.workdayIds).toEqual(["a", "b", "c"]);
   });
 
-  it("separa trabajadores por workerRut", () => {
+  it("separa a los trabajadores", () => {
     const res = aggregateWorkerAmounts(
-      [wd({ workerRut: "1-9" }), wd({ workerRut: "2-7", amount: 300 })],
+      [wd({ workerRut: "1-9" }), wd({ workerRut: "2-7", workerId: "2-7", amount: 300 })],
       tipos,
     );
     expect(res).toHaveLength(2);
     expect(res.map((r) => r.total).sort((a, b) => a - b)).toEqual([300, 1000]);
+  });
+
+  it("junta en una entrada a quien tiene jornadas bajo dos RUT de la misma ficha", () => {
+    // La ficha cambió de RUT: los días anteriores guardan el viejo.
+    const res = aggregateWorkerAmounts(
+      [
+        wd({ id: "nuevo", workerRut: "2-7", workerId: "W1", cycleId: "c1", amount: 22000 }),
+        wd({ id: "viejo", workerRut: "1-9", workerId: "W1", cycleId: "c2", amount: 22000 }),
+        wd({ id: "otro", workerRut: "3-5", workerId: "W2", amount: 500 }),
+      ],
+      tipos,
+    );
+    expect(res).toHaveLength(2);
+    expect(res[0]).toEqual({ rut: "2-7", workerId: "W1", total: 44000, byCycle: { c1: 22000, c2: 22000 }, workdayIds: ["nuevo", "viejo"] });
+    expect(res[1]).toMatchObject({ rut: "3-5", workerId: "W2", total: 500 });
   });
 
   it("usa getTratoTierTotals para labores a trato", () => {
