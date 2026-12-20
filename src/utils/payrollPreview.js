@@ -2,7 +2,7 @@
 // anticipo o un bono, las cuotas que se pueden excluir, y los items y totales
 // que se guardan.
 import { advanceSign, hasInstallmentPlan, installmentProgress } from "../services/advancesService";
-import { isCashBank } from "./banks";
+import { isCashBank, payableAccountNumber } from "./banks";
 import { normalizeLeader, splitBankAndCash, validateAccountNumber } from "./payroll";
 import { advanceNote, allocateAdvances } from "./payrollItem";
 import { normalizeRut } from "./rutUtils";
@@ -41,6 +41,7 @@ export function previewItemsOf({ aggregates, workers, payrollCycles, pendingAdva
       const bd = w?.bankDetails || [];
       const bankCode = bd[3] || "";
       const cash = isCashBank(bankCode);
+      const accountNumber = payableAccountNumber(bd[1], bankCode);
       const byCycle = {};
       for (const { id: cid } of payrollCycles) {
         byCycle[cid] = Math.round(a.byCycle[cid] || 0);
@@ -64,7 +65,7 @@ export function previewItemsOf({ aggregates, workers, payrollCycles, pendingAdva
         name: w?.name || "(sin nombre)",
         paymentRut: bd[0] || a.rut,
         paymentName: w?.paymentName || "",
-        accountNumber: bd[1] || "",
+        accountNumber,
         accountType: bd[2] != null ? Number(bd[2]) : 3,
         bankCode,
         email: w?.email || "",
@@ -87,7 +88,7 @@ export function previewItemsOf({ aggregates, workers, payrollCycles, pendingAdva
         byCycle,
         workdayIds: a.workdayIds || [],
         include: true,
-        _missing: !cash && (!w || !bd[1] || !bd[3]),
+        _missing: !cash && (!w || !accountNumber || !bd[3]),
         _accountIssue: cash ? null : accountIssue,
       };
     })

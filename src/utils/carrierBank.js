@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPE_RUT, accountTypeLabel, bankName, DEFAULT_BANK_CODE, rutWithoutDv } from "./banks";
+import { ACCOUNT_TYPE_RUT, accountTypeLabel, bankName, cleanAccountNumber, DEFAULT_BANK_CODE, rutWithoutDv } from "./banks";
 import { formatRutForDisplay, normalizeRut, validateRut } from "./rutUtils";
 
 // Los datos bancarios de un transportista (`carriers.bank`): a quién se le
@@ -36,19 +36,19 @@ export function carrierBankError(form) {
   if (!validateRut(form.holderRut)) return "Revisa el RUT del titular de la cuenta.";
   if (!String(form.bankCode || "").trim()) return "Elige el banco.";
   if (String(form.accountType ?? "").trim() === "") return "Elige el tipo de cuenta.";
-  if (!String(form.accountNumber || "").trim() && !isCuentaRut(form)) return "Escribe el número de cuenta.";
+  if (!cleanAccountNumber(form.accountNumber) && !isCuentaRut(form)) return "Escribe el número de cuenta.";
   const email = String(form.email || "").trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Revisa el correo.";
   return null;
 }
 
 // Lo que se guarda, o null si no hay datos. El RUT va sin puntos, el número
-// sin espacios y, en una Cuenta RUT sin número, el RUT sin el dígito. El
-// titular va tal como se escribió: se copia al banco.
+// solo con sus dígitos (`cleanAccountNumber`) y, en una Cuenta RUT sin número,
+// el RUT sin el dígito. El titular va tal como se escribió: se copia al banco.
 export function cleanCarrierBank(form) {
   if (!form || isEmpty(form)) return null;
   const holderRut = normalizeRut(form.holderRut);
-  const typed = String(form.accountNumber || "").replace(/\s+/g, "");
+  const typed = cleanAccountNumber(form.accountNumber);
   return {
     holderRut,
     holderName: String(form.holderName || "").trim(),
@@ -60,20 +60,21 @@ export function cleanCarrierBank(form) {
 }
 
 // Una línea para la tarjeta: "Banco del Estado de Chile · Cuenta RUT · 12345678".
+// El número va limpio, como en el texto para transferir.
 export function carrierBankLine(bank) {
   if (!bank) return "";
-  return [bankName(bank.bankCode), accountTypeLabel(bank.accountType), bank.accountNumber].filter(Boolean).join(" · ");
+  return [bankName(bank.bankCode), accountTypeLabel(bank.accountType), cleanAccountNumber(bank.accountNumber)].filter(Boolean).join(" · ");
 }
 
-// El texto que se copia para transferir, una línea por dato. Sin titular, va
-// el nombre del transportista.
+// El texto que se copia para transferir, una línea por dato, con el número
+// solo con sus dígitos. Sin titular, va el nombre del transportista.
 export function carrierBankText(bank, fallbackName = "") {
   if (!bank) return "";
   return [
     bank.holderName || fallbackName,
     bank.holderRut ? `RUT ${formatRutForDisplay(bank.holderRut)}` : "",
     bankName(bank.bankCode),
-    `${accountTypeLabel(bank.accountType)} N° ${bank.accountNumber}`,
+    `${accountTypeLabel(bank.accountType)} N° ${cleanAccountNumber(bank.accountNumber)}`,
     bank.email,
   ]
     .filter(Boolean)

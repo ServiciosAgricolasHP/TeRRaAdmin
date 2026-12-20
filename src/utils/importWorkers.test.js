@@ -140,8 +140,9 @@ describe("buildWorkerPatch", () => {
     expect(r.payload.bankDetails[2]).toBe(3);
   });
 
-  it("saca los espacios del número de cuenta", () => {
+  it("deja el número de cuenta solo con sus dígitos, sin ceros a la izquierda", () => {
     expect(buildWorkerPatch(fila({ nCuenta: " 12 34 " }), null).payload.bankDetails[1]).toBe("1234");
+    expect(buildWorkerPatch(fila({ nCuenta: "00-123.456-78" }), null).payload.bankDetails[1]).toBe("12345678");
   });
 
   it("al actualizar solo toca nombre y correo, nunca los datos bancarios", () => {

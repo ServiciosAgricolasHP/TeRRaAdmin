@@ -137,20 +137,24 @@ describe("validateAccountNumber", () => {
   it("acepta cuentas razonables", () => {
     expect(validateAccountNumber("12345678", "012")).toBe(null);
     expect(validateAccountNumber("1234-5678", "001")).toBe(null);
+    expect(validateAccountNumber("Cta. 00-123.456 78", "001")).toBe(null);
   });
 
-  it("rechaza vacía, no numérica, corta, larga y todo ceros", () => {
+  it("rechaza vacía, sin números, corta, larga y todo ceros", () => {
     expect(validateAccountNumber("", "012")).toBe("cuenta vacía");
     expect(validateAccountNumber("   ", "012")).toBe("cuenta vacía");
-    expect(validateAccountNumber("12a45", "012")).toBe("contiene caracteres no numéricos");
+    expect(validateAccountNumber("EFECTIVO", "012")).toBe("no tiene números");
     expect(validateAccountNumber("123", "012")).toBe("muy corta (<4 dígitos)");
     expect(validateAccountNumber("1".repeat(21), "012")).toBe("demasiado larga");
     expect(validateAccountNumber("0000", "012")).toBe("todo ceros");
+    expect(validateAccountNumber("00-00", "012")).toBe("todo ceros");
   });
 
-  it("los guiones no cuentan para el largo", () => {
+  it("revisa el número limpio: sin guiones, puntos, espacios ni ceros de la izquierda", () => {
     expect(validateAccountNumber("1-2-3", "012")).toBe("muy corta (<4 dígitos)");
     expect(validateAccountNumber("1-2-3-4", "012")).toBe(null);
+    expect(validateAccountNumber("0012", "012")).toBe("muy corta (<4 dígitos)");
+    expect(validateAccountNumber(`000${"1".repeat(20)}`, "012")).toBe(null);
   });
 });
 

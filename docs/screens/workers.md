@@ -85,8 +85,9 @@ Una persona con dos fichas, típicamente porque la importación de cosecha la cr
 
 ## Bancos
 
-- `src/utils/banks.js` define `BANKS`, `ACCOUNT_TYPES`, helpers (`bankName`, `isCashBank`, `defaultBankDetails`, `isCuentaRut`, `lacksAccount`, `needsRutReview`, `REVIEW_RUT_FROM`, `REVIEW_RUT_TO`).
+- `src/utils/banks.js` define `BANKS`, `ACCOUNT_TYPES`, helpers (`bankName`, `isCashBank`, `defaultBankDetails`, `isCuentaRut`, `cleanAccountNumber`, `payableAccountNumber`, `lacksAccount`, `needsRutReview`, `REVIEW_RUT_FROM`, `REVIEW_RUT_TO`).
 - `lacksAccount(bankDetails)` dice si a una ficha que cobra por banco le falta el banco o el número, y `needsRutReview(rut)` si cae en el tramo de 23 a 30 millones que la importación de cosecha deja para revisar.
 - Banco "Efectivo" tiene `code: "EFE"` (constante `CASH_BANK_CODE`). No va en el archivo del banco.
 - `bankDetails = [paymentRut, accountNumber, accountType, bankCode]`.
+- **El número de cuenta se guarda solo con sus dígitos y sin los ceros de la izquierda** (`cleanAccountNumber`): el campo de la ficha y el del alta desde la grilla del ciclo quitan los guiones, puntos y espacios mientras se escribe o se pega, y muestran el teclado numérico en el teléfono; la importación desde CSV lo limpia igual. Una ficha guardada antes con guiones se limpia al guardarla, y mientras tanto la nómina la usa limpia (`payableAccountNumber`, ver "Reglas de PagoFácil Banco de Chile" en `docs/screens/payroll.md`). En efectivo el número es un relleno y queda tal cual. `lacksAccount` cuenta como faltante un número sin dígitos.
 - `defaultBankDetails(rut)` → Cuenta RUT (Banco Estado).

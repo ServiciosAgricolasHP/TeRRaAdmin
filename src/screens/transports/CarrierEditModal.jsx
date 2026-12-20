@@ -7,7 +7,7 @@ import Select from "../../components/Select";
 import { validateVehicleAlias, CARRIER_TYPES } from "../../services/carriersService";
 import { useToast } from "../../contexts/ToastContext";
 import { errorText } from "../../utils/errorText";
-import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, CASH_BANK_CODE, rutWithoutDv } from "../../utils/banks";
+import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, CASH_BANK_CODE, cleanAccountNumber, rutWithoutDv } from "../../utils/banks";
 import { carrierBankError, carrierBankForm, withCuentaRut } from "../../utils/carrierBank";
 import { normalizeRut, validateRut } from "../../utils/rutUtils";
 
@@ -157,8 +157,9 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
           />
           <TextField
             label="N° de cuenta"
+            inputMode="numeric"
             value={bank.accountNumber}
-            onChange={(v) => setBankField("accountNumber", v)}
+            onChange={(v) => setBankField("accountNumber", cleanAccountNumber(v))}
             placeholder={cuentaRutNumber || "Número de cuenta"}
           />
           <TextField

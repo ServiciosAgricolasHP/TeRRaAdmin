@@ -1,11 +1,9 @@
 // Revisiones de los datos de pago de la nómina. Cada una devuelve
 // `[{ person, severity, lines }]`.
-import { accountTypeLabel, bankName, isCashBank, rutWithoutDv } from "../banks";
+import { accountTypeLabel, bankName, cleanAccountNumber, isCashBank, rutWithoutDv } from "../banks";
 import { validateAccountNumber } from "../payroll";
 import { formatRutForDisplay, normalizeRut } from "../rutUtils";
 import { SEVERITY, listText } from "./checkContext";
-
-const digits = (v) => String(v || "").replace(/\D/g, "").replace(/^0+/, "");
 
 // La cuenta de un item, con la tupla `bankDetails` de los items antiguos como
 // respaldo.
@@ -16,7 +14,7 @@ function accountOf(item) {
   return {
     cash: isCashBank(bankCode),
     bankCode,
-    number: digits(item?.accountNumber ?? bd[1]),
+    number: cleanAccountNumber(item?.accountNumber ?? bd[1]),
     rawNumber: String(item?.accountNumber ?? bd[1] ?? "").trim(),
     type: type == null || type === "" ? null : Number(type),
     paymentRut: normalizeRut(item?.paymentRut ?? bd[0] ?? ""),
@@ -63,7 +61,7 @@ export function cuentaRutMismatch(ctx) {
     const a = accountOf(r.item);
     if (a.cash || a.type !== 3 || !a.number) continue;
     const payRut = a.paymentRut || normalizeRut(r.item.rut);
-    if (a.number === digits(rutWithoutDv(payRut))) continue;
+    if (a.number === cleanAccountNumber(rutWithoutDv(payRut))) continue;
     found.push({
       person: r.person,
       severity: SEVERITY.red,
@@ -74,9 +72,9 @@ export function cuentaRutMismatch(ctx) {
 }
 
 // La nómina le paga por banco y la cuenta falta o no es válida: el archivo del
-// banco no se puede armar bien. El número se valida crudo, con sus ceros
-// iniciales, que son parte de la cuenta. En efectivo no hay cuenta, y a quien
-// no tiene ficha lo marca "Sin ficha".
+// banco no se puede armar bien. El número se valida limpio, como sale en el
+// archivo (`validateAccountNumber`). En efectivo no hay cuenta, y a quien no
+// tiene ficha lo marca "Sin ficha".
 export function missingAccount(ctx) {
   const found = [];
   for (const r of ctx.rows) {

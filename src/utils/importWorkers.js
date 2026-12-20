@@ -1,5 +1,5 @@
 // Importación de trabajadores desde un CSV (RUT;Nombre;APELLIDO;APELLIDO2;CORREO;BANCO;TIPOCUENTA;N_CUENTA).
-import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE } from "./banks";
+import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE, cleanAccountNumber } from "./banks";
 import { normalizeRut, validateRut } from "./rutUtils";
 
 export const DEFAULT_EMAIL = "remuneracionesis@gmail.com";
@@ -114,7 +114,7 @@ export function buildWorkerPatch(row, existing) {
   const accountNumber =
     accountType === ACCOUNT_TYPE_RUT
       ? rutWithoutDvLocal(rut)
-      : (row.nCuenta || "").replace(/\s+/g, "");
+      : cleanAccountNumber(row.nCuenta);
   const paymentRut = rut;
   const bankDetails = [paymentRut, accountNumber, accountType, bankCode];
 

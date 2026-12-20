@@ -13,6 +13,9 @@ import {
   isCashBank,
   paysToOtherPerson,
   lacksPaymentName,
+  cleanAccountNumber,
+  payableAccountNumber,
+  lacksAccount,
 } from "./banks";
 
 describe("lacksPaymentName", () => {
@@ -168,5 +171,61 @@ describe("isCuentaRut", () => {
   it("sin datos bancarios no revienta", () => {
     expect(isCuentaRut(undefined)).toBe(false);
     expect(isCuentaRut([])).toBe(false);
+  });
+});
+
+describe("cleanAccountNumber", () => {
+  it("deja solo los dígitos y quita los ceros de la izquierda", () => {
+    expect(cleanAccountNumber("00-123-45678-09")).toBe("1234567809");
+    expect(cleanAccountNumber("Cta. 0012 3456")).toBe("123456");
+    expect(cleanAccountNumber("12.345.678")).toBe("12345678");
+    expect(cleanAccountNumber(" 1234 5678 ")).toBe("12345678");
+  });
+
+  it("conserva los ceros del medio y del final", () => {
+    expect(cleanAccountNumber("0102030")).toBe("102030");
+  });
+
+  it("acepta números y valores vacíos", () => {
+    expect(cleanAccountNumber(987654)).toBe("987654");
+    expect(cleanAccountNumber("")).toBe("");
+    expect(cleanAccountNumber(null)).toBe("");
+    expect(cleanAccountNumber(undefined)).toBe("");
+  });
+
+  it("sin dígitos, o solo con ceros, queda vacío", () => {
+    expect(cleanAccountNumber("---")).toBe("");
+    expect(cleanAccountNumber("0000")).toBe("");
+  });
+});
+
+describe("payableAccountNumber", () => {
+  it("limpia el número de una cuenta de banco", () => {
+    expect(payableAccountNumber("00-123-456", "001")).toBe("123456");
+  });
+
+  it("en efectivo deja el relleno tal cual", () => {
+    expect(payableAccountNumber("EFECTIVO", CASH_BANK_CODE)).toBe("EFECTIVO");
+    expect(payableAccountNumber("EFECTIVO", "efe")).toBe("EFECTIVO");
+  });
+});
+
+describe("lacksAccount", () => {
+  it("falta si no tiene banco o número", () => {
+    expect(lacksAccount(["1-9", "1234", 0, ""])).toBe(true);
+    expect(lacksAccount(["1-9", "", 0, "001"])).toBe(true);
+  });
+
+  it("un número sin dígitos, o solo con ceros, cuenta como faltante", () => {
+    expect(lacksAccount(["1-9", " - ", 0, "001"])).toBe(true);
+    expect(lacksAccount(["1-9", "000", 0, "001"])).toBe(true);
+  });
+
+  it("con banco y número no falta, aunque el número traiga guiones", () => {
+    expect(lacksAccount(["1-9", "00-123-456", 0, "001"])).toBe(false);
+  });
+
+  it("en efectivo no falta", () => {
+    expect(lacksAccount(["1-9", "EFECTIVO", 3, CASH_BANK_CODE])).toBe(false);
   });
 });

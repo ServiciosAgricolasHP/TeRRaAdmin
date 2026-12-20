@@ -1,6 +1,6 @@
 // Formato PagoFácil de Banco de Chile: la planilla de transferencias que se
 // sube al portal del banco.
-import { ACCOUNT_TYPES, paysToOtherPerson } from "../banks";
+import { ACCOUNT_TYPES, cleanAccountNumber, paysToOtherPerson } from "../banks";
 import { normalizeRut } from "../rutUtils";
 
 // Quita tildes y caracteres especiales (BChile solo acepta ASCII).
@@ -77,7 +77,9 @@ export function buildBchileRows(items = [], { payrollName = "" } = {}) {
       // que cobran en la misma cuenta van con el mismo RUT, y en el banco cada
       // pago se reconoce por el nombre. " XR" marca la cuenta de otra persona.
       otherPerson ? `${cleanText(it.name)} XR` : cleanText(it.name),
-      String(it.accountNumber || ""),
+      // Solo los dígitos, sin los ceros de la izquierda: así sale bien también
+      // una nómina armada con un número escrito con guiones o puntos.
+      cleanAccountNumber(it.accountNumber),
       String(it.bankCode || ""),
       Math.round(Number(it.amount) || 0),
       bchileAccountTypeCode(it.accountType),
@@ -103,6 +105,7 @@ export const pagoFacilBchile = {
     "Quien cobra $0 no va: el banco rechaza las transferencias de $0.",
     "El RUT es el de la cuenta de pago, con el dígito verificador pegado y sin puntos ni guion.",
     "El nombre va sin tildes ni signos, y ordenado alfabéticamente con un identificador A001, A002…",
+    "El número de cuenta va solo con sus dígitos, sin guiones, puntos, espacios ni ceros a la izquierda.",
     "Tipo de cuenta: CTD para cuenta corriente y JUV para cuenta vista o Cuenta RUT.",
     `Sin correo, va ${BCHILE_DEFAULT_EMAIL}: el banco rechaza las filas sin correo.`,
     "La descripción del pago es el nombre de la nómina.",

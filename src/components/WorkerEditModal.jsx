@@ -21,6 +21,7 @@ import {
   isCashBank,
   rutWithoutDv,
   paysToOtherPerson,
+  cleanAccountNumber,
 } from "../utils/banks";
 import { attempt } from "../utils/attempt";
 import { useValuesChanged } from "../hooks/useValuesChanged";
@@ -167,8 +168,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
       bankCode = CASH_BANK_CODE;
       accNumber = String(form.bd_accountNumber || "").trim() || rutWithoutDv(payRut);
     } else {
-      accNumber =
-        accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : String(form.bd_accountNumber || "").trim();
+      accNumber = accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : cleanAccountNumber(form.bd_accountNumber);
       if (!accNumber) return setError("Número de cuenta requerido");
       bankCode = accType === ACCOUNT_TYPE_RUT ? DEFAULT_BANK_CODE : form.bd_bankCode;
       if (!bankCode) return setError("Selecciona el banco");

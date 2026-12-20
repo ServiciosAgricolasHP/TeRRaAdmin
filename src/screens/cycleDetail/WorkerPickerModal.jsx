@@ -15,6 +15,7 @@ import {
   DEFAULT_BANK_CODE,
   rutWithoutDv,
   paysToOtherPerson,
+  cleanAccountNumber,
 } from "../../utils/banks";
 import { toProperName } from "../../utils/nameUtils";
 import { matchesSearchQuery } from "../../utils/textSearch";
@@ -242,7 +243,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     if (!bankCode) return setError("Selecciona el banco");
     const accNumber = isCash
       ? "EFECTIVO"
-      : (accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : String(newWorker.bd_accountNumber || "").trim());
+      : (accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : cleanAccountNumber(newWorker.bd_accountNumber));
     if (!accNumber) return setError("Número de cuenta requerido");
 
     setBusy(true);
@@ -476,8 +477,9 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
               <TextField
                 label="Número de cuenta"
                 required
+                inputMode="numeric"
                 value={newWorker.bd_accountNumber}
-                onChange={(v) => setNewWorker((w) => ({ ...w, bd_accountNumber: v }))}
+                onChange={(v) => setNewWorker((w) => ({ ...w, bd_accountNumber: cleanAccountNumber(v) }))}
               />
               <Select
                 label="Banco"
