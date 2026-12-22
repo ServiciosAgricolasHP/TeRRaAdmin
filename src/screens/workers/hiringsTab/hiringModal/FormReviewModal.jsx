@@ -1,0 +1,251 @@
+import { useState } from "react";
+import { CopyRut } from "../../../../components/CopyRut";
+import Modal from "../../../../components/Modal";
+import { useFileUrl } from "../../../../hooks/useFileUrl";
+import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
+import { findWorkerByRut } from "../../../../services/workersService";
+import { attempt } from "../../../../utils/attempt";
+import { dmyOf } from "../../../../utils/dates";
+import { employmentError } from "../../../../utils/employment";
+import { errorText } from "../../../../utils/errorText";
+import { FORM_STATUSES } from "../../../../utils/hirings";
+import { applyItem, applyRows, defaultTakes, hiringEmploymentOf } from "../../../../utils/onboardingApply";
+import { millisOf } from "../../../../utils/syncedList";
+import StatusChip from "../StatusChip";
+
+const btnCls = "min-h-9 rounded-md border border-[var(--color-border)] px-4 py-2 text-sm hover:bg-[var(--color-surface-2)] disabled:opacity-50";
+
+const whenOf = (ts) => {
+  const ms = millisOf(ts);
+  return ms ? new Date(ms).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "";
+};
+
+// Una foto del carnet, pedida a Storage al mostrarse. Un clic la abre en otra
+// pestaña, en grande.
+function IdPhoto({ path, label }) {
+  const { url, failed } = useFileUrl(path);
+  return (
+    <figure className="space-y-1">
+      <figcaption className="text-xs text-[var(--color-muted)]">{label}</figcaption>
+      {!path ? (
+        <div className="flex h-32 items-center justify-center rounded-md border border-dashed border-[var(--color-border)] text-xs text-[var(--color-muted)]">Sin foto</div>
+      ) : failed ? (
+        <div className="flex h-32 items-center justify-center rounded-md border border-[var(--color-border)] text-xs text-[var(--color-danger)]">No se pudo abrir la foto</div>
+      ) : !url ? (
+        <div className="flex h-32 items-center justify-center rounded-md border border-[var(--color-border)] text-xs text-[var(--color-muted)]">Cargando…</div>
+      ) : (
+        <a href={url} target="_blank" rel="noreferrer" title="Abrir en grande">
+          <img src={url} alt={label} className="max-h-56 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] object-contain" />
+        </a>
+      )}
+    </figure>
+  );
+}
+
+// Una ficha de ingreso: lo que escribió la persona, las fotos de su carnet y,
+// si ya tiene ficha en TeRRa, la comparación campo por campo. "Aplicar a la
+// ficha" crea al trabajador o le escribe los campos elegidos, y crea su
+// contrato si no se cruza con otro período. Una rechazada se puede volver a
+// revisar.
+export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, supervisorName, onClose, onDone }) {
+  const rows = applyRows(form, worker);
+  const [takes, setTakes] = useState(() => new Set(defaultTakes(rows)));
+  const target = worker || { id: form.rut, rut: form.rut, name: form.name };
+  const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
+  const [withEmployment, setWithEmployment] = useState(!employmentProblem);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = form.status === "pending";
+  const status = FORM_STATUSES[form.status] || FORM_STATUSES.pending;
+
+  const toggle = (key) =>
+    setTakes((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const run = async (action, fallback) => {
+    setBusy(true);
+    setError("");
+    const { error: err } = await attempt(action);
+    setBusy(false);
+    if (err) return setError(errorText(err, fallback));
+    onDone();
+  };
+
+  // Con las listas al día: si la persona tiene ficha recién creada en otro
+  // equipo, se vuelve a revisar antes de escribir.
+  const apply = () =>
+    run(async () => {
+      const ctx = await freshApplyContext();
+      const current = ctx.workerOf(form.rut) || (await findWorkerByRut(form.rut));
+      if (!worker && current) {
+        throw new Error("Esta persona ya tiene ficha en TeRRa: se creó recién en otro equipo. Cierra y vuelve a abrir la ficha de ingreso para compararla.");
+      }
+      const item = applyItem({ form, worker: current, takes: [...takes], hiring, employments: ctx.employments, withEmployment });
+      if (withEmployment && !item.employment) throw new Error(`No se puede crear el contrato: ${item.employmentSkip}`);
+      await applyOnboardingForms([item]);
+    }, "No se pudo aplicar la ficha.");
+
+  const reject = () => run(() => rejectOnboardingForm(form.id, reason), "No se pudo rechazar la ficha.");
+  const reopen = () => run(() => reopenOnboardingForm(form.id), "No se pudo volver a revisar la ficha.");
+
+  const footer = pending ? (
+    rejecting ? (
+      <>
+        <button type="button" onClick={() => setRejecting(false)} disabled={busy} className={btnCls}>
+          Volver
+        </button>
+        <button type="button" onClick={reject} disabled={busy} className="min-h-9 rounded-md bg-[var(--color-danger)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+          {busy ? "Rechazando…" : "Rechazar ficha"}
+        </button>
+      </>
+    ) : (
+      <>
+        <button type="button" onClick={() => setRejecting(true)} disabled={busy} className={`${btnCls} sm:mr-auto`}>
+          Rechazar
+        </button>
+        <button type="button" onClick={onClose} disabled={busy} className={btnCls}>
+          Cerrar
+        </button>
+        <button type="button" onClick={apply} disabled={busy} className="min-h-9 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] disabled:opacity-60">
+          {busy ? "Aplicando…" : worker ? "Aplicar a la ficha" : "Crear la ficha"}
+        </button>
+      </>
+    )
+  ) : (
+    <>
+      {form.status === "rejected" && (
+        <button type="button" onClick={reopen} disabled={busy} className={`${btnCls} sm:mr-auto`}>
+          Volver a revisar
+        </button>
+      )}
+      <button type="button" onClick={onClose} disabled={busy} className={btnCls}>
+        Cerrar
+      </button>
+    </>
+  );
+
+  return (
+    <Modal open onClose={onClose} title={form.name} size="xl" busy={busy} section="Ficha de ingreso" footer={footer}>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <CopyRut rut={form.rut} className="font-medium" />
+          <StatusChip tone={status.tone}>{status.label}</StatusChip>
+          <span className="text-xs text-[var(--color-muted)]">
+            Enviada {whenOf(form.submittedAt)}
+            {supervisorName ? ` por el link de ${supervisorName}` : ""}
+            {form.consentAt ? ` · aceptó el uso de sus datos ${whenOf(form.consentAt)}` : ""}
+          </span>
+        </div>
+
+        {form.status === "applied" && (
+          <p className="rounded-md border border-[var(--color-success)] bg-[var(--color-success-soft)] px-3 py-2 text-sm">
+            Aplicada {whenOf(form.resolvedAt)}
+            {form.resolvedByName ? ` por ${form.resolvedByName}` : ""}
+            {form.employmentId ? ", con su contrato." : ", sin contrato."}
+          </p>
+        )}
+        {form.status === "rejected" && (
+          <p className="rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm">
+            Rechazada {whenOf(form.resolvedAt)}
+            {form.resolvedByName ? ` por ${form.resolvedByName}` : ""}
+            {form.rejectReason ? `: ${form.rejectReason}` : "."}
+          </p>
+        )}
+
+        <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+            <IdPhoto path={form.idPhotos?.front} label="Carnet, frente" />
+            <IdPhoto path={form.idPhotos?.back} label="Carnet, reverso" />
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            {pending && (
+              <p className="text-sm">
+                {worker ? (
+                  <>
+                    Ya tiene ficha en TeRRa: <span className="font-medium">{worker.name}</span>. Marca lo que se reemplaza.
+                  </>
+                ) : (
+                  "No tiene ficha en TeRRa: se crea con estos datos."
+                )}
+              </p>
+            )}
+            <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
+              <table className="w-full text-sm">
+                <thead className="bg-[var(--color-surface-2)] text-left text-xs text-[var(--color-muted)]">
+                  <tr>
+                    <th className="px-3 py-2">Dato</th>
+                    {worker && <th className="px-3 py-2">En TeRRa</th>}
+                    <th className="px-3 py-2">En la ficha de ingreso</th>
+                    {worker && pending && <th className="px-3 py-2 text-center">Usar</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.key} className="border-t border-[var(--color-border)] align-top">
+                      <td className="whitespace-nowrap px-3 py-1.5 text-[var(--color-muted)]">{r.label}</td>
+                      {worker && <td className="break-words px-3 py-1.5">{r.current || <span className="text-[var(--color-muted)]">—</span>}</td>}
+                      <td className={`break-words px-3 py-1.5 ${worker && r.choosable && takes.has(r.key) ? "font-medium text-[var(--color-accent)]" : ""}`}>
+                        {r.incoming || <span className="text-[var(--color-muted)]">{["pensionFund", "healthInsurance"].includes(r.key) ? "No sabe" : "—"}</span>}
+                      </td>
+                      {worker && pending && (
+                        <td className="px-3 py-1.5 text-center">
+                          {r.choosable ? (
+                            <input type="checkbox" checked={takes.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Usar ${r.label} de la ficha de ingreso`} className="h-4 w-4" />
+                          ) : r.same ? (
+                            <span className="text-xs text-[var(--color-muted)]">igual</span>
+                          ) : null}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {pending && (
+              <label className={`flex items-start gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm ${employmentProblem ? "opacity-70" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={withEmployment}
+                  disabled={!!employmentProblem}
+                  onChange={(e) => setWithEmployment(e.target.checked)}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  Crear su contrato con {employerName} para {principalName}, desde el {dmyOf(hiring.startDate)}
+                  {hiring.endDate ? ` hasta el ${dmyOf(hiring.endDate)}` : ", sin término"}.
+                  {employmentProblem && <span className="block text-xs text-[var(--color-warning)]">No se puede: {employmentProblem}</span>}
+                </span>
+              </label>
+            )}
+
+            {rejecting && (
+              <label className="block">
+                <span className="mb-1 block text-sm text-[var(--color-muted)]">
+                  Motivo (opcional). La ficha queda guardada como rechazada y la persona ya no puede corregirla ni volver a enviarla por este link.
+                </span>
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={2}
+                  maxLength={300}
+                  autoFocus
+                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
+                />
+              </label>
+            )}
+
+            {error && <p className="text-sm text-[var(--color-danger)]">{error}</p>}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}

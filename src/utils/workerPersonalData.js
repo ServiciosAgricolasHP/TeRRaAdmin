@@ -1,16 +1,24 @@
 // Datos personales de un trabajador que piden los contratos y las boletas de
-// honorarios: dirección, comuna, nacionalidad, estado civil, fecha de
-// nacimiento, AFP y salud. Viven en el documento del trabajador (`worker`).
+// honorarios: dirección, comuna, teléfono, sexo, nacionalidad, estado civil,
+// fecha de nacimiento, AFP y salud. Viven en el documento del trabajador
+// (`worker`).
 
 export const PERSONAL_DATA_FIELDS = [
   "address",
   "commune",
+  "phone",
+  "sex",
   "nationality",
   "maritalStatus",
   "birthDate",
   "pensionFund",
   "healthInsurance",
 ];
+
+export const SEXES = {
+  male: "Hombre",
+  female: "Mujer",
+};
 
 export const MARITAL_STATUSES = {
   single: "Soltero(a)",
@@ -32,11 +40,13 @@ export function personalDataOf(worker) {
 }
 
 // Lo que se guarda: cada campo sin espacios en los bordes. Una fecha de
-// nacimiento que no es `YYYY-MM-DD` queda vacía.
+// nacimiento que no es `YYYY-MM-DD`, un sexo o un estado civil que no están en
+// la lista quedan vacíos.
 export function personalDataPatch(form) {
   const out = Object.fromEntries(PERSONAL_DATA_FIELDS.map((k) => [k, String(form?.[k] ?? "").trim()]));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(out.birthDate)) out.birthDate = "";
   if (!MARITAL_STATUSES[out.maritalStatus]) out.maritalStatus = "";
+  if (!SEXES[out.sex]) out.sex = "";
   return out;
 }
 

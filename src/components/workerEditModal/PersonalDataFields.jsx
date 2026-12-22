@@ -1,5 +1,7 @@
 import FoldSection from "./FoldSection";
 import {
+  PERSONAL_DATA_FIELDS,
+  SEXES,
   MARITAL_STATUSES,
   PENSION_FUNDS,
   HEALTH_INSURERS,
@@ -27,10 +29,17 @@ export default function PersonalDataFields({ form, onChange }) {
     <input value={form[key]} onChange={(e) => onChange(key, e.target.value)} className={inputCls} {...props} />
   );
   return (
-    <FoldSection title="Datos personales" summary={`${filled} de 7`}>
+    <FoldSection title="Datos personales" summary={`${filled} de ${PERSONAL_DATA_FIELDS.length}`}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Dirección">{text("address", { placeholder: "Calle, número, villa" })}</Field>
         <Field label="Comuna">{text("commune")}</Field>
+        <Field label="Teléfono">{text("phone", { type: "tel", inputMode: "tel", placeholder: "+56 9 1234 5678" })}</Field>
+        <Field label="Sexo">
+          <select value={form.sex} onChange={(e) => onChange("sex", e.target.value)} className={inputCls}>
+            <option value="">—</option>
+            {Object.entries(SEXES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </Field>
         <Field label="Nacionalidad">
           {text("nationality", { list: "worker-nationalities" })}
           <datalist id="worker-nationalities">

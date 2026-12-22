@@ -74,6 +74,15 @@
 //      escrito el líder; que rechace lo que no entiende, guarde la respuesta
 //      un minuto, responda CORS solo al visor y corte a una IP que pasa su
 //      tope.
+//  12. Que `onboardingForm` muestre de un link solo su contratación y avise si
+//      no existe, está revocado, vencido o cerrado; que guarde una ficha nueva
+//      pendiente con sus dos fotos en Cloud Storage, gaste un cupo y devuelva
+//      una clave que queda en hash; que el mismo RUT por el mismo link la
+//      reemplace sin gastar cupo, que la clave corrija hasta el RUT y una
+//      anterior ya no sirva; que sin cupos no entre una nueva, que una
+//      resuelta no se toque y un link revocado no reciba; que rechace un campo
+//      mal escrito con su nombre y una foto que no es imagen, nunca conteste lo
+//      que escribió otra persona y corte a una IP que pasa su tope.
 //
 // **Lo que este archivo NO puede probar**: que el trigger esté suscrito a la
 // base correcta. El emulador de Firestore no soporta bases múltiples —lo dice
@@ -84,6 +93,7 @@
 // Un trigger apuntado a la base equivocada no da error: nunca dispara. Eso solo
 // se prueba en producción, con el botón de ping de la Consola.
 
+import { Buffer } from "node:buffer";
 import { gunzipSync } from "node:zlib";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
@@ -100,6 +110,18 @@ import {
   normalizeRut,
   parseLookup,
 } from "./harvestLookup.js";
+import {
+  CLIENT_LIMIT as ONBOARDING_CLIENT_LIMIT,
+  formOf as onboardingFormOf,
+  hashOf,
+  keyMatches,
+  linkProblem,
+  normalizeRut as onboardingNormalizeRut,
+  parseSubmission,
+  PHOTO_MAX_BYTES,
+  photoOf,
+  validRut,
+} from "./onboarding.js";
 
 const PROJECT = "demo-terra-test";
 const DATABASE = "hpdatabase";
@@ -1142,6 +1164,223 @@ console.log("árbol de asistencia (syncAttendanceCycle, rebuildAttendanceCycles)
 
   await cycles.doc("cv1").delete();
   check("borrar el ciclo borra su proyección", (await waitFor(() => treeOf("cv1"), (p) => p === null)) === null);
+}
+
+console.log("");
+console.log("fichas de ingreso (onboardingForm)");
+{
+  // Las piezas puras.
+  const TODAY = "2026-12-22";
+  const person = (extra = {}) => ({
+    name: "Rosa Inventada Soto",
+    rut: "11.111.111-1",
+    sex: "female",
+    nationality: "Chilena",
+    birthDate: "1995-03-04",
+    maritalStatus: "single",
+    address: "Pasaje Inventado 12",
+    commune: "Purranque",
+    email: "",
+    phone: "+56 9 1234 5678",
+    pensionFund: "Modelo",
+    healthInsurance: "Fonasa",
+    bank: { code: "012", type: 3 },
+    ...extra,
+  });
+  const errorOf = (extra) => onboardingFormOf(person(extra), TODAY).error;
+  check(
+    "normaliza y valida el RUT como TeRRa",
+    onboardingNormalizeRut("012.345.678-5") === "12345678-5" &&
+      onboardingNormalizeRut("12345678k") === "12345678-K" &&
+      validRut("12345678-5") &&
+      !validRut("12345678-4") &&
+      validRut("123456789-B"),
+  );
+  const base = onboardingFormOf(person(), TODAY).value;
+  check(
+    "la ficha queda con los nombres de worker; la Cuenta RUT, con el RUT sin dígito",
+    base?.rut === "11111111-1" && base.bankDetails.join() === "11111111-1,11111111,3,012" && base.paymentName === "" && base.sex === "female",
+    base,
+  );
+  check(
+    "limpia el número de cuenta y exige el titular de una cuenta ajena",
+    onboardingFormOf(person({ bank: { code: "037", type: 1, number: "00-123-45678-09" } }), TODAY).value?.bankDetails.join() === "11111111-1,1234567809,1,037" &&
+      errorOf({ bank: { code: "037", type: 1, number: "123", paymentRut: "22.222.222-2" } }) === "bank.holderName" &&
+      onboardingFormOf(person({ bank: { code: "037", type: 1, number: "123", paymentRut: "22.222.222-2", holderName: "Ana Inventada" } }), TODAY).value
+        ?.paymentName === "Ana Inventada" &&
+      onboardingFormOf(person({ bank: { code: "EFE" } }), TODAY).value?.bankDetails.join() === "11111111-1,11111111,3,EFE",
+  );
+  check(
+    "rechaza cada campo que está mal, con su nombre",
+    errorOf({ name: "" }) === "name" &&
+      errorOf({ name: 12 }) === "name" &&
+      errorOf({ rut: "11.111.111-2" }) === "rut" &&
+      errorOf({ sex: "otro" }) === "sex" &&
+      errorOf({ maritalStatus: "" }) === "maritalStatus" &&
+      errorOf({ birthDate: "2030-01-01" }) === "birthDate" &&
+      errorOf({ birthDate: "1995-02-30" }) === "birthDate" &&
+      errorOf({ email: "rosa@" }) === "email" &&
+      errorOf({ phone: "1234" }) === "phone" &&
+      errorOf({ address: "x".repeat(201) }) === "address" &&
+      errorOf({ bank: { code: "999", type: 1, number: "1" } }) === "bank.code" &&
+      errorOf({ bank: { code: "012", type: 2 } }) === "bank.type",
+  );
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60, 7)]);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(60, 7)]);
+  const dataUrl = (type, buffer) => `data:${type};base64,${buffer.toString("base64")}`;
+  check(
+    "acepta solo una imagen de verdad y de tamaño razonable",
+    photoOf(dataUrl("image/jpeg", jpeg))?.contentType === "image/jpeg" &&
+      photoOf(dataUrl("image/png", png))?.contentType === "image/png" &&
+      photoOf(dataUrl("image/jpeg", png)) === null &&
+      photoOf(dataUrl("image/gif", jpeg)) === null &&
+      photoOf(dataUrl("image/jpeg", Buffer.concat([jpeg, Buffer.alloc(PHOTO_MAX_BYTES)]))) === null,
+  );
+  check(
+    "entiende el envío y rechaza lo que no",
+    parseSubmission({ link: "x".repeat(20), consent: true, form: person() }, TODAY).form?.rut === "11111111-1" &&
+      parseSubmission({ link: "corto", consent: true, form: person() }, TODAY).error === "link" &&
+      parseSubmission({ link: "x".repeat(20), consent: false, form: person() }, TODAY).error === "consent" &&
+      parseSubmission({ link: "x".repeat(20), consent: true, form: person(), formId: "a".repeat(20) }, TODAY).error === "editKey" &&
+      parseSubmission({ link: "x".repeat(20), consent: true, form: person(), photos: { front: "hola" } }, TODAY).error === "photos.front",
+  );
+  check(
+    "un link no recibe fichas revocado, vencido o con la contratación cerrada",
+    linkProblem(null, null, TODAY) === "notFound" &&
+      linkProblem({ revoked: true }, { status: "open" }, TODAY) === "revoked" &&
+      linkProblem({ expiresOn: "2026-12-21" }, { status: "open" }, TODAY) === "expired" &&
+      linkProblem({ expiresOn: "2026-12-22" }, { status: "closed" }, TODAY) === "closed" &&
+      linkProblem({ expiresOn: "2026-12-22" }, { status: "open" }, TODAY) === null,
+  );
+  check("la clave se compara por su hash", keyMatches("clave", hashOf("clave")) && !keyMatches("otra", hashOf("clave")) && !keyMatches("clave", "x"));
+
+  // La función, contra el emulador.
+  const fnBase = `http://${process.env.FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5001"}/${PROJECT}/us-central1/onboardingForm`;
+  const readBody = async (res) => {
+    const text = await res.text();
+    try {
+      return { status: res.status, body: JSON.parse(text), text };
+    } catch {
+      return { status: res.status, body: null, text };
+    }
+  };
+  const info = (link, headers = {}) => fetch(`${fnBase}?${new URLSearchParams({ link })}`, { headers }).then(readBody);
+  const send = (body) =>
+    fetch(fnBase, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(readBody);
+  const photos = { front: dataUrl("image/jpeg", jpeg), back: dataUrl("image/png", png) };
+
+  const OPEN = "verifyLinkAbierto0001";
+  const links = db.collection("onboardingLinks");
+  const formsCol = db.collection("onboardingForms");
+  await db.collection("employers").doc("eOn").set({ name: "Servicios Inventados SpA", rut: "76123456-0" });
+  await db.collection("principals").doc("pOn").set({ name: "Agrícola Inventada", rut: "77000000-0" });
+  await db.collection("hirings").doc("hOn").set({
+    employerId: "eOn",
+    principalId: "pOn",
+    jobTitle: "Cosechero de cerezas",
+    workType: "Temporada",
+    startDate: "2026-12-28",
+    status: "open",
+  });
+  await db.collection("hirings").doc("hClosed").set({ employerId: "eOn", principalId: "pOn", status: "closed" });
+  await links.doc(OPEN).set({ hiringId: "hOn", supervisorName: "Juan Inventado", maxUses: 2, usedCount: 0, expiresOn: "2099-12-31", revoked: false });
+  await links.doc("verifyLinkRevocado01").set({ hiringId: "hOn", maxUses: 5, usedCount: 0, expiresOn: "2099-12-31", revoked: true });
+  await links.doc("verifyLinkVencido001").set({ hiringId: "hOn", maxUses: 5, usedCount: 0, expiresOn: "2020-01-01", revoked: false });
+  await links.doc("verifyLinkCerrado001").set({ hiringId: "hClosed", maxUses: 5, usedCount: 0, expiresOn: "2099-12-31", revoked: false });
+  const usedCount = async () => (await links.doc(OPEN).get()).data()?.usedCount;
+
+  const shown = await info(OPEN);
+  check(
+    "muestra la contratación del link y nada más",
+    shown.status === 200 &&
+      Object.keys(shown.body || {}).sort().join() === "employer,expiresOn,full,jobTitle,principal,startDate,workType" &&
+      shown.body.employer === "Servicios Inventados SpA" &&
+      shown.body.principal === "Agrícola Inventada" &&
+      shown.body.full === false,
+    shown,
+  );
+  const problems = await Promise.all([info("noExisteEsteLink0001"), info("verifyLinkRevocado01"), info("verifyLinkVencido001"), info("verifyLinkCerrado001"), info("corto")]);
+  check(
+    "avisa si el link no existe, está revocado, vencido o cerrado, o no tiene forma de link",
+    problems.map((p) => `${p.status}:${p.body?.error}`).join() === "404:notFound,410:revoked,410:expired,410:closed,400:invalid",
+    problems.map((p) => p.body),
+  );
+
+  const noPhotos = await send({ link: OPEN, consent: true, form: person() });
+  check("una ficha nueva sin las fotos no entra ni gasta cupo", noPhotos.status === 400 && noPhotos.body?.field === "photos" && (await usedCount()) === 0, noPhotos.body);
+  const badField = await send({ link: OPEN, consent: true, form: person({ rut: "11.111.111-2" }), photos });
+  check("un campo mal escrito vuelve con su nombre", badField.status === 400 && badField.body?.field === "rut", badField.body);
+
+  const first = await send({ link: OPEN, consent: true, form: person(), photos });
+  const formId = first.body?.formId;
+  const saved = formId ? (await formsCol.doc(formId).get()).data() : null;
+  check("guarda la ficha nueva y gasta un cupo", first.status === 200 && first.body?.replaced === false && (await usedCount()) === 1, first.body);
+  check(
+    "la ficha queda pendiente, con los datos limpios, el link, la contratación y la clave en hash",
+    saved?.status === "pending" &&
+      saved.rut === "11111111-1" &&
+      saved.linkId === OPEN &&
+      saved.hiringId === "hOn" &&
+      saved.editKeyHash === hashOf(first.body?.editKey) &&
+      Boolean(saved.consentAt) &&
+      Boolean(saved.submittedAt),
+    saved,
+  );
+  const bucket = getStorage().bucket();
+  const [frontMeta] = formId ? await bucket.file(`onboardingForms/${formId}/front`).getMetadata() : [{}];
+  const [backMeta] = formId ? await bucket.file(`onboardingForms/${formId}/back`).getMetadata() : [{}];
+  check(
+    "las fotos del carnet quedan en Cloud Storage, con su tipo, y la ficha las nombra",
+    frontMeta?.contentType === "image/jpeg" &&
+      backMeta?.contentType === "image/png" &&
+      saved?.idPhotos?.front === `onboardingForms/${formId}/front` &&
+      saved?.idPhotos?.back === `onboardingForms/${formId}/back`,
+    { frontMeta: frontMeta?.contentType, backMeta: backMeta?.contentType, idPhotos: saved?.idPhotos },
+  );
+
+  const again = await send({ link: OPEN, consent: true, form: person({ name: "Rosa Inventada Soto Pérez" }) });
+  const replaced = (await formsCol.doc(formId).get()).data();
+  check(
+    "el mismo RUT por el mismo link reemplaza la ficha sin gastar cupo y conserva las fotos",
+    again.status === 200 &&
+      again.body?.formId === formId &&
+      again.body?.replaced === true &&
+      (await usedCount()) === 1 &&
+      replaced?.name === "Rosa Inventada Soto Pérez" &&
+      replaced?.idPhotos?.front === `onboardingForms/${formId}/front`,
+    again.body,
+  );
+  const fixed = await send({ link: OPEN, consent: true, form: person({ rut: "22.222.222-2" }), formId, editKey: again.body?.editKey });
+  check(
+    "con la clave se corrige hasta el RUT",
+    fixed.status === 200 && fixed.body?.formId === formId && (await formsCol.doc(formId).get()).data()?.rut === "22222222-2" && (await usedCount()) === 1,
+    fixed.body,
+  );
+  const oldKey = await send({ link: OPEN, consent: true, form: person({ rut: "22.222.222-2" }), formId, editKey: first.body?.editKey });
+  check("una clave anterior ya no sirve", oldKey.status === 403 && oldKey.body?.error === "badKey", oldKey.body);
+
+  const second = await send({ link: OPEN, consent: true, form: person({ rut: "33.333.333-3", name: "Carla Inventada" }), photos });
+  check("otro RUT es otra ficha y gasta otro cupo", second.status === 200 && second.body?.formId !== formId && (await usedCount()) === 2, second.body);
+  const full = await send({ link: OPEN, consent: true, form: person({ rut: "44.444.444-4" }), photos });
+  check("sin cupos no entra una ficha nueva", full.status === 409 && full.body?.error === "full" && (await usedCount()) === 2, full.body);
+  check("y el formulario lo sabe antes de llenar", (await info(OPEN)).body?.full === true);
+  const taken = await send({ link: OPEN, consent: true, form: person({ rut: "33.333.333-3" }), formId, editKey: fixed.body?.editKey });
+  check("una corrección no puede tomar el RUT de otra ficha del link", taken.status === 409 && taken.body?.error === "rutTaken", taken.body);
+  check(
+    "la respuesta nunca trae lo que otra persona escribió",
+    ![first, again, fixed, second, full, taken].some((r) => /Rosa|Carla|Pasaje|Purranque|11111111|33333333/.test(r.text)),
+  );
+
+  await formsCol.doc(formId).update({ status: "applied", workerId: "22222222-2" });
+  const resolved = await send({ link: OPEN, consent: true, form: person({ rut: "22.222.222-2" }) });
+  check("una ficha que la oficina ya resolvió no se toca", resolved.status === 409 && resolved.body?.error === "resolved", resolved.body);
+  const revoked = await send({ link: "verifyLinkRevocado01", consent: true, form: person({ rut: "55.555.555-5" }), photos });
+  check("un link revocado no recibe fichas", revoked.status === 410 && revoked.body?.error === "revoked", revoked.body);
+
+  // El tope por IP: el primer valor de `X-Forwarded-For`.
+  const flood = [];
+  for (let i = 0; i <= ONBOARDING_CLIENT_LIMIT.limit; i++) flood.push((await info(OPEN, { "X-Forwarded-For": "203.0.113.77" })).status);
+  check("corta a una IP que pasa su tope", flood.slice(0, -1).every((s) => s === 200) && flood.at(-1) === 429, flood);
 }
 
 console.log("");

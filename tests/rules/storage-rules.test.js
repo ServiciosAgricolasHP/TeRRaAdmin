@@ -1,7 +1,8 @@
 // Tests de `storage.rules`: los adjuntos de Cheques y pagos, de Nómina y de
 // Transportes los sube, ve y borra una sesión con la marca de acceso
-// (`appAccess`, que pone la función `syncAccessClaim`); los respaldos y lo
-// demás quedan cerrados desde el navegador.
+// (`appAccess`, que pone la función `syncAccessClaim`); las fotos del carnet
+// de las fichas de ingreso las ve y las borra, pero no las sube; los respaldos
+// y lo demás quedan cerrados desde el navegador.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -41,6 +42,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await uploadBytes(ref(ctx.storage(), "commitments/c1/a0-factura.pdf"), bytes(500), { contentType: "application/pdf" });
     await uploadBytes(ref(ctx.storage(), "backups/b1.json"), bytes(500), { contentType: "application/json" });
+    await uploadBytes(ref(ctx.storage(), "onboardingForms/f1/front"), bytes(500), { contentType: "image/jpeg" });
   });
 });
 
@@ -92,6 +94,23 @@ describe("adjuntos", () => {
       await assertFails(upload(uid, PATH));
       await assertFails(getMetadata(ref(storageOf(uid), "commitments/c1/a0-factura.pdf")));
       await assertFails(deleteObject(ref(storageOf(uid), "commitments/c1/a0-factura.pdf")));
+    }
+  });
+});
+
+describe("fotos del carnet de las fichas de ingreso", () => {
+  it("una sesión con acceso las ve y las borra, pero no las sube", async () => {
+    await assertSucceeds(getMetadata(ref(storageOf("sup1"), "onboardingForms/f1/front")));
+    await assertFails(upload("sup1", "onboardingForms/f1/back"));
+    await assertFails(upload("sup1", "onboardingForms/f2/front"));
+    await assertSucceeds(deleteObject(ref(storageOf("sup1"), "onboardingForms/f1/front")));
+  });
+
+  it("una sesión sin la marca, suspendida o sin sesión no las ve, no las sube y no las borra", async () => {
+    for (const uid of ["stranger", "offUser", null]) {
+      await assertFails(getMetadata(ref(storageOf(uid), "onboardingForms/f1/front")));
+      await assertFails(upload(uid, "onboardingForms/f3/front"));
+      await assertFails(deleteObject(ref(storageOf(uid), "onboardingForms/f1/front")));
     }
   });
 });

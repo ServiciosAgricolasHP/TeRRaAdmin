@@ -28,7 +28,7 @@ Las reglas de este repo, para personas y agentes. Lo de una sola pantalla está 
   - `test`: los tests de unidad, **sin `.env`** (un test que arrastra `src/firebase.js` falla con `auth/invalid-api-key`: se mockea `../firebase`; para reproducirlo, `VITE_FIREBASE_API_KEY= npx vitest run`), los e2e y las reglas, contra el emulador.
   - `smoke`: la prueba de humo (`npm run test:smoke`, ver Tests), con el Chrome que trae la imagen de GitHub.
 - `.github/workflows/deploy.yml` — push a `main` → build → publica `dist/` en la rama `gh-pages`.
-- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. La única función HTTP es `harvestLookup`, la consulta pública de los visores de la cosecha, abierta sin el binding `allUsers` que la org policy prohíbe. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
+- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. Las únicas funciones HTTP son públicas, abiertas sin el binding `allUsers` que la org policy prohíbe: `harvestLookup`, la consulta de los visores de la cosecha, y `onboardingForm`, la que recibe las fichas de ingreso. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
 
 ### Commits
 
@@ -47,7 +47,7 @@ Lo que vale para varias pantallas está en este archivo; lo de una sola, en su a
 | El precio o el monto de una jornada según el tipo de labor | `docs/labor-types.md` |
 | El resumen del ciclo (`CycleSummaryModal`) o el del trabajador (`WorkerSummaryModal`) | `docs/screens/summaries.md` |
 | Transportes: transportistas, vueltas, resúmenes y quincenas | `docs/screens/transports.md` |
-| Trabajadores, sus bancos, contratos, honorarios e imposiciones | `docs/screens/workers.md` |
+| Trabajadores, sus bancos, contratos, honorarios e imposiciones, y las contrataciones con sus fichas de ingreso | `docs/screens/workers.md` |
 | Nómina: generar, el detalle, achicar o agrandar, el archivo del banco y el portal | `docs/screens/payroll.md` y, si toca anticipos o bonos, `advances.md` |
 | Anticipos y bonos, y cómo los descuenta la nómina | `docs/screens/advances.md` |
 | Calendario | `docs/screens/calendar.md` |
@@ -461,6 +461,9 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Asistencia de una persona | `attendanceEntry` | `attendanceSheets/{id}/entries` |
 | La labor del día, escrita a mano por el supervisor | `laborText` | dentro de `attendanceSheets` |
 | Solicitud de alta de un trabajador | `workerRequest` | `workerRequests` |
+| Contratación (un grupo que entra a trabajar con una de nuestras empresas para una contraparte) | `hiring` | `hirings` |
+| Link de la ficha de ingreso (el que se le entrega a un supervisor) | `onboardingLink` | `onboardingLinks` |
+| Ficha de ingreso (lo que llena el trabajador desde el link) | `onboardingForm` | `onboardingForms` |
 | Terreno (el rol de las supervisoras de terreno) | `harvest` | dentro de `users` (`role: "harvest"`) |
 | Importar la cosecha de la empresa | `harvestImport` | escribe en `workdays` (`harvestImported`) |
 | Formato del archivo de cosecha de una empresa | `harvestFormat` (`harvestLaguada`…) | |

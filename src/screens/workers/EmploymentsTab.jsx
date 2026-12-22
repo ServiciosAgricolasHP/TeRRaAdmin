@@ -333,6 +333,7 @@ export default function EmploymentsTab() {
           placeholder="Nombre"
           items={principals}
           service={principalsService}
+          withAddress
           onClose={() => setCompanyList("")}
           onChanged={reloadPrincipals}
         />

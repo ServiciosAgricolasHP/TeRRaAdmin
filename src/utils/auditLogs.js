@@ -41,6 +41,7 @@ const FIELD_LABELS = {
   bonus: "Bono", advance: "Anticipo", status: "Estado", active: "Activo",
   bankCode: "Banco", accountNumber: "N° cuenta", accountType: "Tipo de cuenta",
   email: "Email", phone: "Teléfono", date: "Fecha", price: "Precio", qty: "Cantidad",
+  address: "Dirección", commune: "Comuna", sex: "Sexo",
   notes: "Notas", detail: "Detalle", razonSocial: "Razón social", alias: "Alias",
   subfaenaId: "Subfaena", faenaId: "Faena", cycleId: "Ciclo", laborId: "Labor",
   laborGroupId: "Grupo de labor", workerRut: "Trabajador", costCenterId: "Centro de costo",
