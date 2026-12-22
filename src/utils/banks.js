@@ -69,11 +69,24 @@ export function isCashBank(bankCode) {
   return String(bankCode || "").toUpperCase() === CASH_BANK_CODE;
 }
 
+// El número de cuenta solo con sus dígitos y sin los ceros de la izquierda
+// ("00-123-45678-09" → "1234567809"): la gente lo copia como se lo muestra su
+// banco, con guiones, puntos o espacios, y para pagar basta el número.
+export function cleanAccountNumber(value) {
+  return String(value ?? "").replace(/\D/g, "").replace(/^0+/, "");
+}
+
+// El número de cuenta con que se paga: limpio (`cleanAccountNumber`). En
+// efectivo no hay cuenta y el número es un relleno, que queda tal cual.
+export function payableAccountNumber(number, bankCode) {
+  return isCashBank(bankCode) ? String(number ?? "") : cleanAccountNumber(number);
+}
+
 // Una ficha que no cobra en efectivo y no tiene cuenta: le falta el banco o el
 // número. En efectivo no hay cuenta, así que no falta.
 export function lacksAccount(bankDetails) {
   if (isCashBank(bankDetails?.[3])) return false;
-  return !bankDetails?.[3] || !String(bankDetails?.[1] || "").trim();
+  return !bankDetails?.[3] || !cleanAccountNumber(bankDetails?.[1]);
 }
 
 // El número de un RUT, sin dígito verificador.

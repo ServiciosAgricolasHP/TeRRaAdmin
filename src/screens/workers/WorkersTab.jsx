@@ -22,7 +22,7 @@ import { useToast } from "../../contexts/ToastContext";
 import WorkerSummaryModal from "../../components/WorkerSummaryModal";
 import GroupSummaryModal from "../../components/GroupSummaryModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
-import { MIN_WORKER_QUERY, workerMatchesQuery, workerQueryReady, workerSearchInput } from "../../utils/workerSearch";
+import { MIN_WORKER_QUERY, newWorkerFromSearch, workerMatchesQuery, workerQueryReady, workerSearchInput } from "../../utils/workerSearch";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import ScreenLoader from "../../components/ScreenLoader";
 import { useEmployers } from "../../hooks/useEmployers";
@@ -202,7 +202,7 @@ export default function WorkersTab() {
 
   const openCreate = async () => {
     await ensureAllForModal();
-    setEdit({ mode: "create", worker: null });
+    setEdit({ mode: "create", worker: null, draft: newWorkerFromSearch(search) });
   };
 
   const openEdit = async (worker) => {
@@ -634,6 +634,7 @@ export default function WorkersTab() {
         open={!!edit}
         mode={edit?.mode}
         worker={edit?.worker}
+        draft={edit?.draft}
         allWorkers={allWorkers}
         onClose={() => setEdit(null)}
         onSaved={onSaved}

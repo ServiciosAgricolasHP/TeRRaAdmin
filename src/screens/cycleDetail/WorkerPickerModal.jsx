@@ -15,6 +15,7 @@ import {
   DEFAULT_BANK_CODE,
   rutWithoutDv,
   paysToOtherPerson,
+  cleanAccountNumber,
 } from "../../utils/banks";
 import { toProperName } from "../../utils/nameUtils";
 import { matchesSearchQuery } from "../../utils/textSearch";
@@ -23,6 +24,7 @@ import { attempt } from "../../utils/attempt";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
 import { activeWorkers } from "../../utils/workerMerge";
 import { nameSearchOf } from "../../utils/similarity";
+import { newWorkerFromSearch } from "../../utils/workerSearch";
 import { errorText } from "../../utils/errorText";
 
 const MIN_SEARCH = 3;
@@ -67,6 +69,21 @@ function emptyNewWorker() {
   };
 }
 
+// El alta con otro RUT: el RUT de pago pasa a ser ese, y el número de una
+// Cuenta RUT, el suyo. El líder vuelve al de por defecto para ese RUT, salvo
+// que se haya elegido otro (distinto del de por defecto del RUT anterior).
+function withRut(w, v) {
+  const norm = normalizeRut(v);
+  const next = { ...w, rut: v, bd_paymentRut: norm };
+  if (Number(w.bd_accountType) === ACCOUNT_TYPE_RUT && String(w.bd_bankCode).toUpperCase() !== CASH_BANK_CODE) {
+    next.bd_accountNumber = rutWithoutDv(norm);
+  }
+  const prevDefault = w.rut ? defaultLeaderForRut(w.rut) : LEADER_LOCAL;
+  const userOverridden = w.leader && w.leader !== prevDefault;
+  if (!userOverridden) next.leader = defaultLeaderForRut(norm);
+  return next;
+}
+
 export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts = [], allowTemp = false, title = "Agregar trabajador", availableLeaders = [], excludedLabel = "Ya en la labor" }) {
   const { user } = useAuth();
   // Saludo personalizado en el tag de los trabajadores ya agregados, si el
@@ -81,6 +98,8 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
   const [tempName, setTempName] = useState("");
   const [tempLeader, setTempLeader] = useState("");
   const [newWorker, setNewWorker] = useState(emptyNewWorker());
+  // Cómo empezó el alta, para avisar si se cierra con cambios.
+  const [newBaseline, setNewBaseline] = useState(emptyNewWorker());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -99,6 +118,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     setCreatingTemp(false);
     setTempName("");
     setNewWorker(emptyNewWorker());
+    setNewBaseline(emptyNewWorker());
     setError("");
     setTempLeader(LEADER_LOCAL);
     setLoading(true);
@@ -159,22 +179,18 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
   const isCuentaRutSelected = accType === ACCOUNT_TYPE_RUT && !isCash;
   const payeeIsOther = paysToOtherPerson(newWorker.rut, newWorker.bd_paymentRut);
 
-  const onRutChange = (v) => {
-    setNewWorker((w) => {
-      const norm = normalizeRut(v);
-      const next = { ...w, rut: v, bd_paymentRut: norm };
-      if (Number(w.bd_accountType) === ACCOUNT_TYPE_RUT && String(w.bd_bankCode).toUpperCase() !== CASH_BANK_CODE) {
-        next.bd_accountNumber = rutWithoutDv(norm);
-      }
-      // Al cambiar el RUT, el líder vuelve al de por defecto para ese RUT,
-      // salvo que se haya elegido otro (distinto del default del RUT anterior).
-      const prevDefault = w.rut ? defaultLeaderForRut(w.rut) : LEADER_LOCAL;
-      const userOverridden = w.leader && w.leader !== prevDefault;
-      if (!userOverridden) {
-        next.leader = defaultLeaderForRut(norm);
-      }
-      return next;
-    });
+  const onRutChange = (v) => setNewWorker((w) => withRut(w, v));
+
+  // El alta parte con lo que se buscó, en el RUT o en el nombre. Si ya se
+  // había escrito algo en ella, lo conserva.
+  const startCreate = () => {
+    if (!hasChanges(newBaseline, newWorker)) {
+      const draft = newWorkerFromSearch(search);
+      const start = draft.rut ? withRut(emptyNewWorker(), draft.rut) : { ...emptyNewWorker(), name: draft.name };
+      setNewWorker(start);
+      setNewBaseline(start);
+    }
+    setCreating(true);
   };
 
   const onPaymentRutChange = (v) => {
@@ -242,7 +258,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     if (!bankCode) return setError("Selecciona el banco");
     const accNumber = isCash
       ? "EFECTIVO"
-      : (accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : String(newWorker.bd_accountNumber || "").trim());
+      : (accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : cleanAccountNumber(newWorker.bd_accountNumber));
     if (!accNumber) return setError("Número de cuenta requerido");
 
     setBusy(true);
@@ -288,7 +304,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
         !busy &&
         (creatingTemp
           ? hasChanges({ name: "", leader: LEADER_LOCAL }, { name: tempName, leader: tempLeader })
-          : creating && hasChanges(emptyNewWorker(), newWorker))
+          : creating && hasChanges(newBaseline, newWorker))
       }
       title={title}
       size={creating ? "lg" : "md"}
@@ -376,7 +392,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <button
-              onClick={() => setCreating(true)}
+              onClick={startCreate}
               className="rounded-md border border-dashed border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
             >
               + Crear nuevo trabajador
@@ -476,8 +492,9 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
               <TextField
                 label="Número de cuenta"
                 required
+                inputMode="numeric"
                 value={newWorker.bd_accountNumber}
-                onChange={(v) => setNewWorker((w) => ({ ...w, bd_accountNumber: v }))}
+                onChange={(v) => setNewWorker((w) => ({ ...w, bd_accountNumber: cleanAccountNumber(v) }))}
               />
               <Select
                 label="Banco"

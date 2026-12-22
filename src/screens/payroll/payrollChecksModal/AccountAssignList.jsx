@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ConfirmDialog from "../../../components/ConfirmDialog";
-import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, DEFAULT_BANK_CODE, isCashBank, rutWithoutDv } from "../../../utils/banks";
+import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, DEFAULT_BANK_CODE, cleanAccountNumber, isCashBank, rutWithoutDv } from "../../../utils/banks";
 import { validateAccountNumber } from "../../../utils/payroll";
 import { formatRutForDisplay, normalizeRut } from "../../../utils/rutUtils";
 import { SEVERITY_ICON } from "../checkSeverity";
@@ -19,7 +19,7 @@ function startRow(rut) {
 // RUT de pago.
 function accountOf(a, row) {
   if (row.type === ACCOUNT_TYPE_RUT) return { bankCode: DEFAULT_BANK_CODE, number: ownAccount(a.rut) };
-  return { bankCode: row.bankCode, number: String(row.number || "").trim() };
+  return { bankCode: row.bankCode, number: cleanAccountNumber(row.number) };
 }
 
 const labelOf = (bankCode, type, number) =>
@@ -109,7 +109,7 @@ export function AccountAssignList({ alerts, onAssign, busy }) {
                 </select>
                 <input
                   value={account.number}
-                  onChange={(e) => setRow(a.person, { number: e.target.value })}
+                  onChange={(e) => setRow(a.person, { number: cleanAccountNumber(e.target.value) })}
                   disabled={busy || !row.include || row.type === ACCOUNT_TYPE_RUT}
                   inputMode="numeric"
                   aria-label={`Número de cuenta de ${a.name || a.rut}`}

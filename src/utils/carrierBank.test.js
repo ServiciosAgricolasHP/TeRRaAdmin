@@ -14,7 +14,7 @@ const form = (extra = {}) => ({
   holderName: "Juan Pérez",
   bankCode: "001",
   accountType: "0",
-  accountNumber: "00 123 456",
+  accountNumber: "00-123 456",
   email: "Juan@Correo.cl",
   ...extra,
 });
@@ -43,16 +43,17 @@ describe("datos bancarios del transportista", () => {
     expect(carrierBankError(form({ bankCode: "" }))).toMatch(/banco/);
     expect(carrierBankError(form({ accountType: "" }))).toMatch(/tipo/);
     expect(carrierBankError(form({ accountNumber: "" }))).toMatch(/número/);
+    expect(carrierBankError(form({ accountNumber: " - " }))).toMatch(/número/);
     expect(carrierBankError(form({ email: "juan@" }))).toMatch(/correo/);
   });
 
-  it("guarda el RUT sin puntos, el número sin espacios y el correo en minúsculas", () => {
+  it("guarda el RUT sin puntos, el número solo con sus dígitos y el correo en minúsculas", () => {
     expect(cleanCarrierBank(form())).toEqual({
       holderRut: "12345678-5",
       holderName: "Juan Pérez",
       bankCode: "001",
       accountType: 0,
-      accountNumber: "00123456",
+      accountNumber: "123456",
       email: "juan@correo.cl",
     });
   });
@@ -66,13 +67,17 @@ describe("datos bancarios del transportista", () => {
 
   it("arma la línea de la tarjeta y el texto para transferir", () => {
     const bank = cleanCarrierBank(form());
-    expect(carrierBankLine(bank)).toBe("Banco de Chile · Cuenta Corriente · 00123456");
+    expect(carrierBankLine(bank)).toBe("Banco de Chile · Cuenta Corriente · 123456");
     expect(carrierBankText(bank)).toBe(
-      "Juan Pérez\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 00123456\njuan@correo.cl",
+      "Juan Pérez\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 123456\njuan@correo.cl",
     );
     expect(carrierBankText({ ...bank, holderName: "", email: "" }, "Transportes Soto")).toBe(
-      "Transportes Soto\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 00123456",
+      "Transportes Soto\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 123456",
     );
+    // Un número guardado con guiones sale limpio en la tarjeta y al copiarlo.
+    const stored = { ...bank, accountNumber: "00-123-456" };
+    expect(carrierBankLine(stored)).toBe("Banco de Chile · Cuenta Corriente · 123456");
+    expect(carrierBankText(stored)).toContain("Cuenta Corriente N° 123456");
     expect(carrierBankLine(null)).toBe("");
     expect(carrierBankText(null)).toBe("");
   });

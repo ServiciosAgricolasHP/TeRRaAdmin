@@ -87,7 +87,7 @@ el id/workerId, nunca el campo `rut`.
 | `rutHistory` | string[]? | los otros RUT de la persona: el que tenía al corregirse el RUT en la ficha (`WorkerEditModal`) y los de una ficha duplicada que se le unió (Unir fichas). Las búsquedas de sus jornadas y su resumen los incluyen (`workerKeys`), y la importación de cosecha calza con ellos |
 | `name` | string | UPPERCASE típicamente |
 | `email` | string? | |
-| `bankDetails` | `[paymentRut, accountNumber, accountType, bankCode]` | tupla. accountType: 0 cta corriente, 1 cta vista, 3 cuenta RUT. bankCode `EFE` = efectivo. |
+| `bankDetails` | `[paymentRut, accountNumber, accountType, bankCode]` | tupla. accountType: 0 cta corriente, 1 cta vista, 3 cuenta RUT. bankCode `EFE` = efectivo. TeRRa guarda `accountNumber` solo con sus dígitos y sin los ceros de la izquierda (`cleanAccountNumber`, `utils/banks.js`); una ficha anterior, o una que escribió el escáner, puede traer guiones, puntos o espacios, y la nómina lo usa limpio (`payableAccountNumber`). En efectivo es un relleno (`EFECTIVO` o el RUT sin dígito) |
 | `paymentName` | string? | el titular de la cuenta. Obligatorio cuando `paymentRut` es de otra persona (`paysToOtherPerson`, `utils/banks.js`); opcional si es el mismo RUT del trabajador. En efectivo no hay cuenta: la ficha lo guarda vacío y `paymentRut` es el RUT del trabajador |
 | `groupLeader` | string[] | historial; `[0]` = actual (ej. `CHILENOS`, `EXTRANJEROS`) |
 | `idQr` | string[] | códigos QR asignados |
@@ -170,7 +170,7 @@ Nómina = lote de pago. Agrupa las jornadas de sus personas (`items[].workdayIds
 `PayrollItem` (embebido):
 - `rut` (el campo real en código es `rut`, no `workerRut` a pesar de lo que sugiere el nombre del doc — mismatch histórico), `workerId` (agregado en fase 2, ref estable al worker), `workerName`, `bankDetails`
 - `amount`, `advance`, `anticiposTotal`, `adelantosTotal` (**legacy: siempre 0** de acá en adelante; se sigue escribiendo solo para que los snapshots viejos se lean igual)
-- `paymentRut`, `paymentName`, `accountNumber`, `bankCode`, `accountType`, `email`, `groupLeader`: los datos de cuenta y de grupo de la ficha al generar, al agregar a la persona o al recalcular. `paymentName` es el titular de la cuenta (`worker.paymentName`; vacío si la ficha no lo tiene) y el archivo del banco lo usa cuando la cuenta es de otra persona; las nóminas anteriores al campo no lo traen hasta que se recalculan
+- `paymentRut`, `paymentName`, `accountNumber`, `bankCode`, `accountType`, `email`, `groupLeader`: los datos de cuenta y de grupo de la ficha al generar, al agregar a la persona o al recalcular. `paymentName` es el titular de la cuenta (`worker.paymentName`; vacío si la ficha no lo tiene) y el archivo del banco lo usa cuando la cuenta es de otra persona; las nóminas anteriores al campo no lo traen hasta que se recalculan. `accountNumber` va solo con sus dígitos y sin los ceros de la izquierda (`payableAccountNumber`, `utils/banks.js`; en efectivo, el relleno de la ficha); una nómina anterior puede traerlo como estaba en la ficha, el archivo del banco lo escribe limpio y Recalcular la pone al día como un cambio de "N° de cuenta"
 - `byCycle: { [cycleId]: {...} }`
 - `workdayIds: string[]`, `advanceIds: string[]`
 - `payoutApplications: [{ advanceId, amount, cycleId, date, note }]` y `payoutTotal`: los anticipos que la nómina le entrega a la persona (se los paga) y su suma, que va al líquido: `amount = grossAmount − advance + bonus + payoutTotal`. `cycleId` es el ciclo al que se asocia la entrega, que puede no estar en la nómina; `date` y `note`, copia de los del anticipo al entregarlo. No están en `advanceIds`: la nómina no los descuenta. Quien entra solo por una entrega tiene `grossAmount: 0`, `byCycle: {}` y `workdayIds: []`
@@ -363,7 +363,7 @@ Transportistas (propios o contratados).
 | `defaultRate` | number | |
 | `vehicles` | `[{alias, plate?, capacity?, notes?}]` | |
 | `notes` | string? | |
-| `bank` | `{ holderRut, holderName, bankCode, accountType, accountNumber, email }` \| null | a quién se le transfiere: RUT del titular sin puntos, banco y tipo de cuenta con los códigos de `utils/banks.js` (`accountType` number, como en `worker.bankDetails`), número y correo para el aviso. Sin titular, se transfiere a nombre del transportista. `null` = sin datos bancarios. Se edita en la ficha del transportista (`cleanCarrierBank`, `utils/carrierBank.js`) |
+| `bank` | `{ holderRut, holderName, bankCode, accountType, accountNumber, email }` \| null | a quién se le transfiere: RUT del titular sin puntos, banco y tipo de cuenta con los códigos de `utils/banks.js` (`accountType` number, como en `worker.bankDetails`), número (solo con sus dígitos y sin los ceros de la izquierda, `cleanAccountNumber`) y correo para el aviso. Sin titular, se transfiere a nombre del transportista. `null` = sin datos bancarios. Se edita en la ficha del transportista (`cleanCarrierBank`, `utils/carrierBank.js`) |
 | `active` | bool | soft delete |
 | `createdAt/By`, `updatedAt/By` | ts, string | toda escritura de TeRRa pone `updatedAt`, también desactivar y reactivar. La copia que comparten las pantallas se pone al día con él (`carriersService.listAll`) |
 

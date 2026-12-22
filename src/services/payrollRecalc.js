@@ -29,6 +29,7 @@ import { syncSnapshotAfterRecalc } from "./payrollSnapshots";
 import { snapshotCycleOf, snapshotLaborsOf, snapshotWorkdayOf, snapshotAdvanceOf } from "../utils/snapshotShapes";
 import { withFreshCycles } from "./jobLists";
 import { aggregateWorkerAmounts, normalizeLeader } from "../utils/payroll";
+import { payableAccountNumber } from "../utils/banks";
 import {
   allocateAdvances,
   advanceTopUps,
@@ -60,7 +61,7 @@ export function liveProfileOf(w) {
     name: w?.name || "",
     paymentRut: bd[0] || w?.rut || "",
     paymentName: w?.paymentName || "",
-    accountNumber: bd[1] || "",
+    accountNumber: payableAccountNumber(bd[1], bd[3]),
     bankCode: bd[3] || "",
     accountType: bd[2] != null ? Number(bd[2]) : 3,
     email: w?.email || "",
@@ -415,7 +416,7 @@ export function buildPayrollRecalc(inputs, { declined = null } = {}) {
       paymentRut: bd[0] || a.rut,
       paymentName: w?.paymentName || "",
       name: w?.name || "(sin nombre)",
-      accountNumber: bd[1] || "",
+      accountNumber: payableAccountNumber(bd[1], bd[3]),
       bankCode: bd[3] || "",
       accountType: bd[2] != null ? Number(bd[2]) : 3,
       email: w?.email || "",

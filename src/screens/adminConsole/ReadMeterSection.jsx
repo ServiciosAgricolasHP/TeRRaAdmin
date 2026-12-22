@@ -88,7 +88,8 @@ function ReadMeterPanel() {
       {error ? <p className="text-xs text-[var(--color-danger)]">{error}</p> : null}
       <p className="text-xs text-[var(--color-muted)]">
         El cambio llega a cada persona la próxima vez que abre la app. Cuesta unas 2 lecturas al abrirla y una escritura
-        cada 5 minutos de uso. Queda un documento por persona y por día en <code>readLogs</code>.
+        cada 5 minutos de uso. Queda un documento por persona y por día en <code>readLogs</code>. También manda su cuenta
+        el escáner de cosecha, con una escritura cada 10 minutos; en el informe sale con el entorno "Escáner".
       </p>
     </div>
   );

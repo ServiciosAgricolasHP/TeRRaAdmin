@@ -13,6 +13,7 @@ import {
   accountTypeLabel,
   rutWithoutDv,
   paysToOtherPerson,
+  cleanAccountNumber,
 } from "../../utils/banks";
 
 // La forma de pago de la ficha: banco o efectivo, y la cuenta. Edita `form`
@@ -174,8 +175,9 @@ export default function PaymentSection({ form, setForm }) {
             <TextField
               label="Número de cuenta"
               required
+              inputMode="numeric"
               value={form.bd_accountNumber}
-              onChange={(v) => setForm((f) => ({ ...f, bd_accountNumber: v }))}
+              onChange={(v) => setForm((f) => ({ ...f, bd_accountNumber: cleanAccountNumber(v) }))}
             />
             <Select
               label="Banco"

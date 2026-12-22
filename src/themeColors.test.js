@@ -31,5 +31,7 @@ describe("colores del tema", () => {
         });
     }
     expect(found).toEqual([]);
-  });
+    // Recorre los ~750 archivos de `src`: con los workers de vitest en paralelo
+    // pasa de los 5 s que vitest da por defecto.
+  }, 60000);
 });

@@ -1,5 +1,5 @@
 import { formatRutForDisplay } from "../../utils/rutUtils";
-import { bankName } from "../../utils/banks";
+import { bankName, payableAccountNumber } from "../../utils/banks";
 import { fmtCurrency } from "../../utils/format";
 import { accountTypeShort } from "./helpers";
 import { WorkerPaidDetailTables } from "../../components/WorkerPaidDetailTables";
@@ -123,7 +123,7 @@ export function WorkerDetailRow({
             <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-[var(--color-muted)]">
               <span>{formatRutForDisplay(rutOf(item.rut, item.workerId))}</span>
               {isBank && (
-                <span className="truncate">{bankName(item.bankCode)} · {item.accountNumber} · {accountTypeShort(item.accountType)}</span>
+                <span className="truncate">{bankName(item.bankCode)} · {payableAccountNumber(item.accountNumber, item.bankCode)} · {accountTypeShort(item.accountType)}</span>
               )}
             </div>
           </div>
@@ -180,7 +180,7 @@ export function WorkerDetailRow({
               <RowFlag alerts={alerts} onClick={openChecks} />
             </td>
             <td className="px-2 py-1 text-xs">{bankName(item.bankCode)}</td>
-            <td className="px-2 py-1 font-mono text-xs">{item.accountNumber}</td>
+            <td className="px-2 py-1 font-mono text-xs">{payableAccountNumber(item.accountNumber, item.bankCode)}</td>
             <td className="px-2 py-1 text-xs">{accountTypeShort(item.accountType)}</td>
             <td className="px-2 py-1 text-right tabular-nums">{fmtCurrency(item.amount)}</td>
           </>

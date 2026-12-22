@@ -70,6 +70,20 @@ describe("previewItemsOf", () => {
     const [sinFicha] = previewItemsOf({ aggregates: [agg("X", 1000)], workers, payrollCycles: [], pendingAdvances: [] });
     expect([sinFicha.name, sinFicha._missing, sinFicha.accountType]).toEqual(["(sin nombre)", true, 3]);
   });
+
+  it("el número de cuenta va limpio; en efectivo, el relleno tal cual", () => {
+    const fichas = [
+      { id: "E", name: "Eva", bankDetails: ["E", "00-123.456 78", 0, "001"] },
+      { id: "F", name: "Fito", bankDetails: ["F", "EFECTIVO", 3, "EFE"] },
+      { id: "G", name: "Gabi", bankDetails: ["G", " - ", 0, "001"] },
+    ];
+    const rows = previewItemsOf({ aggregates: [agg("E", 1000), agg("F", 1000), agg("G", 1000)], workers: fichas, payrollCycles: [], pendingAdvances: [] });
+    expect(rows.map((i) => [i.name, i.accountNumber, i._missing, i._accountIssue])).toEqual([
+      ["Eva", "12345678", false, null],
+      ["Fito", "EFECTIVO", false, null],
+      ["Gabi", "", true, "no tiene números"],
+    ]);
+  });
 });
 
 describe("withPreviewEdit", () => {

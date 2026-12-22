@@ -1,7 +1,7 @@
 // Helpers de nómina: lo de cada trabajador y el Excel de la nómina (la hoja del
 // banco, Resumen, Transferencias y Efectivo).
 // ExcelJS se carga lazy, solo al exportar.
-import { bankName, isCashBank } from "./banks";
+import { bankName, cleanAccountNumber, isCashBank } from "./banks";
 import { getTratoTierTotals } from "./cosechaCombos";
 
 // Lo que una jornada suma al bruto. Trato puede venir repartido en tiers.
@@ -49,16 +49,18 @@ export function aggregateWorkerAmounts(workdays, laborTypeById) {
 }
 
 // Valida el número de cuenta: null si está bien (o si es efectivo), o el texto
-// del error. Son chequeos básicos, no del formato de cada banco.
+// del error. Revisa el número limpio (`cleanAccountNumber`), el que se paga:
+// los guiones, puntos, espacios y ceros de la izquierda no cuentan. Son
+// chequeos básicos, no del formato de cada banco.
 export function validateAccountNumber(accountNumber, bankCode) {
   if (isCashBank(bankCode)) return null;
-  const s = String(accountNumber || "").trim();
+  const s = String(accountNumber ?? "").trim();
   if (!s) return "cuenta vacía";
-  if (!/^[0-9-]+$/.test(s)) return "contiene caracteres no numéricos";
-  const digits = s.replace(/-/g, "");
+  if (!/\d/.test(s)) return "no tiene números";
+  const digits = cleanAccountNumber(s);
+  if (!digits) return "todo ceros";
   if (digits.length < 4) return "muy corta (<4 dígitos)";
   if (digits.length > 20) return "demasiado larga";
-  if (/^0+$/.test(digits)) return "todo ceros";
   return null;
 }
 

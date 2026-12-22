@@ -158,8 +158,9 @@ function ReadReportPanel() {
                   Entorno
                   <select value={env} onChange={(e) => setEnv(e.target.value)} className={field}>
                     <option value="prod">Producción</option>
+                    <option value="scan">Escáner (los teléfonos de la cosecha)</option>
                     <option value="local">Local (un computador contra la base real)</option>
-                    <option value="all">Ambos</option>
+                    <option value="all">Todos</option>
                   </select>
                 </label>
                 <div className="flex flex-wrap gap-2">

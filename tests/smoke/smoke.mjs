@@ -269,6 +269,21 @@ const FLOWS = [
     },
   },
   {
+    name: "Informe de deudas de una contraparte",
+    run: async (page, base) => {
+      await page.goto(`${base}/cheques-pagos`);
+      await seen(page.getByText("Mario Fuentes")).waitFor(LOAD);
+      await seen(page.getByRole("button", { name: /Informe de deudas/ })).click();
+      const report = modal(page, /^Informe de deudas$/).first();
+      await report.getByRole("heading", { name: "Balance de deudas" }).waitFor();
+      const party = report.locator("select").filter({ has: page.locator("option", { hasText: "Todas (informe general)" }) });
+      await party.selectOption({ label: "Mario Fuentes · $200.000" });
+      await report.getByText("Informe de deudas: Mario Fuentes").waitFor();
+      await report.getByRole("heading", { name: /^Pagos y abonos · / }).waitFor();
+      await closeTop(page, report);
+    },
+  },
+  {
     // Abrir la app anota este navegador en el perfil de la cuenta.
     name: "Navegadores en Usuarios",
     run: async (page, base) => {

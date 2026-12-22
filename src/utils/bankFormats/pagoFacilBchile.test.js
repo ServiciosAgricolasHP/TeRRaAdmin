@@ -50,10 +50,15 @@ describe("buildBchileRows — forma del archivo", () => {
   });
 
   it("la cuenta y el código de banco van como texto", () => {
-    // Si la cuenta viajara como número, un cero a la izquierda desaparece.
     const [f] = buildBchileRows([persona({ accountNumber: 987654, bankCode: 12 })]);
     expect(f[CUENTA]).toBe("987654");
     expect(f[BANCO]).toBe("12");
+  });
+
+  it("la cuenta va solo con sus dígitos, sin ceros a la izquierda", () => {
+    // Una nómina armada antes con el número como lo muestra el banco.
+    const [f] = buildBchileRows([persona({ accountNumber: "00-123.456 78" })]);
+    expect(f[CUENTA]).toBe("12345678");
   });
 });
 
