@@ -797,7 +797,7 @@ La solicitud de alta de alguien que pasó lista y no tiene ficha. En terreno el 
 | `resolvedBy`, `resolvedAt` | string, ts | |
 
 ### `hirings`
-Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app.
+Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app. La app la lee como lista sincronizada (`listHirings`, `services/hiringsService.js`); los links y las fichas de una contratación se leen al abrirla, con una consulta por `hiringId`, porque también los escribe la función.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
@@ -839,9 +839,11 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `editKeyHash` | string | el SHA-256 de la clave que devolvió el último envío. Con ella el teléfono corrige su ficha mientras está pendiente; cada envío la cambia |
 | `status` | `"pending"` \| `"applied"` \| `"rejected"` | nace en `pending` |
 | `workerId` | ref→`worker`? | la ficha a la que se aplicó |
-| `employmentId` | ref→`employments`? | el período que se creó al aplicarla |
+| `employmentId` | ref→`employments` \| null | el período que se creó al aplicarla; `null` si se aplicó sin contrato (se cruzaba con otro período de la persona) |
 | `submittedAt`, `updatedAt` | ts | cuándo la envió y la última corrección o resolución |
-| `resolvedBy`, `resolvedAt`, `rejectReason` | string, ts, string? | quién la aplicó o la rechazó |
+| `updatedBy` | string? | el uid de la última escritura de TeRRa (aplicarla, rechazarla o volver a revisarla); la función no lo escribe |
+| `resolvedBy`, `resolvedByName`, `resolvedAt` | string, string, ts | quién la aplicó o la rechazó (el uid y el nombre con que firma, `signerName`) y cuándo. Volver a revisar una rechazada los deja en `null` |
+| `rejectReason` | string? | el motivo del rechazo, opcional |
 
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.
