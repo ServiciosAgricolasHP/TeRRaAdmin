@@ -814,19 +814,19 @@ Una contratación: un grupo que entra a trabajar con una de nuestras empresas pa
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `onboardingLinks`
-El link de una contratación que se le entrega a un supervisor para que su grupo llene la ficha de ingreso desde el teléfono, sin cuenta. **DocId = el token del link**, aleatorio, que va en la dirección: quien lo tiene puede enviar fichas a esa contratación y nada más. Se lee y se escribe con perfil; el formulario no lo lee, se lo muestra la función que recibe las fichas.
+El link de una contratación que se le entrega a un supervisor para que su grupo llene la ficha de ingreso desde el teléfono, sin cuenta. **DocId = el token del link**, aleatorio, que va en la dirección: quien lo tiene puede enviar fichas a esa contratación y nada más. Se lee y se escribe con perfil; el formulario no lo lee: la función `onboardingForm` (`functions/onboarding.js`) le muestra solo la contratación.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `hiringId` | ref→`hirings` | |
 | `supervisorName` | string | a quién se le entregó |
 | `maxUses` | number | los cupos: las personas esperadas más un margen |
-| `usedCount` | number | cuántas fichas distintas recibió. Volver a enviar con el mismo RUT reemplaza la ficha anterior y no gasta cupo |
+| `usedCount` | number | cuántas fichas distintas recibió; lo suma `onboardingForm` en la misma transacción que crea la ficha. Volver a enviar con el mismo RUT reemplaza la ficha pendiente y no gasta cupo |
 | `expiresOn` | string (YYYY-MM-DD) | recibe fichas hasta el final de ese día, hora de Chile |
 | `revoked` | bool | revocado, no recibe más fichas |
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `onboardingForms`
-La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función que recibe el formulario público (el repo `fichaIngreso_HP`), que no inicia sesión; se lee y se resuelve con perfil.
+La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función `onboardingForm` (`functions/onboarding.js`), que recibe el formulario público (el repo `fichaIngreso_HP`), sin sesión; se lee y se resuelve con perfil.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
@@ -834,9 +834,9 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `rut` | string | normalizado. Con el mismo link y el mismo RUT, una ficha nueva reemplaza a la anterior |
 | `name`, `sex`, `nationality`, `birthDate`, `maritalStatus`, `address`, `commune`, `email`, `phone`, `pensionFund`, `healthInsurance` | | con los mismos nombres y valores que en `worker` |
 | `bankDetails`, `paymentName` | | como en `worker` |
-| `idPhotos` | `{ front, back }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/…`) |
-| `consentAt` | ts | cuándo aceptó el uso de sus datos |
-| `editKeyHash` | string | el hash de la clave que guarda el teléfono para corregir su ficha mientras está pendiente |
+| `idPhotos` | `{ front, back }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y `…/back`). Las guarda la función después de la ficha; una corrección sin fotos conserva las anteriores. Desde el navegador las ve y las borra solo una cuenta con acceso (`storage.rules`) |
+| `consentAt` | ts | cuándo aceptó el uso de sus datos, en el último envío |
+| `editKeyHash` | string | el SHA-256 de la clave que devolvió el último envío. Con ella el teléfono corrige su ficha mientras está pendiente; cada envío la cambia |
 | `status` | `"pending"` \| `"applied"` \| `"rejected"` | nace en `pending` |
 | `workerId` | ref→`worker`? | la ficha a la que se aplicó |
 | `employmentId` | ref→`employments`? | el período que se creó al aplicarla |

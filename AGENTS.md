@@ -28,7 +28,7 @@ Las reglas de este repo, para personas y agentes. Lo de una sola pantalla está 
   - `test`: los tests de unidad, **sin `.env`** (un test que arrastra `src/firebase.js` falla con `auth/invalid-api-key`: se mockea `../firebase`; para reproducirlo, `VITE_FIREBASE_API_KEY= npx vitest run`), los e2e y las reglas, contra el emulador.
   - `smoke`: la prueba de humo (`npm run test:smoke`, ver Tests), con el Chrome que trae la imagen de GitHub.
 - `.github/workflows/deploy.yml` — push a `main` → build → publica `dist/` en la rama `gh-pages`.
-- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. La única función HTTP es `harvestLookup`, la consulta pública de los visores de la cosecha, abierta sin el binding `allUsers` que la org policy prohíbe. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
+- **Cloud Functions quedan fuera del pipeline** y se deployan a mano. La app no las invoca por HTTP: escribe un job en `functionJobs` y un trigger de Firestore v2 lo ejecuta. Las únicas funciones HTTP son públicas, abiertas sin el binding `allUsers` que la org policy prohíbe: `harvestLookup`, la consulta de los visores de la cosecha, y `onboardingForm`, la que recibe las fichas de ingreso. Van en `us-central1` y declaran `database: "hpdatabase"`; el porqué, la autorización y `npm run functions:verify` antes de cada deploy están en `functions/README.md`.
 
 ### Commits
 

@@ -10,8 +10,9 @@
 // callable necesitaría. Las restricciones de plataforma están en AGENTS.md
 // (Despliegue).
 //
-// La única función que se llama por HTTP es `harvestLookup`, la consulta
-// pública de los visores de la cosecha, al final de este archivo.
+// Las únicas funciones que se llaman por HTTP son públicas, al final de este
+// archivo: `harvestLookup`, la consulta de los visores de la cosecha, y
+// `onboardingForm`, la que recibe las fichas de ingreso.
 //
 // === Autorización ===
 //
@@ -37,6 +38,7 @@ import { applyAccessClaim } from "./access.js";
 import { applyHarvestWorker, rebuildHarvestWorkers, touchesHarvestData } from "./harvestWorkers.js";
 import { applyAttendanceCycle, applyParentName, rebuildAttendanceCycles, touchesAttendanceCycle } from "./attendanceCycles.js";
 import { createHarvestLookup, LOOKUP_ORIGINS } from "./harvestLookup.js";
+import { createOnboardingForm } from "./onboarding.js";
 
 // La base NO se llama `(default)`: es `hpdatabase`. Un trigger que no la
 // declara queda suscrito a una base que no existe y nunca dispara, sin dar
@@ -489,10 +491,10 @@ export const syncAttendanceSubfaena = onDocumentWritten(
   renameParent(SUBFAENAS, "subfaenaId"),
 );
 
-// La consulta pública de los visores de la cosecha (`./harvestLookup.js`). Es
-// la única función HTTP: va como `invoker: "private"`, para que el deploy no
-// intente el binding `allUsers` que la org policy prohíbe, y su servicio de
-// Cloud Run tiene apagada la revisión de invoker, que la deja abierta (ver
+// La consulta pública de los visores de la cosecha (`./harvestLookup.js`). Va
+// como `invoker: "private"`, para que el deploy no intente el binding
+// `allUsers` que la org policy prohíbe, y su servicio de Cloud Run tiene
+// apagada la revisión de invoker, que la deja abierta (ver
 // functions/README.md). Pocas instancias, con varias consultas cada una: así
 // sus topes en memoria valen para casi todo el tráfico, y un abuso no
 // multiplica el costo.
@@ -508,6 +510,24 @@ export const harvestLookup = onRequest(
     timeoutSeconds: 30,
   },
   createHarvestLookup(db),
+);
+
+// La que recibe las fichas de ingreso del formulario público
+// (`./onboarding.js`), abierta igual que `harvestLookup` y para los mismos
+// sitios: el formulario se publica en el mismo GitHub Pages. Cada pedido trae
+// hasta dos fotos, así que atiende menos a la vez y tiene más tiempo.
+export const onboardingForm = onRequest(
+  {
+    region: REGION,
+    invoker: "private",
+    cors: LOOKUP_ORIGINS,
+    cpu: 1,
+    memory: "512MiB",
+    concurrency: 10,
+    maxInstances: 2,
+    timeoutSeconds: 60,
+  },
+  createOnboardingForm(db, () => getStorage().bucket()),
 );
 
 // Aviso diario de los vencimientos de Cheques y pagos (`./commitments.js`).

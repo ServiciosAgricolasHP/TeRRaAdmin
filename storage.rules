@@ -1,9 +1,10 @@
 rules_version = '2';
 
-// Cloud Storage guarda los respaldos en JSON (`backups/`) y los adjuntos: los
-// de Cheques y pagos (`commitments/{id}/…`), los de Nómina (`payrolls/{id}/…`),
-// los de los resúmenes de Transportes (`transportPayments/{id}/…`) y los de las
-// anotaciones del día de un ciclo (`cycles/{id}/…`).
+// Cloud Storage guarda los respaldos en JSON (`backups/`), los adjuntos (los
+// de Cheques y pagos, `commitments/{id}/…`; los de Nómina, `payrolls/{id}/…`;
+// los de los resúmenes de Transportes, `transportPayments/{id}/…`, y los de
+// las anotaciones del día de un ciclo, `cycles/{id}/…`) y las fotos del carnet
+// de las fichas de ingreso (`onboardingForms/{id}/front` y `…/back`).
 //
 // Los respaldos tienen la base entera (RUT, cuentas y montos) y nadie los lee
 // ni los escribe desde el navegador: los escriben las funciones con el admin
@@ -16,6 +17,10 @@ rules_version = '2';
 // `syncAccessClaim` (`functions/access.js`) pone al día con cada cambio del
 // perfil. Solo imágenes y PDF de hasta 10 MB, y un archivo no se pisa: cada
 // adjunto tiene su propio nombre.
+//
+// Las fotos del carnet las guarda la función que recibe el formulario público
+// de las fichas de ingreso, con el admin SDK. Desde el navegador una cuenta con
+// acceso las ve y las borra, y nadie las sube.
 //
 // Se publican a mano, como `firestore.rules`: el archivo entero en la consola
 // de Firebase → Storage → Reglas.
@@ -43,6 +48,10 @@ service firebase.storage {
         && resource == null
         && request.resource.size <= 10 * 1024 * 1024
         && isAttachmentType();
+    }
+
+    match /onboardingForms/{formId}/{fileName} {
+      allow read, delete: if hasAccess();
     }
 
     match /{allPaths=**} {
