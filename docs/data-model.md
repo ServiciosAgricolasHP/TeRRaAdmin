@@ -95,6 +95,8 @@ el id/workerId, nunca el campo `rut`.
 | `mergedInto` | ref→`worker`? | la ficha a la que se unió esta, que era un duplicado (**Unir fichas**, `services/workerMergeService.js`). Es un borrado suave: la ficha queda para las nóminas y jornadas pagadas que la nombran, pero no aparece en las listas ni en los buscadores (`activeWorkers`, `utils/workerMerge.js`), y `findWorkerByRut` devuelve la otra. Sus RUT quedan en el `rutHistory` de la otra |
 | `mergedAt`, `mergedBy` | ts, string? | cuándo y quién la unió |
 | `address`, `commune` | string? | dirección y comuna; las piden las boletas de honorarios |
+| `phone` | string? | teléfono, como se escribió |
+| `sex` | `"male"` \| `"female"` \| `""` | lo piden los contratos |
 | `nationality` | string? | texto libre ("Chilena") |
 | `maritalStatus` | `"single"` \| `"married"` \| `"civilUnion"` \| `"divorced"` \| `"widowed"` \| `""` | |
 | `birthDate` | string (YYYY-MM-DD)? | |

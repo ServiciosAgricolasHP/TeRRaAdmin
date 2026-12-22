@@ -6,6 +6,8 @@ describe("datos personales del trabajador", () => {
     expect(personalDataOf({ address: "Pasaje 1", pensionFund: "Modelo" })).toEqual({
       address: "Pasaje 1",
       commune: "",
+      phone: "",
+      sex: "",
       nationality: "",
       maritalStatus: "",
       birthDate: "",
@@ -20,8 +22,13 @@ describe("datos personales del trabajador", () => {
     expect(personalDataPatch({ birthDate: "1990-02-28", maritalStatus: "married" })).toMatchObject({ birthDate: "1990-02-28", maritalStatus: "married" });
   });
 
+  it("guarda el sexo solo si está en la lista, y el teléfono como se escribió", () => {
+    expect(personalDataPatch({ sex: "female", phone: " +56 9 1234 5678 " })).toMatchObject({ sex: "female", phone: "+56 9 1234 5678" });
+    expect(personalDataPatch({ sex: "otro" })).toMatchObject({ sex: "" });
+  });
+
   it("cuenta los datos llenos", () => {
-    expect(personalDataCount({ address: "x", commune: " ", nationality: "Chilena" })).toBe(2);
+    expect(personalDataCount({ address: "x", commune: " ", nationality: "Chilena", sex: "male" })).toBe(3);
     expect(personalDataCount(null)).toBe(0);
   });
 });
