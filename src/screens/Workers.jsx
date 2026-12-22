@@ -1,16 +1,18 @@
 import { useState } from "react";
 import WorkersTab from "./workers/WorkersTab";
 import EmploymentsTab from "./workers/EmploymentsTab";
+import HiringsTab from "./workers/HiringsTab";
 import FeeListsTab from "./workers/FeeListsTab";
 import ContributionListsTab from "./workers/ContributionListsTab";
 
 const TABS = [
   { value: "workers", label: "👷 Trabajadores" },
   { value: "employments", label: "📄 Contratos" },
+  { value: "hirings", label: "📝 Ingresos" },
   { value: "fees", label: "🧾 Honorarios" },
   { value: "contributions", label: "🏛 Imposiciones" },
 ];
-const TAB_CONTENT = { workers: WorkersTab, employments: EmploymentsTab, fees: FeeListsTab, contributions: ContributionListsTab };
+const TAB_CONTENT = { workers: WorkersTab, employments: EmploymentsTab, hirings: HiringsTab, fees: FeeListsTab, contributions: ContributionListsTab };
 const TAB_KEY = "workers.tab";
 
 const savedTab = () => {
@@ -21,8 +23,9 @@ const savedTab = () => {
   }
 };
 
-// Trabajadores: la lista de personas, sus contratos y honorarios, y las listas
-// de honorarios y de imposiciones, en pestañas. Abre en la última elegida.
+// Trabajadores: la lista de personas, sus contratos y honorarios, las
+// contrataciones con sus fichas de ingreso, y las listas de honorarios y de
+// imposiciones, en pestañas. Abre en la última elegida.
 export default function Workers() {
   const [tab, setTab] = useState(() => {
     const saved = savedTab();

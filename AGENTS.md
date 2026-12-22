@@ -47,7 +47,7 @@ Lo que vale para varias pantallas está en este archivo; lo de una sola, en su a
 | El precio o el monto de una jornada según el tipo de labor | `docs/labor-types.md` |
 | El resumen del ciclo (`CycleSummaryModal`) o el del trabajador (`WorkerSummaryModal`) | `docs/screens/summaries.md` |
 | Transportes: transportistas, vueltas, resúmenes y quincenas | `docs/screens/transports.md` |
-| Trabajadores, sus bancos, contratos, honorarios e imposiciones | `docs/screens/workers.md` |
+| Trabajadores, sus bancos, contratos, honorarios e imposiciones, y las contrataciones con sus fichas de ingreso | `docs/screens/workers.md` |
 | Nómina: generar, el detalle, achicar o agrandar, el archivo del banco y el portal | `docs/screens/payroll.md` y, si toca anticipos o bonos, `advances.md` |
 | Anticipos y bonos, y cómo los descuenta la nómina | `docs/screens/advances.md` |
 | Calendario | `docs/screens/calendar.md` |
