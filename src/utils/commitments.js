@@ -258,7 +258,7 @@ export function directionAmountLabel({ payable, receivable }) {
 // ── Contrapartes ────────────────────────────────────────────────────────────
 
 // Un nombre sin tildes, mayúsculas ni puntuación, para no repetir variantes.
-const counterpartyKey = (name) =>
+export const counterpartyKey = (name) =>
   String(name || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -283,6 +283,23 @@ export function counterpartyOptions(items) {
     .map((e) => e.name);
 }
 
+// El nombre con que se muestra cada contraparte (por su `counterpartyKey`): la
+// forma más usada en `items` y, si empatan, la primera que aparece.
+export function counterpartyNamer(items) {
+  const variants = new Map();
+  for (const c of items) {
+    const name = String(c.counterparty || "").trim();
+    const key = counterpartyKey(name);
+    if (!variants.has(key)) variants.set(key, new Map());
+    variants.get(key).set(name, (variants.get(key).get(name) || 0) + 1);
+  }
+  return (key) => {
+    let best = ["", 0];
+    for (const entry of variants.get(key) || []) if (entry[1] > best[1]) best = entry;
+    return best[0];
+  };
+}
+
 // Vista "Próximos" por contraparte: lo abierto de cada contraparte junto
 // (también lo aplazado y lo protestado), del vencimiento más antiguo al más
 // nuevo. Las contrapartes van en el orden de su primer vencimiento, así la más
@@ -292,19 +309,7 @@ export function counterpartyOptions(items) {
 // vencido, aplazado ni protestado) queda en `beyond`. `payable` y `receivable`
 // suman lo que falta pagar y cobrar de lo que no quedó en `beyond`.
 export function groupByCounterparty(items, today, { until = "" } = {}) {
-  const variants = new Map();
-  for (const c of items) {
-    const name = String(c.counterparty || "").trim();
-    const key = counterpartyKey(name);
-    if (!variants.has(key)) variants.set(key, new Map());
-    variants.get(key).set(name, (variants.get(key).get(name) || 0) + 1);
-  }
-  // La forma más usada; si empatan, la primera que aparece.
-  const nameOf = (key) => {
-    let best = ["", 0];
-    for (const entry of variants.get(key) || []) if (entry[1] > best[1]) best = entry;
-    return best[0];
-  };
+  const nameOf = counterpartyNamer(items);
   const open = items.filter(isOpen).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
   const groups = new Map();
   for (const c of open) {

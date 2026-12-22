@@ -26,7 +26,7 @@ const SPECIAL_ROWS = {
 // Cómo se rotula un pago que se debe sin fecha vigente, y su color.
 export const STATE_NOTE = { overdue: "vencido", protested: "protestado", postponed: "aplazado" };
 
-const STATE_TONE = { overdue: "danger", protested: "danger", postponed: "warn" };
+export const STATE_TONE = { overdue: "danger", protested: "danger", postponed: "warn" };
 
 export const fmtDate = (iso) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
@@ -70,7 +70,7 @@ export function behindTag(d) {
 }
 
 // Rojo si hay algo vencido o protestado, ámbar si solo hay aplazados.
-function behindTone(sum) {
+export function behindTone(sum) {
   if (sum.overdue.count || sum.protested.count) return "danger";
   return sum.postponed.count ? "warn" : "";
 }
@@ -84,7 +84,7 @@ function debtNotes(d) {
     .join(" · ");
 }
 
-function payoffNote(report) {
+export function payoffNote(report) {
   const { totals, hasRecurring } = report;
   return [
     hasRecurring ? "sin contar los pagos recurrentes" : "",
@@ -126,10 +126,12 @@ export function itemVat(c) {
   return { net, vat, vatText: !allowsVat(c.kind) ? "—" : vatIncluded(c) ? fmtCurrency(vat) : "Sin IVA" };
 }
 
-export function itemDetail(c) {
+// Cuota, abonos, banco, N° de cheque y concepto de un documento. Sin
+// `withPartials`, sin lo abonado: va en su propia columna.
+export function itemDetail(c, { withPartials = true } = {}) {
   return [
     c.installment?.of ? `Cuota ${c.installment.n}/${c.installment.of}` : "",
-    partialPaidOf(c) > 0 ? `abonado ${fmtCurrency(partialPaidOf(c))} de ${fmtCurrency(c.amount)}` : "",
+    withPartials && partialPaidOf(c) > 0 ? `abonado ${fmtCurrency(partialPaidOf(c))} de ${fmtCurrency(c.amount)}` : "",
     c.bank ? bankName(c.bank) : "",
     c.chequeNumber ? `N° ${c.chequeNumber}` : "",
     c.concept || "",
@@ -142,9 +144,11 @@ export function itemDetail(c) {
 
 // Bloques en orden: `h2` y `h3` (títulos), `p` (párrafo) y `table`. Una columna
 // puede fijar su ancho en mm (`width`), así las tablas iguales se alinean. Una celda es
-// texto o `{ text, sub, bold, tone, subTone, muted }`, donde `sub` es una
-// segunda línea más chica. Una fila puede ser `total`, `bold` o llevar `tone`
-// (fondo de color y la primera celda en ese color).
+// texto o `{ text, sub, bold, tone, subTone, muted, files }`, donde `sub` es una
+// segunda línea más chica y `files`, los adjuntos que nombra (`{ index, name }`,
+// con su posición en `files` del documento). Una fila puede ser `total`, `bold`,
+// `minor` (un detalle de la fila de arriba, en letra más chica y gris) o llevar
+// `tone` (fondo de color y la primera celda en ese color).
 const ITEM_COLUMNS = [
   { label: "Vence", width: 24 },
   { label: "Tipo", width: 32 },
@@ -182,6 +186,43 @@ function itemRows(list, today, { withCounterparty = true, withVat = false } = {}
       ],
     };
   });
+}
+
+// La tabla del balance de cada deuda, con su total. `debtCell(d)` es la
+// primera celda: lo que nombra la deuda.
+export function balanceTable(report, debtCell) {
+  const { totals, debts, payoffDate } = report;
+  return {
+    kind: "table",
+    columns: [
+      { label: "Deuda" },
+      { label: "Pendientes", num: true, width: 22 },
+      { label: "Saldo", num: true, width: 28 },
+      { label: "Próximo pago", width: 34 },
+      { label: "Queda pagada", width: 34 },
+    ],
+    rows: [
+      ...debts.map((d) => ({
+        cells: [
+          debtCell(d),
+          { text: debtCount(d), sub: d.paid.count ? `${d.paid.count} pagada(s)` : "" },
+          { text: fmtCurrency(d.pending.total), bold: true },
+          { text: fmtDate(d.nextDue) || "—", sub: debtNotes(d), subTone: behindTone(d) },
+          { text: debtPayoff(d), sub: behindTag(d), subTone: behindTone(d) },
+        ],
+      })),
+      {
+        cells: [
+          "Total",
+          String(totals.pending.count),
+          fmtCurrency(totals.pending.total),
+          "",
+          { text: payoffDate ? fmtDate(payoffDate) : "", sub: totals.behind.count ? behindLabel(totals.behind.count, "pago") : "", subTone: behindTone(totals) },
+        ],
+        total: true,
+      },
+    ],
+  };
 }
 
 // Neto, IVA y monto de una suma, para las filas de total del detalle.
@@ -294,36 +335,17 @@ export function reportDocument(report, { today, companyName, showDetail, byCount
   // El balance de cada deuda cierra el informe.
   if (debts.length > 0) {
     h2("Balance de deudas");
-    table(
-      [
-        { label: "Deuda" },
-        { label: "Pendientes", num: true, width: 22 },
-        { label: "Saldo", num: true, width: 28 },
-        { label: "Próximo pago", width: 34 },
-        { label: "Queda pagada", width: 34 },
-      ],
-      [
-        ...debts.map((d) => ({
-          cells: [
-            { text: d.counterparty, sub: [debtLabel(d), d.concept].filter(Boolean).join(" · "), bold: true },
-            { text: debtCount(d), sub: d.paid.count ? `${d.paid.count} pagada(s)` : "" },
-            { text: fmtCurrency(d.pending.total), bold: true },
-            { text: fmtDate(d.nextDue) || "—", sub: debtNotes(d), subTone: behindTone(d) },
-            { text: debtPayoff(d), sub: behindTag(d), subTone: behindTone(d) },
-          ],
-        })),
-        totalRow([
-          "Total",
-          String(totals.pending.count),
-          fmtCurrency(totals.pending.total),
-          "",
-          { text: payoffDate ? fmtDate(payoffDate) : "", sub: totals.behind.count ? behindLabel(totals.behind.count, "pago") : "", subTone: behindTone(totals) },
-        ]),
-      ],
-    );
+    blocks.push(balanceTable(report, (d) => ({ text: d.counterparty, sub: [debtLabel(d), d.concept].filter(Boolean).join(" · "), bold: true })));
   }
 
   return { title: "Informe de deudas", subtitle: reportSubtitle(report, { today, companyName }), blocks };
 }
 
 export const cellOf = (c) => (c && typeof c === "object" ? c : { text: c ?? "" });
+
+// Los adjuntos que nombra una celda, en una línea.
+export const filesText = (cell) => (cell.files?.length ? `Adjuntos: ${cell.files.map((f) => f.name).join(" · ")}` : "");
+
+// Lo que dice una celda en el PDF: su texto, la segunda línea y sus adjuntos,
+// cada uno en su línea.
+export const cellLines = (cell) => [String(cell.text ?? ""), cell.sub, filesText(cell)].filter((line, i) => i === 0 || line).join("\n");

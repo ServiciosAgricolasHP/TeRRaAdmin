@@ -1,4 +1,4 @@
-import { cellOf } from "./reportDocument";
+import { cellOf, cellLines } from "./reportDocument";
 
 // A4 vertical con jsPDF + jspdf-autotable, cargados lazy: texto seleccionable,
 // el encabezado de cada tabla se repite al cambiar de hoja y cada hoja lleva al
@@ -74,12 +74,7 @@ export async function writeReportPdf(doc, fileBase) {
         startY: y + 1,
         margin: { left: M, right: M, top: M, bottom: M + 6 },
         head: [b.columns.map((c) => c.label)],
-        body: b.rows.map((row) =>
-          row.cells.map((raw) => {
-            const cell = cellOf(raw);
-            return cell.sub ? `${cell.text}\n${cell.sub}` : String(cell.text);
-          }),
-        ),
+        body: b.rows.map((row) => row.cells.map((raw) => cellLines(cellOf(raw)))),
         theme: "grid",
         styles: { font: "helvetica", fontSize: 8, cellPadding: 1.5, lineColor: RGB.line, lineWidth: 0.2, textColor: RGB.text, valign: "top" },
         headStyles: { fillColor: RGB.head, textColor: 255, fontStyle: "bold" },
@@ -102,7 +97,12 @@ export async function writeReportPdf(doc, fileBase) {
           if (row.bold || cell.bold) data.cell.styles.fontStyle = "bold";
           const tone = cell.tone || cell.subTone || (data.column.index === 0 ? row.tone : "");
           if (tone) data.cell.styles.textColor = RGB[tone];
-          else if (cell.muted) data.cell.styles.textColor = RGB.muted;
+          else if (cell.muted || row.minor) data.cell.styles.textColor = RGB.muted;
+          // Un detalle de la fila de arriba: más chico y, la primera celda, corrida.
+          if (row.minor) {
+            data.cell.styles.fontSize = 7;
+            if (data.column.index === 0) data.cell.styles.cellPadding = { top: 1.5, right: 1.5, bottom: 1.5, left: 4 };
+          }
         },
       });
       y = pdf.lastAutoTable.finalY + 2;

@@ -1,7 +1,8 @@
 // El libro de Excel de un informe de deudas (ExcelJS, lazy). Convención del
 // proyecto: columna A vacía de ancho 6 y fila 1 vacía. Cada hoja abre con su
 // título en B2, el subtítulo en B3 y la tabla desde la fila 5. Una fila es la
-// lista de valores, o `{ values, bold }` para un subtotal.
+// lista de valores, o `{ values, bold }` para un subtotal y `{ values, muted }`
+// para un detalle de la fila de arriba (en gris).
 export async function reportWorkbook(subtitle) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
@@ -31,6 +32,7 @@ export async function reportWorkbook(subtitle) {
         if (columns[i].money) cell.numFmt = MONEY;
       });
       if (entry.bold || (totalRow && r === all.length - 1)) row.font = { bold: true };
+      else if (entry.muted) row.font = { color: { argb: "FF6B7280" } };
     });
     return ws;
   };
