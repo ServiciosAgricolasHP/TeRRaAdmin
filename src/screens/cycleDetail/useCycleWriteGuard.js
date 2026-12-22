@@ -1,4 +1,5 @@
 import { cyclesService, workdaysService } from "../../services";
+import { withoutPayrollMarks } from "../../utils/payrollMarks";
 
 // Candado de escritura del ciclo: si está cerrado, la grilla queda de solo
 // lectura y toda escritura del ciclo o de sus jornadas se rechaza.
@@ -29,10 +30,12 @@ export function useCycleWriteGuard({ cycle, id, toast }) {
     assertOpen();
     return cyclesService.update(id, patch);
   };
+  // `upsert` no escribe las marcas de nómina: la copia de la grilla puede
+  // traerlas viejas, y las escribe solo Nómina (`withoutPayrollMarks`).
   const wdWrite = {
     upsert: async (docId, data, opts) => {
       assertOpen();
-      return workdaysService.upsert(docId, data, opts);
+      return workdaysService.upsert(docId, withoutPayrollMarks(data), opts);
     },
     remove: async (docId) => {
       assertOpen();
