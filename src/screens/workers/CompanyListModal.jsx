@@ -2,6 +2,9 @@ import { useState } from "react";
 import Modal from "../../components/Modal";
 import { normalizeRut, validateRut, formatRutForDisplay } from "../../utils/rutUtils";
 import { errorText } from "../../utils/errorText";
+import { attempt } from "../../utils/attempt";
+
+const EMPTY_FORM = { id: null, name: "", rut: "" };
 
 const inputCls =
   "w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]";
@@ -11,7 +14,7 @@ const inputCls =
 // nuevos, pero sigue en los que ya tiene. `noun` es el nombre de una, en
 // minúscula ("empleador").
 export default function CompanyListModal({ title, noun, placeholder, items, service, onClose, onChanged }) {
-  const [form, setForm] = useState({ id: null, name: "", rut: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -23,13 +26,14 @@ export default function CompanyListModal({ title, noun, placeholder, items, serv
     const id = form.id;
     const write = id ? () => service.update(id, { name, rut }) : () => service.create({ name, rut, enabled: true });
     setBusy(true);
-    try {
+    const { error: err } = await attempt(async () => {
       await write();
-      setForm({ id: null, name: "", rut: "" });
-      setError("");
       await onChanged();
-    } catch (e) {
-      setError(errorText(e, "No se pudo guardar."));
+    });
+    if (err) setError(errorText(err, "No se pudo guardar."));
+    else {
+      setForm(EMPTY_FORM);
+      setError("");
     }
     setBusy(false);
   };
@@ -37,12 +41,11 @@ export default function CompanyListModal({ title, noun, placeholder, items, serv
   const toggle = async (x) => {
     const enabled = x.enabled === false;
     setBusy(true);
-    try {
+    const { error: err } = await attempt(async () => {
       await service.update(x.id, { enabled });
       await onChanged();
-    } catch (e) {
-      setError(errorText(e, "No se pudo guardar."));
-    }
+    });
+    if (err) setError(errorText(err, "No se pudo guardar."));
     setBusy(false);
   };
 
@@ -79,7 +82,7 @@ export default function CompanyListModal({ title, noun, placeholder, items, serv
             </button>
           </div>
           {form.id && (
-            <button type="button" onClick={() => setForm({ id: null, name: "", rut: "" })} className="mt-2 text-xs text-[var(--color-muted)] underline">
+            <button type="button" onClick={() => setForm(EMPTY_FORM)} className="mt-2 text-xs text-[var(--color-muted)] underline">
               Cancelar edición
             </button>
           )}
