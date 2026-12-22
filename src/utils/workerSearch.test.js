@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchWorkerList, workerMatchesQuery, workerQueryReady, workerSearchInput } from "./workerSearch";
+import { newWorkerFromSearch, searchWorkerList, workerMatchesQuery, workerQueryReady, workerSearchInput } from "./workerSearch";
 
 const ana = { id: "11111111-1", rut: "11111111-1", name: "Ana María Pérez Soto" };
 const beto = { id: "12345678-5", rut: "12345678-5", name: "Beto Soto" };
@@ -52,5 +52,21 @@ describe("searchWorkerList", () => {
   it("en el orden de la lista y hasta `take`", () => {
     expect(searchWorkerList(all, "soto").map((w) => w.name)).toEqual(["Ana María Pérez Soto", "Beto Soto"]);
     expect(searchWorkerList(all, "soto", 1)).toEqual([ana]);
+  });
+});
+
+describe("newWorkerFromSearch", () => {
+  it("un RUT buscado pasa al RUT del alta, sin puntos ni espacios", () => {
+    expect(newWorkerFromSearch(" 12.345.678-5 ")).toEqual({ rut: "12345678-5", name: "" });
+    expect(newWorkerFromSearch("12345 678k")).toEqual({ rut: "12345678k", name: "" });
+  });
+
+  it("un nombre buscado pasa al nombre", () => {
+    expect(newWorkerFromSearch("  ana pérez ")).toEqual({ rut: "", name: "ana pérez" });
+  });
+
+  it("sin búsqueda, el alta parte vacía", () => {
+    expect(newWorkerFromSearch("")).toEqual({ rut: "", name: "" });
+    expect(newWorkerFromSearch(undefined)).toEqual({ rut: "", name: "" });
   });
 });

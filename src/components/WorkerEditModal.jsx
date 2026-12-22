@@ -30,7 +30,9 @@ import { errorText } from "../utils/errorText";
 
 const NO_LEADERS = [];
 
-export default function WorkerEditModal({ open, mode, worker, allWorkers = [], onClose, onSaved }) {
+// `draft`: en un alta, el RUT y el nombre con que parte (`{ rut, name }`), como
+// lo que se buscó sin encontrarlo.
+export default function WorkerEditModal({ open, mode, worker, draft, allWorkers = [], onClose, onSaved }) {
   useReadSection("Ficha del trabajador", open);
   const isCreate = mode === "create";
   const [form, setForm] = useState(null);
@@ -45,7 +47,7 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
   // El pie fijo del modal envía el formulario por su id.
   const formId = useId();
 
-  if (useValuesChanged([open, worker, isCreate], { onMount: true }) && open) {
+  if (useValuesChanged([open, worker, isCreate, draft], { onMount: true }) && open) {
     setError("");
     setSharing(false);
     setOverrideSimilar(false);
@@ -53,8 +55,8 @@ export default function WorkerEditModal({ open, mode, worker, allWorkers = [], o
     let initial;
     if (isCreate) {
       initial = {
-        rut: "",
-        name: "",
+        rut: draft?.rut || "",
+        name: draft?.name || "",
         email: "",
         groupLeader: "",
         groupLeaderHistory: [],

@@ -11,6 +11,15 @@ const compact = (s) => String(s || "").replace(/[.\s-]/g, "").toUpperCase();
 // RUT con puntos queda como se guarda, y un nombre no los lleva.
 export const workerSearchInput = (text) => String(text ?? "").replace(/\./g, "");
 
+// El alta de alguien que no apareció en la búsqueda parte con lo que se
+// buscó: un RUT (empieza con un dígito) va al RUT, sin puntos ni espacios, y lo
+// demás, al nombre.
+export function newWorkerFromSearch(query) {
+  const text = String(query ?? "").trim();
+  if (!text) return { rut: "", name: "" };
+  return /^\d/.test(text) ? { rut: text.replace(/[.\s]/g, ""), name: "" } : { rut: "", name: text };
+}
+
 // Si lo escrito alcanza para buscar.
 export const workerQueryReady = (query) => compact(query).length >= MIN_WORKER_QUERY;
 
