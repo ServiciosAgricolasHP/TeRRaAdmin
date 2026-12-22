@@ -461,6 +461,9 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Asistencia de una persona | `attendanceEntry` | `attendanceSheets/{id}/entries` |
 | La labor del día, escrita a mano por el supervisor | `laborText` | dentro de `attendanceSheets` |
 | Solicitud de alta de un trabajador | `workerRequest` | `workerRequests` |
+| Contratación (un grupo que entra a trabajar con una de nuestras empresas para una contraparte) | `hiring` | `hirings` |
+| Link de la ficha de ingreso (el que se le entrega a un supervisor) | `onboardingLink` | `onboardingLinks` |
+| Ficha de ingreso (lo que llena el trabajador desde el link) | `onboardingForm` | `onboardingForms` |
 | Terreno (el rol de las supervisoras de terreno) | `harvest` | dentro de `users` (`role: "harvest"`) |
 | Importar la cosecha de la empresa | `harvestImport` | escribe en `workdays` (`harvestImported`) |
 | Formato del archivo de cosecha de una empresa | `harvestFormat` (`harvestLaguada`…) | |

@@ -125,6 +125,9 @@ beforeEach(async () => {
     await setDoc(doc(db, SHEET), { date: "2026-12-07", faenaId: "f1", supervisorUid: "harv1", status: "open" });
     await setDoc(doc(db, `${SHEET}/entries/11111111-1`), { workerId: "11111111-1", state: "present", idMethod: "idCard" });
     await setDoc(doc(db, CLOSED_SHEET), { date: "2026-12-06", faenaId: "f1", supervisorUid: "harv1", status: "closed" });
+    await setDoc(doc(db, "hirings/h1"), { employerId: "e1", principalId: "p1", startDate: "2026-12-28", status: "open" });
+    await setDoc(doc(db, "onboardingLinks/tok1"), { hiringId: "h1", supervisorName: "Juan", maxUses: 12, usedCount: 1, revoked: false });
+    await setDoc(doc(db, "onboardingForms/f1"), { linkId: "tok1", hiringId: "h1", rut: "33333333-3", name: "Carla", status: "pending" });
   });
 });
 
@@ -577,6 +580,28 @@ describe("solicitudes de alta (workerRequests)", () => {
     // Resolverla es de la oficina.
     await assertFails(updateDoc(doc(db, "workerRequests/r1"), { status: "linked" }));
     await assertSucceeds(updateDoc(doc(as("sup1"), "workerRequests/r1"), { status: "linked", workerId: "33333333-3" }));
+  });
+});
+
+describe("fichas de ingreso (hirings, onboardingLinks, onboardingForms)", () => {
+  it("una cuenta con perfil crea la contratación y sus links, y resuelve las fichas", async () => {
+    const db = as("sup1");
+    await assertSucceeds(setDoc(doc(db, "hirings/h2"), { employerId: "e1", principalId: "p1", status: "open" }));
+    await assertSucceeds(setDoc(doc(db, "onboardingLinks/tok2"), { hiringId: "h2", maxUses: 5, usedCount: 0, revoked: false }));
+    await assertSucceeds(updateDoc(doc(db, "onboardingLinks/tok1"), { revoked: true }));
+    await assertSucceeds(getDoc(doc(db, "onboardingForms/f1")));
+    await assertSucceeds(updateDoc(doc(db, "onboardingForms/f1"), { status: "applied", workerId: "33333333-3" }));
+  });
+
+  it("sin perfil, sin sesión o con el rol de terreno no se ven ni se escriben", async () => {
+    for (const db of [anon(), stranger(), as("harv1"), as("offUser")]) {
+      await assertFails(getDoc(doc(db, "onboardingForms/f1")));
+      await assertFails(getDocs(collection(db, "onboardingForms")));
+      await assertFails(setDoc(doc(db, "onboardingForms/f2"), { linkId: "tok1", rut: "44444444-4", status: "pending" }));
+      await assertFails(getDoc(doc(db, "onboardingLinks/tok1")));
+      await assertFails(updateDoc(doc(db, "onboardingLinks/tok1"), { usedCount: 0 }));
+      await assertFails(getDoc(doc(db, "hirings/h1")));
+    }
   });
 });
 

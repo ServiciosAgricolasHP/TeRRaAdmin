@@ -796,6 +796,53 @@ La solicitud de alta de alguien que pasó lista y no tiene ficha. En terreno el 
 | `requestedBy`, `requestedByName`, `createdAt` | string, ts | |
 | `resolvedBy`, `resolvedAt` | string, ts | |
 
+### `hirings`
+Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` (docId) | string | autoId |
+| `employerId` | ref→`employers` | nuestra empresa, la que contrata |
+| `principalId` | ref→`principals` | la contraparte; su nombre, RUT, dirección y comuna son los del contrato |
+| `signDate` | string (YYYY-MM-DD) | fecha de firma (FECHAINICIO en el generador de contratos) |
+| `startDate` | string (YYYY-MM-DD) | fecha de entrada (FECHAE); el período en `employments` parte ese día |
+| `endDate` | string (YYYY-MM-DD) \| `""` | fecha de término (FECHAT); `""` = sin término |
+| `jobTitle` | string | la labor del contrato (LABOR), texto libre ("Cosechero de cerezas") |
+| `workType` | string | el tipo de trabajo (TIPODETRABAJO), texto libre |
+| `expectedCount` | number | cuántas personas se esperan, más o menos |
+| `status` | `"open"` \| `"closed"` | cerrada, sus links ya no reciben fichas |
+| `notes` | string? | |
+| `createdAt/By`, `updatedAt/By` | ts, string | |
+
+### `onboardingLinks`
+El link de una contratación que se le entrega a un supervisor para que su grupo llene la ficha de ingreso desde el teléfono, sin cuenta. **DocId = el token del link**, aleatorio, que va en la dirección: quien lo tiene puede enviar fichas a esa contratación y nada más. Se lee y se escribe con perfil; el formulario no lo lee, se lo muestra la función que recibe las fichas.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `hiringId` | ref→`hirings` | |
+| `supervisorName` | string | a quién se le entregó |
+| `maxUses` | number | los cupos: las personas esperadas más un margen |
+| `usedCount` | number | cuántas fichas distintas recibió. Volver a enviar con el mismo RUT reemplaza la ficha anterior y no gasta cupo |
+| `expiresOn` | string (YYYY-MM-DD) | recibe fichas hasta el final de ese día, hora de Chile |
+| `revoked` | bool | revocado, no recibe más fichas |
+| `createdAt/By`, `updatedAt/By` | ts, string | |
+
+### `onboardingForms`
+La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función que recibe el formulario público (el repo `fichaIngreso_HP`), que no inicia sesión; se lee y se resuelve con perfil.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` (docId) | string | autoId |
+| `linkId`, `hiringId` | ref→`onboardingLinks`, ref→`hirings` | |
+| `rut` | string | normalizado. Con el mismo link y el mismo RUT, una ficha nueva reemplaza a la anterior |
+| `name`, `sex`, `nationality`, `birthDate`, `maritalStatus`, `address`, `commune`, `email`, `phone`, `pensionFund`, `healthInsurance` | | con los mismos nombres y valores que en `worker` |
+| `bankDetails`, `paymentName` | | como en `worker` |
+| `idPhotos` | `{ front, back }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/…`) |
+| `consentAt` | ts | cuándo aceptó el uso de sus datos |
+| `editKeyHash` | string | el hash de la clave que guarda el teléfono para corregir su ficha mientras está pendiente |
+| `status` | `"pending"` \| `"applied"` \| `"rejected"` | nace en `pending` |
+| `workerId` | ref→`worker`? | la ficha a la que se aplicó |
+| `employmentId` | ref→`employments`? | el período que se creó al aplicarla |
+| `submittedAt`, `updatedAt` | ts | cuándo la envió y la última corrección o resolución |
+| `resolvedBy`, `resolvedAt`, `rejectReason` | string, ts, string? | quién la aplicó o la rechazó |
+
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.
 
@@ -1224,4 +1271,5 @@ erDiagram
 - **commitmentSeries → commitments** (`seriesId`): un crédito crea todas sus cuotas de una; un recurrente se extiende día a día desde `generatedUntil`. Cada vencimiento se marca pagado o anulado por separado.
 - **employments + workdays → feeLists / contributionLists**: una lista de honorarios o de imposiciones se arma con los días trabajados (jornadas del rango, por faena) de quienes estaban a honorarios con el empleador, y queda como copia: cambiar después las jornadas o la ficha no la toca.
 - **worker → employments → employer**: cada período cuelga de una persona (`workerId`) y de un empleador (`employerId`). Las acciones masivas (contratar o terminar a varios) escriben en lotes con un solo log.
+- **hiring → onboardingLinks → onboardingForms → worker + employments**: una contratación reparte un link por supervisor, cada persona envía su ficha de ingreso por el suyo, y la oficina la aplica: crea o pone al día la ficha (`workerId`) y crea el período (`employmentId`). Hasta entonces la ficha de ingreso no toca nada más.
 - **catalogs / users**: docIds estables (nombre / uid), no autoId.
