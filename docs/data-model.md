@@ -292,12 +292,13 @@ Empresas empleadoras de los contratos y los honorarios (Transporte HP, Frutos La
 | `enabled` | bool | un empleador desactivado no se ofrece para períodos nuevos |
 
 ### `principals`
-Empresas mandantes: aquellas para las que se presta el servicio. Cada período de contrato u honorarios puede llevar una, y con eso se filtran los contratos y se arman las listas de un solo mandante. Lista propia, con los mismos campos que `employers`.
+Empresas mandantes: aquellas para las que se presta el servicio. Cada período de contrato u honorarios puede llevar una, y con eso se filtran los contratos y se arman las listas de un solo mandante. Lista propia, con los campos de `employers` más la dirección y la comuna, que piden los contratos.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
 | `name` | string | |
 | `rut` | string | normalizado `"76123456-7"` |
+| `address`, `commune` | string? | dirección y comuna, como se escribieron |
 | `enabled` | bool | un mandante desactivado no se ofrece para períodos nuevos |
 
 ### `employments`
