@@ -16,6 +16,8 @@ import {
   cleanAccountNumber,
   payableAccountNumber,
   lacksAccount,
+  paymentFieldsOf,
+  paymentOfForm,
 } from "./banks";
 
 describe("lacksPaymentName", () => {
@@ -227,5 +229,68 @@ describe("lacksAccount", () => {
 
   it("en efectivo no falta", () => {
     expect(lacksAccount(["1-9", "EFECTIVO", 3, CASH_BANK_CODE])).toBe(false);
+  });
+});
+
+describe("paymentFieldsOf", () => {
+  it("arma los campos desde lo guardado", () => {
+    expect(paymentFieldsOf(["22222222-2", "123456", 1, "001"], "Carla Inventada", "11111111-1")).toEqual({
+      bd_paymentRut: "22222222-2",
+      paymentName: "Carla Inventada",
+      bd_accountNumber: "123456",
+      bd_accountType: 1,
+      bd_bankCode: "001",
+    });
+  });
+
+  it("sin cuenta, parte de la Cuenta RUT del trabajador", () => {
+    expect(paymentFieldsOf(null, undefined, "11111111-1")).toEqual({
+      bd_paymentRut: "11111111-1",
+      paymentName: "",
+      bd_accountNumber: "11111111",
+      bd_accountType: ACCOUNT_TYPE_RUT,
+      bd_bankCode: DEFAULT_BANK_CODE,
+    });
+  });
+});
+
+describe("paymentOfForm", () => {
+  const RUT = "11111111-1";
+  const fields = (over) => ({ ...paymentFieldsOf(null, "", RUT), ...over });
+
+  it("una Cuenta RUT usa el RUT de pago sin dígito como número y el Banco Estado", () => {
+    expect(paymentOfForm(fields({ bd_accountNumber: "999", bd_bankCode: "001" }), RUT)).toEqual({
+      bankDetails: [RUT, "11111111", ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE],
+      paymentName: "",
+    });
+  });
+
+  it("otra cuenta guarda el número limpio y el banco elegido", () => {
+    expect(paymentOfForm(fields({ bd_accountType: 1, bd_accountNumber: "00-123-456", bd_bankCode: "037" }), RUT).bankDetails).toEqual([
+      RUT,
+      "123456",
+      1,
+      "037",
+    ]);
+  });
+
+  it("la cuenta de otra persona pide el titular y lo deja como nombre propio", () => {
+    const other = fields({ bd_paymentRut: "22.222.222-2", bd_accountType: 1, bd_accountNumber: "123", bd_bankCode: "037" });
+    expect(paymentOfForm(other, RUT).error).toMatch(/titular/);
+    expect(paymentOfForm({ ...other, paymentName: "carla inventada" }, RUT)).toEqual({
+      bankDetails: ["22222222-2", "123", 1, "037"],
+      paymentName: "Carla Inventada",
+    });
+  });
+
+  it("en efectivo va a nombre del trabajador, sin titular", () => {
+    const cash = fields({ bd_paymentRut: "22222222-2", paymentName: "Carla Inventada", bd_bankCode: CASH_BANK_CODE });
+    expect(paymentOfForm(cash, RUT)).toEqual({ bankDetails: [RUT, "11111111", ACCOUNT_TYPE_RUT, CASH_BANK_CODE], paymentName: "" });
+  });
+
+  it("avisa lo que falta", () => {
+    expect(paymentOfForm(fields({ bd_paymentRut: "22222222-3" }), RUT).error).toBe("RUT de pago inválido");
+    expect(paymentOfForm(fields({ bd_accountType: 1, bd_accountNumber: "--" }), RUT).error).toBe("Número de cuenta requerido");
+    expect(paymentOfForm(fields({ bd_accountType: 1, bd_accountNumber: "123", bd_bankCode: "" }), RUT).error).toBe("Selecciona el banco");
   });
 });
