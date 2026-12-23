@@ -8,7 +8,7 @@ import { attempt } from "../../../utils/attempt";
 import { dmyOf, localIsoDate } from "../../../utils/dates";
 import { errorText } from "../../../utils/errorText";
 import { dataRow, principalGaps, workerGaps } from "../../../utils/hiringDataSheet";
-import { HIRING_STATUSES, formCounts } from "../../../utils/hirings";
+import { HIRING_STATUSES, formCounts, hiringRemovalMessage } from "../../../utils/hirings";
 import { formatRutForDisplay } from "../../../utils/rutUtils";
 import { workerByRutResolver } from "../../../utils/workerRut";
 import HiringFormModal from "./HiringFormModal";
@@ -54,7 +54,7 @@ function gapsMessage(principal, missing) {
 // Una contratación: sus datos, sus links y las fichas que llegaron. Desde
 // aquí se corrige, se cierra (sus links dejan de recibir fichas) o se vuelve a
 // abrir, y se baja la hoja `Datos` de las fichas aplicadas para el generador
-// de contratos.
+// de contratos. Sin fichas aplicadas se elimina, con sus links y sus fichas.
 export default function HiringModal({ hiring, hirings, employers, principals, onClose, onChanged, onRemoved }) {
   const toast = useToast();
   const data = useHiring(hiring.id);
@@ -97,11 +97,11 @@ export default function HiringModal({ hiring, hirings, employers, principals, on
     const action = asking;
     setBusy(true);
     const { error } = await attempt(() =>
-      action === "remove" ? removeHiring(hiring.id) : updateHiring(hiring.id, { status: action === "close" ? "closed" : "open" }),
+      action === "remove" ? removeHiring(hiring) : updateHiring(hiring.id, { status: action === "close" ? "closed" : "open" }),
     );
     setBusy(false);
     setAsking("");
-    if (error) return toast.error(errorText(error, "No se pudo guardar."));
+    if (error) return toast.error(errorText(error, action === "remove" ? "No se pudo eliminar la contratación." : "No se pudo guardar."));
     if (action === "remove") return onRemoved();
     toast.success(action === "close" ? "Contratación cerrada" : "Contratación abierta de nuevo");
     onChanged();
@@ -117,7 +117,7 @@ export default function HiringModal({ hiring, hirings, employers, principals, on
   const asks = {
     close: { title: "Cerrar contratación", message: "Sus links dejan de recibir fichas, también para corregirlas. Las que llegaron siguen aquí.", label: "Cerrar", danger: false },
     reopen: { title: "Volver a abrir", message: "Sus links vuelven a recibir fichas, salvo los revocados o vencidos.", label: "Abrir", danger: false },
-    remove: { title: "Eliminar contratación", message: "No tiene links ni fichas. Se elimina.", label: "Eliminar", danger: true },
+    remove: { title: "Eliminar contratación", message: hiringRemovalMessage(data.links.length, data.forms.length), label: "Eliminar", danger: true },
   };
   const ask = asks[asking] || null;
 
@@ -162,8 +162,14 @@ export default function HiringModal({ hiring, hirings, employers, principals, on
             <button type="button" onClick={() => setAsking(closed ? "reopen" : "close")} disabled={busy} className={btnCls}>
               {closed ? "Volver a abrir" : "Cerrar contratación"}
             </button>
-            {!data.loading && data.links.length === 0 && (
-              <button type="button" onClick={() => setAsking("remove")} disabled={busy} className={`${btnCls} text-[var(--color-danger)]`}>
+            {!data.loading && !data.error && (
+              <button
+                type="button"
+                onClick={() => setAsking("remove")}
+                disabled={busy || counts.applied > 0}
+                title={counts.applied > 0 ? "Tiene fichas aplicadas: se puede cerrar, no eliminar" : undefined}
+                className={`${btnCls} text-[var(--color-danger)]`}
+              >
                 Eliminar
               </button>
             )}
@@ -176,7 +182,15 @@ export default function HiringModal({ hiring, hirings, employers, principals, on
           <p className="text-sm text-[var(--color-muted)]">Cargando links y fichas…</p>
         ) : (
           <>
-            <HiringLinks hiring={hiring} links={data.links} employerName={employerName} principalName={principalName} today={today} onChanged={refresh} />
+            <HiringLinks
+              hiring={hiring}
+              links={data.links}
+              forms={data.forms}
+              employerName={employerName}
+              principalName={principalName}
+              today={today}
+              onChanged={refresh}
+            />
             <HiringForms
               hiring={hiring}
               forms={data.forms}

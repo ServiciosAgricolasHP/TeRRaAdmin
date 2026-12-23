@@ -6,6 +6,7 @@ import {
   hiringDraft,
   hiringError,
   hiringPatch,
+  hiringRemovalMessage,
   latestHiring,
   linkDraft,
   linkError,
@@ -193,3 +194,16 @@ describe("formCounts", () => {
   });
 });
 
+describe("hiringRemovalMessage", () => {
+  it("sin links ni fichas, se elimina sola", () => {
+    expect(hiringRemovalMessage(0, 0)).toBe("No tiene links ni fichas. Se elimina.");
+  });
+
+  it("dice cuántos links y fichas se van con ella", () => {
+    expect(hiringRemovalMessage(1, 0)).toBe("Se elimina junto con su link. Los links dejan de funcionar. No se puede deshacer.");
+    expect(hiringRemovalMessage(2, 1)).toBe(
+      "Se elimina junto con sus 2 links y su ficha de ingreso, con las fotos del carnet. Los links dejan de funcionar. No se puede deshacer.",
+    );
+    expect(hiringRemovalMessage(1, 3)).toMatch(/^Se elimina junto con su link y sus 3 fichas de ingreso/);
+  });
+});

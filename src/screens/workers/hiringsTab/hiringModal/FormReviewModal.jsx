@@ -1,8 +1,10 @@
 import { useState } from "react";
+import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { CopyRut } from "../../../../components/CopyRut";
 import Modal, { ModalCloseButton } from "../../../../components/Modal";
+import { TypeToConfirm } from "../../../../components/TypeToConfirm";
 import { useFileUrl } from "../../../../hooks/useFileUrl";
-import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
+import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, removeOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
 import { findWorkerByRut } from "../../../../services/workersService";
 import { attempt } from "../../../../utils/attempt";
 import { dmyOf } from "../../../../utils/dates";
@@ -49,9 +51,12 @@ function IdPhoto({ path, label }) {
 // aplicarla, "✎ Corregir" deja arreglar lo que la persona escribió mal: lo
 // corregido se marca y se toma. "Aplicar a la ficha" crea al trabajador o le
 // escribe los campos elegidos, con las correcciones, y crea su contrato si no
-// se cruza con otro período. Una rechazada se puede volver a revisar.
-export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, supervisorName, onClose, onDone }) {
+// se cruza con otro período. Una rechazada se puede volver a revisar. En
+// cualquier estado se puede eliminar, con sus fotos; su cupo vuelve al link
+// (`link`, el que la trajo).
+export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, link, onClose, onDone }) {
   const pending = form.status === "pending";
+  const supervisorName = link?.supervisorName || "";
   const [draft, setDraft] = useState(() => correctionDraftOf(form));
   const [editing, setEditing] = useState(false);
   const { corrections, error: paymentError } = correctionsOf(form, draft);
@@ -62,6 +67,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
   const [withEmployment, setWithEmployment] = useState(!employmentProblem);
   const [rejecting, setRejecting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -117,6 +123,11 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
 
   const reject = () => run(() => rejectOnboardingForm(form.id, reason), "No se pudo rechazar la ficha.");
   const reopen = () => run(() => reopenOnboardingForm(form.id), "No se pudo volver a revisar la ficha.");
+  const remove = async () => {
+    await run(() => removeOnboardingForm(form, link), "No se pudo eliminar la ficha.");
+    setRemoving(false);
+  };
+  const removeMessage = `Se elimina la ficha de ingreso de ${form.name}, con las fotos del carnet, y su cupo vuelve al link${supervisorName ? ` de ${supervisorName}` : ""}.`;
 
   const footer = pending ? (
     rejecting ? (
@@ -165,6 +176,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
             {supervisorName ? ` por el link de ${supervisorName}` : ""}
             {form.consentAt ? ` · aceptó el uso de sus datos ${whenOf(form.consentAt)}` : ""}
           </span>
+          <button type="button" onClick={() => setRemoving(true)} disabled={busy} className={`${smallBtnCls} ml-auto text-[var(--color-danger)]`}>
+            Eliminar
+          </button>
         </div>
 
         {form.status === "applied" && (
@@ -289,6 +303,28 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
           </div>
         </div>
       </div>
+
+      {removing && form.status === "applied" && (
+        <TypeToConfirm
+          word="eliminar"
+          title="Eliminar ficha de ingreso"
+          message={`${removeMessage} Ya está aplicada: su ficha de trabajador y su contrato quedan como están.`}
+          confirmLabel="Eliminar"
+          busy={busy}
+          onConfirm={remove}
+          onCancel={() => setRemoving(false)}
+        />
+      )}
+      <ConfirmDialog
+        open={removing && form.status !== "applied"}
+        title="Eliminar ficha de ingreso"
+        message={`${removeMessage} Si la persona la vuelve a enviar, llega como nueva.`}
+        confirmLabel="Eliminar"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setRemoving(false)}
+      />
     </Modal>
   );
 }

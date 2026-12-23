@@ -183,3 +183,13 @@ export function formCounts(forms) {
   return counts;
 }
 
+// Lo que dice la confirmación al eliminar una contratación: lo que se va con
+// ella.
+export function hiringRemovalMessage(linkCount, formCount) {
+  if (!linkCount && !formCount) return "No tiene links ni fichas. Se elimina.";
+  const parts = [];
+  if (linkCount) parts.push(linkCount === 1 ? "su link" : `sus ${linkCount} links`);
+  if (formCount) parts.push(`${formCount === 1 ? "su ficha" : `sus ${formCount} fichas`} de ingreso, con las fotos del carnet`);
+  const links = linkCount ? " Los links dejan de funcionar." : "";
+  return `Se elimina junto con ${parts.join(" y ")}.${links} No se puede deshacer.`;
+}

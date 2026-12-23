@@ -797,7 +797,7 @@ La solicitud de alta de alguien que pasó lista y no tiene ficha. En terreno el 
 | `resolvedBy`, `resolvedAt` | string, ts | |
 
 ### `hirings`
-Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app. La app la lee como lista sincronizada (`listHirings`, `services/hiringsService.js`); los links y las fichas de una contratación se leen al abrirla, con una consulta por `hiringId`, porque también los escribe la función.
+Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app. La app la lee como lista sincronizada (`listHirings`, `services/hiringsService.js`); los links y las fichas de una contratación se leen al abrirla, con una consulta por `hiringId`, porque también los escribe la función. Una contratación sin fichas aplicadas se elimina con sus links, sus fichas y las fotos del carnet.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
@@ -820,13 +820,13 @@ El link de una contratación que se le entrega a un supervisor para que su grupo
 | `hiringId` | ref→`hirings` | |
 | `supervisorName` | string | a quién se le entregó |
 | `maxUses` | number | los cupos: las personas esperadas más un margen |
-| `usedCount` | number | cuántas fichas distintas recibió; lo suma `onboardingForm` en la misma transacción que crea la ficha. Volver a enviar con el mismo RUT reemplaza la ficha pendiente y no gasta cupo |
+| `usedCount` | number | cuántas fichas tiene: lo suma `onboardingForm` en la misma transacción que crea la ficha, y lo resta TeRRa en el mismo lote que elimina una. Volver a enviar con el mismo RUT reemplaza la ficha pendiente y no gasta cupo. Un link con `usedCount` en 0 se puede eliminar |
 | `expiresOn` | string (YYYY-MM-DD) | recibe fichas hasta el final de ese día, hora de Chile |
 | `revoked` | bool | revocado, no recibe más fichas |
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `onboardingForms`
-La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función `onboardingForm` (`functions/onboarding.js`), que recibe el formulario público (el repo `fichaIngreso_HP`), sin sesión; se lee y se resuelve con perfil.
+La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función `onboardingForm` (`functions/onboarding.js`), que recibe el formulario público (el repo `fichaIngreso_HP`), sin sesión; se lee y se resuelve con perfil. TeRRa la elimina en cualquier estado, con sus fotos, y le devuelve el cupo a su link.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |

@@ -1,10 +1,13 @@
-import { collection, doc, serverTimestamp } from "firebase/firestore";
+import { collection, doc, increment, serverTimestamp } from "firebase/firestore";
 import { writeBatch } from "./readMeter";
 import { auth, db } from "../firebase";
+import { commitInChunks } from "./batchWrites";
+import { removeListItem } from "./cache";
 import { createAdditiveService, createService } from "./firestoreBase";
 import { createSyncedList } from "./syncedList";
 import { logAction } from "./logger";
 import { signerName } from "./signer";
+import { deleteFile } from "./storageFiles";
 import { listEmployments } from "./employmentsService";
 import { listWorkers, syncWorkers } from "./workersService";
 import { ONBOARDING_FORM_URL, newLinkToken } from "../utils/hirings";
@@ -38,12 +41,75 @@ export const listHirings = (opts) => hiringsList.list(opts);
 
 export const createHiring = (data) => hiringsService.create({ ...data, status: "open" }, { additive: true });
 export const updateHiring = (id, data) => hiringsService.update(id, data, { additive: true });
-export const removeHiring = (id) => hiringsService.remove(id, { additive: true });
 
 // Los links y las fichas los escribe también la función (el cupo usado, cada
 // ficha que llega), así que se leen al abrir la contratación, sin copia.
 export const listHiringLinks = (hiringId) => onboardingLinksService.list({ wheres: [["hiringId", "==", hiringId]] });
 export const listHiringForms = (hiringId) => onboardingFormsService.list({ wheres: [["hiringId", "==", hiringId]] });
+
+// Las rutas en Storage de las fotos del carnet de unas fichas.
+const photoPathsOf = (forms) => forms.flatMap((f) => Object.values(f.idPhotos || {}).filter(Boolean));
+
+const PHOTOS_AT_ONCE = 8;
+
+// Las fotos se borran antes que sus fichas: si algo falla a medias, eliminar
+// de nuevo termina el trabajo, porque una foto que ya no está no es error.
+async function removePhotos(paths) {
+  for (let i = 0; i < paths.length; i += PHOTOS_AT_ONCE) await Promise.all(paths.slice(i, i + PHOTOS_AT_ONCE).map((p) => deleteFile(p)));
+}
+
+// Elimina una contratación con sus links y sus fichas, y las fotos del carnet.
+// Una con fichas aplicadas no se elimina: se cierra. Lee los links y las fichas
+// al día, así entra lo que llegó después de abrirla, y borra la contratación al
+// final. Deja un solo registro de auditoría, con lo que se fue con ella.
+export async function removeHiring(hiring) {
+  const [links, forms] = await Promise.all([listHiringLinks(hiring.id), listHiringForms(hiring.id)]);
+  if (forms.some((f) => f.status === "applied")) throw new Error("Tiene fichas aplicadas: se puede cerrar, no eliminar.");
+  const photos = photoPathsOf(forms);
+  await removePhotos(photos);
+  await commitInChunks([
+    ...forms.map((f) => (batch) => batch.delete(doc(db, ONBOARDING_FORMS, f.id))),
+    ...links.map((l) => (batch) => batch.delete(doc(db, ONBOARDING_LINKS, l.id))),
+    (batch) => batch.delete(doc(db, HIRINGS, hiring.id)),
+  ]);
+  removeListItem(HIRINGS, hiring.id);
+  await logAction({
+    action: "delete",
+    entity: "hiring",
+    entityId: hiring.id,
+    before: hiring,
+    meta: { linkIds: links.map((l) => l.id), formIds: forms.map((f) => f.id), photos: photos.length },
+  });
+  return { links: links.length, forms: forms.length };
+}
+
+// Elimina un link que nunca recibió fichas. Uno que ya recibió se revoca, porque
+// cada ficha nombra su link.
+export async function removeOnboardingLink(id) {
+  const link = await onboardingLinksService.getById(id);
+  if (Number(link?.usedCount) > 0) throw new Error("Este link ya recibió fichas: se puede revocar, no eliminar.");
+  await onboardingLinksService.remove(id);
+}
+
+// Elimina una ficha de ingreso con sus fotos, en cualquier estado: la de una
+// aplicada no toca al trabajador ni a su contrato. Su cupo vuelve al link, que
+// cuenta las fichas que tiene (`usedCount`). El registro de auditoría guarda de
+// quién era y en qué estado estaba, sin sus datos.
+export async function removeOnboardingForm(form, link) {
+  await removePhotos(photoPathsOf([form]));
+  const batch = writeBatch(db);
+  batch.delete(doc(db, ONBOARDING_FORMS, form.id));
+  if (link && Number(link.usedCount) > 0) {
+    batch.update(doc(db, ONBOARDING_LINKS, link.id), { usedCount: increment(-1), updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.uid || null });
+  }
+  await batch.commit();
+  await logAction({
+    action: "delete",
+    entity: "onboardingForm",
+    entityId: form.id,
+    meta: { hiringId: form.hiringId, linkId: form.linkId || null, status: form.status, name: form.name, workerRut: form.rut },
+  });
+}
 
 // Las fichas por revisar de todas las contrataciones, para los avisos de la
 // pestaña. Cuesta una lectura por ficha pendiente.
