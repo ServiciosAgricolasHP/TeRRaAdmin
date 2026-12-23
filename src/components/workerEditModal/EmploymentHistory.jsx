@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import ConfirmDialog from "../ConfirmDialog";
 import EmploymentFormModal from "../EmploymentFormModal";
 import EndEmploymentsModal from "../EndEmploymentsModal";
-import FoldSection from "./FoldSection";
+import FoldSection from "../FoldSection";
 import { useEmployers } from "../../hooks/useEmployers";
 import { usePrincipals } from "../../hooks/usePrincipals";
 import { employmentsService, listWorkerEmployments } from "../../services/employmentsService";

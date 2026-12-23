@@ -11,7 +11,7 @@ import { findSimilarWorkers } from "../utils/similarity";
 import { hasChanges } from "../utils/formChanges";
 import { personalDataOf, personalDataPatch } from "../utils/workerPersonalData";
 import PersonalDataFields from "./workerEditModal/PersonalDataFields";
-import PaymentSection from "./workerEditModal/PaymentSection";
+import PaymentSection from "./PaymentSection";
 import EmploymentHistory from "./workerEditModal/EmploymentHistory";
 import WorkerShareModal from "./workerEditModal/WorkerShareModal";
 import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE, paymentFieldsOf, paymentOfForm } from "../utils/banks";

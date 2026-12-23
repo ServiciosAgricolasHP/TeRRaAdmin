@@ -1,7 +1,7 @@
-import TextField from "../TextField";
+import TextField from "./TextField";
 import FoldSection from "./FoldSection";
-import Select from "../Select";
-import { normalizeRut } from "../../utils/rutUtils";
+import Select from "./Select";
+import { normalizeRut } from "../utils/rutUtils";
 import {
   BANKS,
   ACCOUNT_TYPES,
@@ -14,7 +14,7 @@ import {
   rutWithoutDv,
   paysToOtherPerson,
   cleanAccountNumber,
-} from "../../utils/banks";
+} from "../utils/banks";
 
 // La forma de pago de la ficha: banco o efectivo, y la cuenta. Edita `form`
 // de la ficha con `setForm`. Se pliega, con la cuenta como resumen, y abre
