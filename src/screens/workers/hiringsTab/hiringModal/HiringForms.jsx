@@ -204,7 +204,7 @@ export default function HiringForms({ hiring, forms, links, workers, employments
           employments={employments}
           employerName={employerName}
           principalName={principalName}
-          supervisorName={supervisorOf[reviewing.linkId] || ""}
+          link={links.find((l) => l.id === reviewing.linkId) || null}
           onClose={() => setReviewId(null)}
           onDone={() => {
             setReviewId(null);

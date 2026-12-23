@@ -11,7 +11,7 @@ import {
   rejectOnboardingForm,
   reopenOnboardingForm,
 } from "../../src/services/hiringsService";
-import { planApply } from "../../src/utils/onboardingApply";
+import { applyItem, correctionDraftOf, correctionsOf, planApply } from "../../src/utils/onboardingApply";
 import { ANA, all, get, seedWorker, set } from "./helpers/seed";
 
 // Una contratación con su link y las fichas como las deja la función
@@ -119,6 +119,28 @@ describe("fichas de ingreso", () => {
     await applyOnboardingForms(items);
     expect(await all("employments")).toHaveLength(1);
     expect(await get("onboardingForms", "fAna")).toMatchObject({ status: "applied", workerId: ANA.id, employmentId: null });
+  });
+
+  it("aplica una ficha corregida: el trabajador recibe lo corregido y la ficha guarda lo que escribió la persona", async () => {
+    const { hiring } = await seed();
+    const ctx = await freshApplyContext();
+    const form = (await listHiringForms(hiring.id)).find((f) => f.id === "fNueva");
+    const draft = { ...correctionDraftOf(form), name: "Daniela Nueva Pruebas", bd_accountType: 1, bd_accountNumber: "00-55-66", bd_bankCode: "037" };
+    const { corrections, error } = correctionsOf(form, draft);
+    expect(error).toBe("");
+    const item = applyItem({ form, worker: null, hiring, employments: ctx.employments, corrections });
+    await applyOnboardingForms([item]);
+
+    expect(await get("worker", "22222222-2")).toMatchObject({ name: "Daniela Nueva Pruebas", bankDetails: ["22222222-2", "5566", 1, "037"] });
+    const saved = await get("onboardingForms", "fNueva");
+    expect(saved).toMatchObject({
+      status: "applied",
+      name: "DANIELA NUEVA PRUEBA",
+      bankDetails: ["22222222-2", "22222222", 3, "012"],
+      corrections: { name: "Daniela Nueva Pruebas", bank: { bankDetails: ["22222222-2", "5566", 1, "037"], paymentName: "" } },
+    });
+    const log = (await all("logs")).find((l) => l.action === "onboardingApply");
+    expect(log.meta.correctedFormIds).toEqual(["fNueva"]);
   });
 
   it("rechaza y vuelve a revisar una ficha", async () => {

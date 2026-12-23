@@ -1,4 +1,5 @@
-import { normalizeRut } from "./rutUtils";
+import { toProperName } from "./nameUtils";
+import { normalizeRut, validateRut } from "./rutUtils";
 
 // Bancos chilenos — código para nóminas.
 export const CASH_BANK_CODE = "EFE";
@@ -80,6 +81,47 @@ export function cleanAccountNumber(value) {
 // efectivo no hay cuenta y el número es un relleno, que queda tal cual.
 export function payableAccountNumber(number, bankCode) {
   return isCashBank(bankCode) ? String(number ?? "") : cleanAccountNumber(number);
+}
+
+// Los campos de la forma de pago de la ficha del trabajador (`PaymentSection`)
+// a partir de lo guardado. Sin cuenta, parte de la Cuenta RUT del trabajador.
+export function paymentFieldsOf(bankDetails, paymentName, rut) {
+  const bd = bankDetails || [];
+  return {
+    bd_paymentRut: bd[0] || rut,
+    paymentName: paymentName || "",
+    bd_accountNumber: bd[1] || rutWithoutDv(rut),
+    bd_accountType: bd[2] != null ? Number(bd[2]) : ACCOUNT_TYPE_RUT,
+    bd_bankCode: bd[3] || DEFAULT_BANK_CODE,
+  };
+}
+
+// Lo que se guarda de esos campos: `{ bankDetails, paymentName }`, o
+// `{ error }` con lo que falta. En efectivo no hay cuenta: el pago queda a
+// nombre del trabajador, sin titular, y el número de cuenta es un relleno. Una
+// Cuenta RUT es del Banco Estado, con el RUT de pago sin dígito verificador
+// como número.
+export function paymentOfForm(form, rut) {
+  const accType = Number(form.bd_accountType);
+  const isCash = isCashBank(form.bd_bankCode);
+  const payRut = isCash ? rut : normalizeRut(form.bd_paymentRut || rut);
+  if (!validateRut(payRut)) return { error: "RUT de pago inválido" };
+  const paymentName = isCash ? "" : toProperName(form.paymentName);
+  if (paysToOtherPerson(rut, payRut) && !paymentName) {
+    return { error: "El RUT de pago es de otra persona: ingresa el nombre del titular" };
+  }
+  let bankCode;
+  let accNumber;
+  if (isCash) {
+    bankCode = CASH_BANK_CODE;
+    accNumber = String(form.bd_accountNumber || "").trim() || rutWithoutDv(payRut);
+  } else {
+    accNumber = accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : cleanAccountNumber(form.bd_accountNumber);
+    if (!accNumber) return { error: "Número de cuenta requerido" };
+    bankCode = accType === ACCOUNT_TYPE_RUT ? DEFAULT_BANK_CODE : form.bd_bankCode;
+    if (!bankCode) return { error: "Selecciona el banco" };
+  }
+  return { bankDetails: [payRut, accNumber, accType, bankCode], paymentName };
 }
 
 // Una ficha que no cobra en efectivo y no tiene cuenta: le falta el banco o el

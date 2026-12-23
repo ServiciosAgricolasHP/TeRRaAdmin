@@ -11,18 +11,10 @@ import { findSimilarWorkers } from "../utils/similarity";
 import { hasChanges } from "../utils/formChanges";
 import { personalDataOf, personalDataPatch } from "../utils/workerPersonalData";
 import PersonalDataFields from "./workerEditModal/PersonalDataFields";
-import PaymentSection from "./workerEditModal/PaymentSection";
+import PaymentSection from "./PaymentSection";
 import EmploymentHistory from "./workerEditModal/EmploymentHistory";
 import WorkerShareModal from "./workerEditModal/WorkerShareModal";
-import {
-  ACCOUNT_TYPE_RUT,
-  DEFAULT_BANK_CODE,
-  CASH_BANK_CODE,
-  isCashBank,
-  rutWithoutDv,
-  paysToOtherPerson,
-  cleanAccountNumber,
-} from "../utils/banks";
+import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE, paymentFieldsOf, paymentOfForm } from "../utils/banks";
 import { attempt } from "../utils/attempt";
 import { useValuesChanged } from "../hooks/useValuesChanged";
 import { useReadSection } from "../hooks/useReadSection";
@@ -68,7 +60,6 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
         ...personalDataOf(null),
       };
     } else {
-      const bd = worker?.bankDetails || [];
       // Muestra el rut actual (campo `rut`), no el id, que es el rut con que
       // se creó el trabajador y no cambia. Sin campo `rut`, usa el id.
       const rut = worker?.rut || worker?.id || "";
@@ -78,11 +69,7 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
         email: worker?.email || "",
         groupLeader: worker?.groupLeader?.[0] || "",
         groupLeaderHistory: worker?.groupLeader || [],
-        bd_paymentRut: bd[0] || rut,
-        paymentName: worker?.paymentName || "",
-        bd_accountNumber: bd[1] || rutWithoutDv(rut),
-        bd_accountType: bd[2] != null ? Number(bd[2]) : ACCOUNT_TYPE_RUT,
-        bd_bankCode: bd[3] || DEFAULT_BANK_CODE,
+        ...paymentFieldsOf(worker?.bankDetails, worker?.paymentName, rut),
         ...personalDataOf(worker),
       };
     }
@@ -121,8 +108,6 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
 
   if (!form) return <Modal open={open} onClose={onClose} title="..." />;
 
-  const accType = Number(form.bd_accountType);
-  const isCash = isCashBank(form.bd_bankCode);
   const qrCodes = (worker?.idQr || []).map((c) => String(c || "").trim()).filter(Boolean);
 
   const submit = async (e) => {
@@ -154,27 +139,9 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
       }
     }
 
-    // En efectivo no hay cuenta: el pago queda a nombre del trabajador, sin
-    // titular.
-    const payRut = isCash ? rut : normalizeRut(form.bd_paymentRut || rut);
-    if (!validateRut(payRut)) return setError("RUT de pago inválido");
-    const paymentName = isCash ? "" : toProperName(form.paymentName);
-    if (paysToOtherPerson(rut, payRut) && !paymentName) {
-      return setError("El RUT de pago es de otra persona: ingresa el nombre del titular");
-    }
-
-    // Efectivo: se guarda con bankCode "EFE" sin validar cuenta ni banco; el
-    // número de cuenta queda de relleno.
-    let bankCode, accNumber;
-    if (isCash) {
-      bankCode = CASH_BANK_CODE;
-      accNumber = String(form.bd_accountNumber || "").trim() || rutWithoutDv(payRut);
-    } else {
-      accNumber = accType === ACCOUNT_TYPE_RUT ? rutWithoutDv(payRut) : cleanAccountNumber(form.bd_accountNumber);
-      if (!accNumber) return setError("Número de cuenta requerido");
-      bankCode = accType === ACCOUNT_TYPE_RUT ? DEFAULT_BANK_CODE : form.bd_bankCode;
-      if (!bankCode) return setError("Selecciona el banco");
-    }
+    const payment = paymentOfForm(form, rut);
+    if (payment.error) return setError(payment.error);
+    const { bankDetails, paymentName } = payment;
 
     const newLeader = normalizeLeader(form.groupLeader);
     const prevLeaders = form.groupLeaderHistory || [];
@@ -188,7 +155,6 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
     if (leaderChanged) groupLeader = [newLeader, ...prevLeaders];
     else if (!newLeader && prevLeaders.length === 0) groupLeader = [];
 
-    const bankDetails = [payRut, accNumber, accType, bankCode];
     const email = form.email.trim();
     const personalData = personalDataPatch(form);
 

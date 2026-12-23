@@ -797,7 +797,7 @@ La solicitud de alta de alguien que pasó lista y no tiene ficha. En terreno el 
 | `resolvedBy`, `resolvedAt` | string, ts | |
 
 ### `hirings`
-Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app. La app la lee como lista sincronizada (`listHirings`, `services/hiringsService.js`); los links y las fichas de una contratación se leen al abrirla, con una consulta por `hiringId`, porque también los escribe la función.
+Una contratación: un grupo que entra a trabajar con una de nuestras empresas para una contraparte. Guarda lo del contrato que es igual para todo el grupo; lo de cada persona llega por su ficha de ingreso (`onboardingForms`). Se lee y se escribe con perfil, como el resto de la app. La app la lee como lista sincronizada (`listHirings`, `services/hiringsService.js`); los links y las fichas de una contratación se leen al abrirla, con una consulta por `hiringId`, porque también los escribe la función. Una contratación sin fichas aplicadas se elimina con sus links, sus fichas y las fotos del carnet.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
@@ -820,13 +820,13 @@ El link de una contratación que se le entrega a un supervisor para que su grupo
 | `hiringId` | ref→`hirings` | |
 | `supervisorName` | string | a quién se le entregó |
 | `maxUses` | number | los cupos: las personas esperadas más un margen |
-| `usedCount` | number | cuántas fichas distintas recibió; lo suma `onboardingForm` en la misma transacción que crea la ficha. Volver a enviar con el mismo RUT reemplaza la ficha pendiente y no gasta cupo |
+| `usedCount` | number | cuántas fichas tiene: lo suma `onboardingForm` en la misma transacción que crea la ficha, y lo resta TeRRa en el mismo lote que elimina una. Volver a enviar con el mismo RUT reemplaza la ficha pendiente y no gasta cupo. Un link con `usedCount` en 0 se puede eliminar |
 | `expiresOn` | string (YYYY-MM-DD) | recibe fichas hasta el final de ese día, hora de Chile |
 | `revoked` | bool | revocado, no recibe más fichas |
 | `createdAt/By`, `updatedAt/By` | ts, string | |
 
 ### `onboardingForms`
-La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función `onboardingForm` (`functions/onboarding.js`), que recibe el formulario público (el repo `fichaIngreso_HP`), sin sesión; se lee y se resuelve con perfil.
+La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la constancia de lo que declaró y **no toca `worker` ni `employments`**: la oficina la revisa y la aplica a la ficha desde TeRRa. La escribe la función `onboardingForm` (`functions/onboarding.js`), que recibe el formulario público (el repo `fichaIngreso_HP`), sin sesión; se lee y se resuelve con perfil. TeRRa la elimina en cualquier estado, con sus fotos, y le devuelve el cupo a su link.
 | Campo | Tipo | Notas |
 |---|---|---|
 | `id` (docId) | string | autoId |
@@ -834,7 +834,7 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `rut` | string | normalizado. Con el mismo link y el mismo RUT, una ficha nueva reemplaza a la anterior |
 | `name`, `sex`, `nationality`, `birthDate`, `maritalStatus`, `address`, `commune`, `email`, `phone`, `pensionFund`, `healthInsurance` | | con los mismos nombres y valores que en `worker` |
 | `bankDetails`, `paymentName` | | como en `worker` |
-| `idPhotos` | `{ front, back }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y `…/back`). Las guarda la función después de la ficha; una corrección sin fotos conserva las anteriores. Desde el navegador las ve y las borra solo una cuenta con acceso (`storage.rules`) |
+| `idPhotos` | `{ front?, back? }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y `…/back`). Son opcionales: una ficha puede llegar sin fotos (`{}`) o con una. Las guarda la función después de la ficha; una corrección sin fotos conserva las anteriores. Desde el navegador las ve y las borra solo una cuenta con acceso (`storage.rules`) |
 | `consentAt` | ts | cuándo aceptó el uso de sus datos, en el último envío |
 | `editKeyHash` | string | el SHA-256 de la clave que devolvió el último envío. Con ella el teléfono corrige su ficha mientras está pendiente; cada envío la cambia |
 | `status` | `"pending"` \| `"applied"` \| `"rejected"` | nace en `pending` |
@@ -844,6 +844,7 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `updatedBy` | string? | el uid de la última escritura de TeRRa (aplicarla, rechazarla o volver a revisarla); la función no lo escribe |
 | `resolvedBy`, `resolvedByName`, `resolvedAt` | string, string, ts | quién la aplicó o la rechazó (el uid y el nombre con que firma, `signerName`) y cuándo. Volver a revisar una rechazada los deja en `null` |
 | `rejectReason` | string? | el motivo del rechazo, opcional |
+| `corrections` | map? | lo que corrigió la oficina al aplicarla, solo los campos que cambió: `{ campo: valor }` con los nombres y valores de `worker` (`name`, `email`, los datos personales) y la forma de pago como `bank: { bankDetails, paymentName }`. Los campos de arriba quedan como los escribió la persona; el trabajador recibe lo corregido. Sin correcciones no se escribe |
 
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.

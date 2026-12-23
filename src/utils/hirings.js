@@ -170,7 +170,7 @@ export function linkMessage({ url, employerName, principalName, startDate, expir
   const where = principalName ? ` en ${principalName}` : "";
   return [
     `Ficha de ingreso para trabajar con ${employerName}${where}, desde el ${dmyOf(startDate)}.`,
-    "Llénala desde tu teléfono, con tu carnet a mano para sacarle foto por los dos lados:",
+    "Llénala desde tu teléfono. Si puedes, ten tu carnet a mano para sacarle foto por los dos lados:",
     url,
     `El link sirve hasta el ${dmyOf(expiresOn)}.`,
   ].join("\n");
@@ -181,4 +181,15 @@ export function formCounts(forms) {
   const counts = { pending: 0, applied: 0, rejected: 0 };
   for (const f of forms || []) if (counts[f.status] !== undefined) counts[f.status] += 1;
   return counts;
+}
+
+// Lo que dice la confirmación al eliminar una contratación: lo que se va con
+// ella.
+export function hiringRemovalMessage(linkCount, formCount) {
+  if (!linkCount && !formCount) return "No tiene links ni fichas. Se elimina.";
+  const parts = [];
+  if (linkCount) parts.push(linkCount === 1 ? "su link" : `sus ${linkCount} links`);
+  if (formCount) parts.push(`${formCount === 1 ? "su ficha" : `sus ${formCount} fichas`} de ingreso, con las fotos del carnet`);
+  const links = linkCount ? " Los links dejan de funcionar." : "";
+  return `Se elimina junto con ${parts.join(" y ")}.${links} No se puede deshacer.`;
 }

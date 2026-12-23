@@ -6,6 +6,7 @@ import {
   hiringDraft,
   hiringError,
   hiringPatch,
+  hiringRemovalMessage,
   latestHiring,
   linkDraft,
   linkError,
@@ -179,7 +180,7 @@ describe("linkMessage", () => {
     ).toBe(
       [
         "Ficha de ingreso para trabajar con Empresa Demo en Fundo Prueba, desde el 05-01-2027.",
-        "Llénala desde tu teléfono, con tu carnet a mano para sacarle foto por los dos lados:",
+        "Llénala desde tu teléfono. Si puedes, ten tu carnet a mano para sacarle foto por los dos lados:",
         "https://x/?link=abc",
         "El link sirve hasta el 12-01-2027.",
       ].join("\n"),
@@ -190,5 +191,19 @@ describe("linkMessage", () => {
 describe("formCounts", () => {
   it("cuenta las fichas por estado", () => {
     expect(formCounts([{ status: "pending" }, { status: "applied" }, { status: "pending" }, { status: "otro" }])).toEqual({ pending: 2, applied: 1, rejected: 0 });
+  });
+});
+
+describe("hiringRemovalMessage", () => {
+  it("sin links ni fichas, se elimina sola", () => {
+    expect(hiringRemovalMessage(0, 0)).toBe("No tiene links ni fichas. Se elimina.");
+  });
+
+  it("dice cuántos links y fichas se van con ella", () => {
+    expect(hiringRemovalMessage(1, 0)).toBe("Se elimina junto con su link. Los links dejan de funcionar. No se puede deshacer.");
+    expect(hiringRemovalMessage(2, 1)).toBe(
+      "Se elimina junto con sus 2 links y su ficha de ingreso, con las fotos del carnet. Los links dejan de funcionar. No se puede deshacer.",
+    );
+    expect(hiringRemovalMessage(1, 3)).toMatch(/^Se elimina junto con su link y sus 3 fichas de ingreso/);
   });
 });

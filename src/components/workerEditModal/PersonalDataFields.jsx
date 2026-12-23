@@ -1,4 +1,4 @@
-import FoldSection from "./FoldSection";
+import FoldSection from "../FoldSection";
 import {
   PERSONAL_DATA_FIELDS,
   SEXES,

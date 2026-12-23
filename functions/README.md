@@ -82,9 +82,9 @@ Y dos funciones HTTP públicas:
   desde el link de una contratación, sin cuenta. Con un GET muestra de un link
   solo su contratación (la empresa, la contraparte, la labor, el día de
   entrada y si quedan cupos); con un POST guarda la ficha en `onboardingForms`
-  y las dos fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y
-  `…/back`), que desde el navegador solo ve una cuenta con acceso
-  (`storage.rules`). Valida cada campo con las reglas de la ficha de TeRRa.
+  y las fotos del carnet, si las trae (son opcionales), en Cloud Storage
+  (`onboardingForms/{id}/front` y `…/back`), que desde el navegador solo ve
+  una cuenta con acceso (`storage.rules`). Valida cada campo con las reglas de la ficha de TeRRa.
   Una ficha nueva gasta un cupo del link; el mismo RUT por el mismo link
   reemplaza la pendiente sin gastarlo, y la clave que devuelve cada envío
   (guardada solo en hash) deja corregirla aunque cambie el RUT. No toca

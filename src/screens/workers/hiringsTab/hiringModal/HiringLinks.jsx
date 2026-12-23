@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { useToast } from "../../../../contexts/ToastContext";
-import { onboardingFormUrl, updateOnboardingLink } from "../../../../services/hiringsService";
+import { onboardingFormUrl, removeOnboardingLink, updateOnboardingLink } from "../../../../services/hiringsService";
 import { attempt } from "../../../../utils/attempt";
 import { dmyOf } from "../../../../utils/dates";
 import { errorText } from "../../../../utils/errorText";
@@ -15,13 +15,15 @@ const btnCls =
 // Los links de la contratación: a quién se le entregó cada uno, cuántas
 // fichas recibió de sus cupos y hasta cuándo. El mensaje con el link se copia
 // o se abre en WhatsApp para mandárselo al supervisor. Un link se revoca si se
-// filtró; sus fichas siguen.
-export default function HiringLinks({ hiring, links, employerName, principalName, today, onChanged }) {
+// filtró; sus fichas siguen. Uno que nunca recibió fichas se puede eliminar.
+export default function HiringLinks({ hiring, links, forms, employerName, principalName, today, onChanged }) {
   const toast = useToast();
   const [editing, setEditing] = useState(null);
   const [revoking, setRevoking] = useState(null);
+  const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
   const closed = hiring.status === "closed";
+  const withForms = new Set(forms.map((f) => f.linkId));
 
   const messageOf = (link) =>
     linkMessage({ url: linkUrl(link.id, onboardingFormUrl), employerName, principalName, startDate: hiring.startDate, expiresOn: link.expiresOn });
@@ -40,6 +42,17 @@ export default function HiringLinks({ hiring, links, employerName, principalName
     if (error) return toast.error(errorText(error, "No se pudo revocar el link."));
     setRevoking(null);
     toast.success("Link revocado");
+    onChanged();
+  };
+
+  const remove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    const { error } = await attempt(() => removeOnboardingLink(removing.id));
+    setBusy(false);
+    setRemoving(null);
+    if (error) return toast.error(errorText(error, "No se pudo eliminar el link."));
+    toast.success("Link eliminado");
     onChanged();
   };
 
@@ -67,6 +80,8 @@ export default function HiringLinks({ hiring, links, employerName, principalName
             const state = linkState(link, hiring, today);
             const url = linkUrl(link.id, onboardingFormUrl);
             const live = state === "active" || state === "full";
+            const usable = !link.revoked && !closed;
+            const removable = !(Number(link.usedCount) > 0) && !withForms.has(link.id);
             return (
               <li key={link.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -79,9 +94,9 @@ export default function HiringLinks({ hiring, links, employerName, principalName
                 <div className="mt-1 truncate font-mono text-xs text-[var(--color-muted)]" title={url}>
                   {url}
                 </div>
-                {!link.revoked && !closed && (
+                {(usable || removable) && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {live && (
+                    {usable && live && (
                       <>
                         <button type="button" onClick={() => copy(link)} className={btnCls}>
                           📋 Copiar mensaje
@@ -91,12 +106,21 @@ export default function HiringLinks({ hiring, links, employerName, principalName
                         </a>
                       </>
                     )}
-                    <button type="button" onClick={() => setEditing(link)} className={btnCls}>
-                      ✎ Cupos y vencimiento
-                    </button>
-                    <button type="button" onClick={() => setRevoking(link)} className={`${btnCls} text-[var(--color-danger)]`}>
-                      Revocar
-                    </button>
+                    {usable && (
+                      <>
+                        <button type="button" onClick={() => setEditing(link)} className={btnCls}>
+                          ✎ Cupos y vencimiento
+                        </button>
+                        <button type="button" onClick={() => setRevoking(link)} className={`${btnCls} text-[var(--color-danger)]`}>
+                          Revocar
+                        </button>
+                      </>
+                    )}
+                    {removable && (
+                      <button type="button" onClick={() => setRemoving(link)} className={`${btnCls} text-[var(--color-danger)]`}>
+                        Eliminar
+                      </button>
+                    )}
                   </div>
                 )}
               </li>
@@ -128,6 +152,16 @@ export default function HiringLinks({ hiring, links, employerName, principalName
         busy={busy}
         onConfirm={revoke}
         onCancel={() => setRevoking(null)}
+      />
+      <ConfirmDialog
+        open={!!removing}
+        title="Eliminar link"
+        message={`El link de ${removing?.supervisorName || ""} no recibió fichas. Se elimina y deja de funcionar.`}
+        confirmLabel="Eliminar"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setRemoving(null)}
       />
     </section>
   );

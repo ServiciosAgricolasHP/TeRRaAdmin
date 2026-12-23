@@ -1,19 +1,23 @@
 import { useState } from "react";
+import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { CopyRut } from "../../../../components/CopyRut";
-import Modal from "../../../../components/Modal";
+import Modal, { ModalCloseButton } from "../../../../components/Modal";
+import { TypeToConfirm } from "../../../../components/TypeToConfirm";
 import { useFileUrl } from "../../../../hooks/useFileUrl";
-import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
+import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, removeOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
 import { findWorkerByRut } from "../../../../services/workersService";
 import { attempt } from "../../../../utils/attempt";
 import { dmyOf } from "../../../../utils/dates";
 import { employmentError } from "../../../../utils/employment";
 import { errorText } from "../../../../utils/errorText";
 import { FORM_STATUSES } from "../../../../utils/hirings";
-import { applyItem, applyRows, defaultTakes, hiringEmploymentOf } from "../../../../utils/onboardingApply";
+import { applyItem, applyRows, correctionDraftOf, correctionsOf, defaultTakes, hiringEmploymentOf } from "../../../../utils/onboardingApply";
 import { millisOf } from "../../../../utils/syncedList";
 import StatusChip from "../StatusChip";
+import CorrectionFields from "./formReviewModal/CorrectionFields";
 
 const btnCls = "min-h-9 rounded-md border border-[var(--color-border)] px-4 py-2 text-sm hover:bg-[var(--color-surface-2)] disabled:opacity-50";
+const smallBtnCls = "min-h-8 rounded-md border border-[var(--color-border)] px-3 py-1 text-xs hover:bg-[var(--color-surface-2)] disabled:opacity-50";
 
 const whenOf = (ts) => {
   const ms = millisOf(ts);
@@ -43,22 +47,41 @@ function IdPhoto({ path, label }) {
 }
 
 // Una ficha de ingreso: lo que escribió la persona, las fotos de su carnet y,
-// si ya tiene ficha en TeRRa, la comparación campo por campo. "Aplicar a la
-// ficha" crea al trabajador o le escribe los campos elegidos, y crea su
-// contrato si no se cruza con otro período. Una rechazada se puede volver a
-// revisar.
-export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, supervisorName, onClose, onDone }) {
-  const rows = applyRows(form, worker);
+// si ya tiene ficha en TeRRa, la comparación campo por campo. Antes de
+// aplicarla, "✎ Corregir" deja arreglar lo que la persona escribió mal: lo
+// corregido se marca y se toma. "Aplicar a la ficha" crea al trabajador o le
+// escribe los campos elegidos, con las correcciones, y crea su contrato si no
+// se cruza con otro período. Una rechazada se puede volver a revisar. En
+// cualquier estado se puede eliminar, con sus fotos; su cupo vuelve al link
+// (`link`, el que la trajo).
+export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, link, onClose, onDone }) {
+  const pending = form.status === "pending";
+  const supervisorName = link?.supervisorName || "";
+  const [draft, setDraft] = useState(() => correctionDraftOf(form));
+  const [editing, setEditing] = useState(false);
+  const { corrections, error: paymentError } = correctionsOf(form, draft);
+  const fixes = Object.keys(corrections).length ? corrections : null;
+  const rows = applyRows(form, worker, pending ? fixes : form.corrections);
   const [takes, setTakes] = useState(() => new Set(defaultTakes(rows)));
   const target = worker || { id: form.rut, rut: form.rut, name: form.name };
   const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
   const [withEmployment, setWithEmployment] = useState(!employmentProblem);
   const [rejecting, setRejecting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pending = form.status === "pending";
   const status = FORM_STATUSES[form.status] || FORM_STATUSES.pending;
+
+  // Corregir un dato lo toma.
+  const edit = (key, update) => {
+    setDraft(update);
+    if (worker) setTakes((prev) => new Set(prev).add(key));
+  };
+  const undoCorrections = () => {
+    setDraft(correctionDraftOf(form));
+    setEditing(false);
+  };
 
   const toggle = (key) =>
     setTakes((prev) => {
@@ -79,20 +102,32 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
 
   // Con las listas al día: si la persona tiene ficha recién creada en otro
   // equipo, se vuelve a revisar antes de escribir.
-  const apply = () =>
-    run(async () => {
+  const apply = () => {
+    if (paymentError) {
+      setEditing(true);
+      setError(`Revisa la forma de pago: ${paymentError}`);
+      return;
+    }
+    const chosen = [...takes].filter((key) => rows.find((r) => r.key === key)?.choosable);
+    return run(async () => {
       const ctx = await freshApplyContext();
       const current = ctx.workerOf(form.rut) || (await findWorkerByRut(form.rut));
       if (!worker && current) {
         throw new Error("Esta persona ya tiene ficha en TeRRa: se creó recién en otro equipo. Cierra y vuelve a abrir la ficha de ingreso para compararla.");
       }
-      const item = applyItem({ form, worker: current, takes: [...takes], hiring, employments: ctx.employments, withEmployment });
+      const item = applyItem({ form, worker: current, takes: chosen, hiring, employments: ctx.employments, withEmployment, corrections: fixes });
       if (withEmployment && !item.employment) throw new Error(`No se puede crear el contrato: ${item.employmentSkip}`);
       await applyOnboardingForms([item]);
     }, "No se pudo aplicar la ficha.");
+  };
 
   const reject = () => run(() => rejectOnboardingForm(form.id, reason), "No se pudo rechazar la ficha.");
   const reopen = () => run(() => reopenOnboardingForm(form.id), "No se pudo volver a revisar la ficha.");
+  const remove = async () => {
+    await run(() => removeOnboardingForm(form, link), "No se pudo eliminar la ficha.");
+    setRemoving(false);
+  };
+  const removeMessage = `Se elimina la ficha de ingreso de ${form.name}, con las fotos del carnet, y su cupo vuelve al link${supervisorName ? ` de ${supervisorName}` : ""}.`;
 
   const footer = pending ? (
     rejecting ? (
@@ -109,9 +144,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
         <button type="button" onClick={() => setRejecting(true)} disabled={busy} className={`${btnCls} sm:mr-auto`}>
           Rechazar
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className={btnCls}>
+        <ModalCloseButton onClick={onClose} className={btnCls}>
           Cerrar
-        </button>
+        </ModalCloseButton>
         <button type="button" onClick={apply} disabled={busy} className="min-h-9 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-accent-fg)] disabled:opacity-60">
           {busy ? "Aplicando…" : worker ? "Aplicar a la ficha" : "Crear la ficha"}
         </button>
@@ -131,7 +166,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   );
 
   return (
-    <Modal open onClose={onClose} title={form.name} size="xl" busy={busy} section="Ficha de ingreso" footer={footer}>
+    <Modal open onClose={onClose} title={form.name} size="xl" dirty={!!fixes && !busy} busy={busy} section="Ficha de ingreso" footer={footer}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <CopyRut rut={form.rut} className="font-medium" />
@@ -141,6 +176,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
             {supervisorName ? ` por el link de ${supervisorName}` : ""}
             {form.consentAt ? ` · aceptó el uso de sus datos ${whenOf(form.consentAt)}` : ""}
           </span>
+          <button type="button" onClick={() => setRemoving(true)} disabled={busy} className={`${smallBtnCls} ml-auto text-[var(--color-danger)]`}>
+            Eliminar
+          </button>
         </div>
 
         {form.status === "applied" && (
@@ -159,55 +197,74 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
         )}
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+          <div className="grid grid-cols-2 content-start gap-2 md:grid-cols-1">
             <IdPhoto path={form.idPhotos?.front} label="Carnet, frente" />
             <IdPhoto path={form.idPhotos?.back} label="Carnet, reverso" />
           </div>
 
           <div className="min-w-0 space-y-2">
             {pending && (
-              <p className="text-sm">
-                {worker ? (
-                  <>
-                    Ya tiene ficha en TeRRa: <span className="font-medium">{worker.name}</span>. Marca lo que se reemplaza.
-                  </>
-                ) : (
-                  "No tiene ficha en TeRRa: se crea con estos datos."
-                )}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm">
+                  {worker ? (
+                    <>
+                      Ya tiene ficha en TeRRa: <span className="font-medium">{worker.name}</span>. Marca lo que se reemplaza.
+                    </>
+                  ) : (
+                    "No tiene ficha en TeRRa: se crea con estos datos."
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {fixes && (
+                    <button type="button" onClick={undoCorrections} disabled={busy} className={smallBtnCls}>
+                      ↺ Deshacer correcciones
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setEditing(!editing)} disabled={busy} className={smallBtnCls}>
+                    {editing ? "Ver comparación" : "✎ Corregir"}
+                  </button>
+                </div>
+              </div>
             )}
-            <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
-              <table className="w-full text-sm">
-                <thead className="bg-[var(--color-surface-2)] text-left text-xs text-[var(--color-muted)]">
-                  <tr>
-                    <th className="px-3 py-2">Dato</th>
-                    {worker && <th className="px-3 py-2">En TeRRa</th>}
-                    <th className="px-3 py-2">En la ficha de ingreso</th>
-                    {worker && pending && <th className="px-3 py-2 text-center">Usar</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.key} className="border-t border-[var(--color-border)] align-top">
-                      <td className="whitespace-nowrap px-3 py-1.5 text-[var(--color-muted)]">{r.label}</td>
-                      {worker && <td className="break-words px-3 py-1.5">{r.current || <span className="text-[var(--color-muted)]">—</span>}</td>}
-                      <td className={`break-words px-3 py-1.5 ${worker && r.choosable && takes.has(r.key) ? "font-medium text-[var(--color-accent)]" : ""}`}>
-                        {r.incoming || <span className="text-[var(--color-muted)]">{["pensionFund", "healthInsurance"].includes(r.key) ? "No sabe" : "—"}</span>}
-                      </td>
-                      {worker && pending && (
-                        <td className="px-3 py-1.5 text-center">
-                          {r.choosable ? (
-                            <input type="checkbox" checked={takes.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Usar ${r.label} de la ficha de ingreso`} className="h-4 w-4" />
-                          ) : r.same ? (
-                            <span className="text-xs text-[var(--color-muted)]">igual</span>
-                          ) : null}
-                        </td>
-                      )}
+            {pending && editing ? (
+              <CorrectionFields rows={rows} draft={draft} onEdit={edit} worker={worker} takes={takes} onTake={toggle} paymentError={paymentError} />
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
+                <table className="w-full text-sm">
+                  <thead className="bg-[var(--color-surface-2)] text-left text-xs text-[var(--color-muted)]">
+                    <tr>
+                      <th className="px-3 py-2">Dato</th>
+                      {worker && <th className="px-3 py-2">En TeRRa</th>}
+                      <th className="px-3 py-2">En la ficha de ingreso</th>
+                      {worker && pending && <th className="px-3 py-2 text-center">Usar</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.key} className="border-t border-[var(--color-border)] align-top">
+                        <td className="whitespace-nowrap px-3 py-1.5 text-[var(--color-muted)]">{r.label}</td>
+                        {worker && <td className="break-words px-3 py-1.5">{r.current || <span className="text-[var(--color-muted)]">—</span>}</td>}
+                        <td className={`break-words px-3 py-1.5 ${worker && r.choosable && takes.has(r.key) ? "font-medium text-[var(--color-accent)]" : ""}`}>
+                          {r.incoming || <span className="text-[var(--color-muted)]">{["pensionFund", "healthInsurance"].includes(r.key) ? "No sabe" : "—"}</span>}
+                          {r.corrected && (
+                            <span className="block text-xs font-normal text-[var(--color-warning)]">Corregido · escribió: {r.original || "—"}</span>
+                          )}
+                        </td>
+                        {worker && pending && (
+                          <td className="px-3 py-1.5 text-center">
+                            {r.choosable ? (
+                              <input type="checkbox" checked={takes.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Usar ${r.label} de la ficha de ingreso`} className="h-4 w-4" />
+                            ) : r.same ? (
+                              <span className="text-xs text-[var(--color-muted)]">igual</span>
+                            ) : null}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {pending && (
               <label className={`flex items-start gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm ${employmentProblem ? "opacity-70" : ""}`}>
@@ -246,6 +303,28 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
           </div>
         </div>
       </div>
+
+      {removing && form.status === "applied" && (
+        <TypeToConfirm
+          word="eliminar"
+          title="Eliminar ficha de ingreso"
+          message={`${removeMessage} Ya está aplicada: su ficha de trabajador y su contrato quedan como están.`}
+          confirmLabel="Eliminar"
+          busy={busy}
+          onConfirm={remove}
+          onCancel={() => setRemoving(false)}
+        />
+      )}
+      <ConfirmDialog
+        open={removing && form.status !== "applied"}
+        title="Eliminar ficha de ingreso"
+        message={`${removeMessage} Si la persona la vuelve a enviar, llega como nueva.`}
+        confirmLabel="Eliminar"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setRemoving(false)}
+      />
     </Modal>
   );
 }
