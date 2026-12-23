@@ -179,7 +179,7 @@ describe("linkMessage", () => {
     ).toBe(
       [
         "Ficha de ingreso para trabajar con Empresa Demo en Fundo Prueba, desde el 05-01-2027.",
-        "Llénala desde tu teléfono, con tu carnet a mano para sacarle foto por los dos lados:",
+        "Llénala desde tu teléfono. Si puedes, ten tu carnet a mano para sacarle foto por los dos lados:",
         "https://x/?link=abc",
         "El link sirve hasta el 12-01-2027.",
       ].join("\n"),
@@ -192,3 +192,4 @@ describe("formCounts", () => {
     expect(formCounts([{ status: "pending" }, { status: "applied" }, { status: "pending" }, { status: "otro" }])).toEqual({ pending: 2, applied: 1, rejected: 0 });
   });
 });
+

@@ -30,8 +30,9 @@
 //
 // `form` trae los datos personales con los nombres de `worker` y el banco en
 // `form.bank` ({ code, type, number, paymentRut, holderName }), con las mismas
-// reglas de la ficha de TeRRa. Las fotos van como data URL (JPEG, PNG o WebP);
-// una ficha nueva las necesita las dos, y una corrección puede no traerlas.
+// reglas de la ficha de TeRRa. Las fotos van como data URL (JPEG, PNG o WebP)
+// y son opcionales: una ficha puede llegar sin fotos, con una o con las dos, y
+// una corrección sin fotos conserva las que ya tenía.
 
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -316,7 +317,6 @@ export function createOnboardingForm(db, bucketOf) {
       }
       if (target && target.data()?.status !== "pending") return { status: 409, body: { error: "resolved" } };
       if (!target && (Number(link.usedCount) || 0) >= (Number(link.maxUses) || 0)) return { status: 409, body: { error: "full" } };
-      if (!target && PHOTO_SIDES.some((side) => !sub.photos[side])) return { status: 400, body: { error: "invalid", field: "photos" } };
 
       const editKey = randomBytes(24).toString("base64url");
       const now = FieldValue.serverTimestamp();

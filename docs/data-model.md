@@ -834,7 +834,7 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `rut` | string | normalizado. Con el mismo link y el mismo RUT, una ficha nueva reemplaza a la anterior |
 | `name`, `sex`, `nationality`, `birthDate`, `maritalStatus`, `address`, `commune`, `email`, `phone`, `pensionFund`, `healthInsurance` | | con los mismos nombres y valores que en `worker` |
 | `bankDetails`, `paymentName` | | como en `worker` |
-| `idPhotos` | `{ front, back }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y `…/back`). Las guarda la función después de la ficha; una corrección sin fotos conserva las anteriores. Desde el navegador las ve y las borra solo una cuenta con acceso (`storage.rules`) |
+| `idPhotos` | `{ front?, back? }` | las rutas de las fotos del carnet en Cloud Storage (`onboardingForms/{id}/front` y `…/back`). Son opcionales: una ficha puede llegar sin fotos (`{}`) o con una. Las guarda la función después de la ficha; una corrección sin fotos conserva las anteriores. Desde el navegador las ve y las borra solo una cuenta con acceso (`storage.rules`) |
 | `consentAt` | ts | cuándo aceptó el uso de sus datos, en el último envío |
 | `editKeyHash` | string | el SHA-256 de la clave que devolvió el último envío. Con ella el teléfono corrige su ficha mientras está pendiente; cada envío la cambia |
 | `status` | `"pending"` \| `"applied"` \| `"rejected"` | nace en `pending` |

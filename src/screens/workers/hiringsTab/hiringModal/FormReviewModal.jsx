@@ -183,7 +183,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
         )}
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+          <div className="grid grid-cols-2 content-start gap-2 md:grid-cols-1">
             <IdPhoto path={form.idPhotos?.front} label="Carnet, frente" />
             <IdPhoto path={form.idPhotos?.back} label="Carnet, reverso" />
           </div>
