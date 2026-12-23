@@ -1,5 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { UNKNOWN_VALUE, applyItem, applyRows, bankText, defaultTakes, incomingOf, newWorkerOf, planApply, workerPatch } from "./onboardingApply";
+import {
+  UNKNOWN_VALUE,
+  applyItem,
+  applyRows,
+  bankText,
+  correctionDraftOf,
+  correctionsOf,
+  defaultTakes,
+  incomingOf,
+  newWorkerOf,
+  planApply,
+  workerPatch,
+} from "./onboardingApply";
 
 // Datos inventados.
 const FORM = {
@@ -88,12 +100,11 @@ describe("applyRows", () => {
 });
 
 describe("workerPatch y newWorkerOf", () => {
-  it("escribe solo lo elegido, con la forma de pago entera", () => {
+  it("escribe solo lo elegido, con la forma de pago entera, y nunca un campo vacío", () => {
     expect(workerPatch(FORM, ["address", "bank", "healthInsurance"])).toEqual({
       address: "Pasaje Uno 123",
       bankDetails: ["12345678-5", "1234567809", 1, "001"],
       paymentName: "",
-      healthInsurance: "",
     });
   });
 
@@ -177,5 +188,67 @@ describe("planApply", () => {
     const { items } = planApply([FORM], { hiring: HIRING, workerOf: (rut) => (rut === "12345678-5" ? known : null), employments: [] });
     expect(items[0].newWorker).toBeNull();
     expect(items[0].patch.sex).toBe("female");
+  });
+});
+
+describe("correcciones de la oficina", () => {
+  const WORKER = { id: "12345678-5", rut: "12345678-5", name: "Carla Inventada Prueba", address: "Otra Calle 9", bankDetails: ["12345678-5", "1234567809", 1, "001"] };
+
+  it("el formulario de corrección parte de lo que escribió la persona", () => {
+    const draft = correctionDraftOf(FORM);
+    expect(draft).toMatchObject({
+      rut: "12345678-5",
+      name: "Carla Inventada Prueba",
+      address: "Pasaje Uno 123",
+      healthInsurance: "",
+      bd_paymentRut: "12345678-5",
+      bd_accountNumber: "1234567809",
+      bd_accountType: 1,
+      bd_bankCode: "001",
+    });
+    expect(correctionsOf(FORM, draft)).toEqual({ corrections: {}, error: "" });
+  });
+
+  it("guarda solo lo que cambió, y una tilde también cuenta", () => {
+    const draft = { ...correctionDraftOf(FORM), name: "carla inventada prüeba", commune: " Rancagua ", phone: "+56 9 1111 3333" };
+    expect(correctionsOf(FORM, draft)).toEqual({
+      corrections: { name: "Carla Inventada Prüeba", phone: "+56 9 1111 3333" },
+      error: "",
+    });
+  });
+
+  it("corrige la forma de pago con las reglas de la ficha del trabajador", () => {
+    const draft = { ...correctionDraftOf(FORM), bd_accountNumber: "00-998-877" };
+    expect(correctionsOf(FORM, draft).corrections).toEqual({
+      bank: { bankDetails: ["12345678-5", "998877", 1, "001"], paymentName: "" },
+    });
+    expect(correctionsOf(FORM, { ...draft, bd_accountNumber: "--" }).error).toBe("Número de cuenta requerido");
+  });
+
+  it("las filas muestran lo corregido, con lo que escribió la persona", () => {
+    const rows = applyRows(FORM, null, { phone: "+56 9 1111 3333" });
+    expect(rows.find((r) => r.key === "phone")).toMatchObject({
+      incoming: "+56 9 1111 3333",
+      original: "+56 9 1111 2222",
+      corrected: true,
+      take: true,
+    });
+    expect(rows.find((r) => r.key === "address").corrected).toBe(false);
+  });
+
+  it("un nombre corregido se toma aunque la ficha ya tenga uno", () => {
+    expect(applyRows(FORM, WORKER).find((r) => r.key === "name").take).toBe(false);
+    const fixed = applyRows(FORM, { ...WORKER, name: "Carla Inventada" }, { name: "Carla Inventada Pérez" });
+    expect(fixed.find((r) => r.key === "name")).toMatchObject({ take: true, choosable: true });
+  });
+
+  it("aplicar escribe lo corregido y devuelve las correcciones para la ficha de ingreso", () => {
+    const corrections = { address: "Pasaje Dos 45" };
+    const created = applyItem({ form: FORM, worker: null, hiring: HIRING, employments: [], corrections });
+    expect(created.newWorker.address).toBe("Pasaje Dos 45");
+    expect(created.corrections).toEqual(corrections);
+    const updated = applyItem({ form: FORM, worker: WORKER, hiring: HIRING, employments: [], corrections });
+    expect(updated.patch.address).toBe("Pasaje Dos 45");
+    expect(applyItem({ form: FORM, worker: WORKER, hiring: HIRING, employments: [], corrections: {} }).corrections).toBeNull();
   });
 });

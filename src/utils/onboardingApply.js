@@ -1,14 +1,19 @@
-import { ACCOUNT_TYPE_RUT, accountTypeLabel, bankName, cleanAccountNumber, isCashBank, paysToOtherPerson } from "./banks";
+import { ACCOUNT_TYPE_RUT, accountTypeLabel, bankName, cleanAccountNumber, isCashBank, paymentFieldsOf, paymentOfForm, paysToOtherPerson } from "./banks";
 import { dmyOf } from "./dates";
 import { employmentError } from "./employment";
 import { toProperName } from "./nameUtils";
 import { formatRutForDisplay, normalizeRut } from "./rutUtils";
-import { MARITAL_STATUSES, PERSONAL_DATA_FIELDS, SEXES } from "./workerPersonalData";
+import { MARITAL_STATUSES, PERSONAL_DATA_FIELDS, SEXES, personalDataPatch } from "./workerPersonalData";
 
 // "Aplicar a la ficha": lo que una ficha de ingreso (`onboardingForms`) le
 // escribe al trabajador (`worker`) y el contrato que crea en `employments`.
 // Una ficha nueva crea al trabajador con todo lo que trae. Con una ficha que ya
 // existe, la oficina elige campo por campo qué se reemplaza.
+//
+// Antes de aplicarla, la oficina puede corregir lo que escribió la persona (un
+// error de tipeo): las correcciones (`corrections`, `{ campo: valor }` con los
+// valores de `worker`; la forma de pago, `bank: { bankDetails, paymentName }`)
+// pisan lo escrito, y la ficha de ingreso las guarda aparte.
 
 // Lo que escribe el formulario cuando la persona no sabe su AFP o su salud. No
 // pasa a la ficha: la oficina lo completa.
@@ -34,16 +39,61 @@ export const APPLY_FIELDS = [
 const clean = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 const known = (v) => (clean(v) === UNKNOWN_VALUE ? "" : clean(v));
 
-// Lo que trae la ficha, con los nombres y los valores de `worker`. "No sabe"
-// queda vacío y el nombre, como nombre propio (`toProperName`).
-export function incomingOf(form) {
+// Lo que trae la ficha, con los nombres y los valores de `worker`, y con las
+// correcciones de la oficina encima. "No sabe" queda vacío y el nombre, como
+// nombre propio (`toProperName`).
+export function incomingOf(form, corrections) {
   const out = { name: toProperName(form?.name), email: clean(form?.email) };
   for (const key of PERSONAL_DATA_FIELDS) out[key] = clean(form?.[key]);
   out.pensionFund = known(form?.pensionFund);
   out.healthInsurance = known(form?.healthInsurance);
   out.bankDetails = Array.isArray(form?.bankDetails) ? form.bankDetails : null;
   out.paymentName = clean(form?.paymentName);
+  for (const [key, value] of Object.entries(corrections || {})) {
+    if (key === "bank") {
+      out.bankDetails = Array.isArray(value?.bankDetails) ? value.bankDetails : out.bankDetails;
+      out.paymentName = clean(value?.paymentName);
+    } else if (key === "name") {
+      out.name = toProperName(value);
+    } else if (key in out) {
+      out[key] = clean(value);
+    }
+  }
   return out;
+}
+
+// Los campos que se corrigen a mano, fuera de la forma de pago.
+const TEXT_KEYS = ["name", "email", ...PERSONAL_DATA_FIELDS];
+
+// El formulario de corrección, con los campos de la ficha del trabajador:
+// parte de lo que escribió la persona.
+export function correctionDraftOf(form) {
+  const incoming = incomingOf(form);
+  const rut = normalizeRut(form?.rut);
+  const draft = { rut };
+  for (const key of TEXT_KEYS) draft[key] = incoming[key];
+  return { ...draft, ...paymentFieldsOf(incoming.bankDetails, incoming.paymentName, rut) };
+}
+
+// Lo que cambió la oficina en el formulario de corrección (`draft`) respecto
+// de lo que escribió la persona: `{ corrections, error }`, con `error` si la
+// forma de pago corregida no se puede guardar. Se compara tal cual: una tilde
+// o una mayúscula también es una corrección.
+export function correctionsOf(form, draft) {
+  const original = incomingOf(form);
+  const rut = normalizeRut(form?.rut);
+  const personal = personalDataPatch(draft);
+  const corrections = {};
+  for (const key of TEXT_KEYS) {
+    const value = key === "name" ? toProperName(draft?.name) : key === "email" ? clean(draft?.email) : clean(personal[key]);
+    if (value !== original[key]) corrections[key] = value;
+  }
+  const payment = paymentOfForm(draft || {}, rut);
+  if (payment.error) return { corrections, error: payment.error };
+  if (bankKey(payment.bankDetails, payment.paymentName, rut) !== bankKey(original.bankDetails, original.paymentName, rut)) {
+    corrections.bank = payment;
+  }
+  return { corrections, error: "" };
 }
 
 // Para comparar nombres: sin tildes, mayúsculas ni espacios de más.
@@ -81,49 +131,59 @@ function shown(key, value) {
 }
 
 // Una fila por campo, con lo que tiene la ficha del trabajador (`current`), lo
-// que trae la ficha de ingreso (`incoming`) y si se toma por defecto (`take`):
+// que trae la ficha de ingreso con las correcciones (`incoming`) y si se toma
+// por defecto (`take`):
 // - trabajador nuevo: todo lo que trae;
 // - trabajador que ya existe: lo que trae y es distinto, salvo el nombre si la
 //   ficha ya tiene uno (es con el que calzan las nóminas y los archivos de las
-//   empresas). `choosable` dice si la oficina puede cambiar la elección.
-// Un campo vacío en la ficha de ingreso (o "No sabe") nunca borra el de la
-// ficha.
-export function applyRows(form, worker) {
-  const incoming = incomingOf(form);
+//   empresas) y la oficina no lo corrigió. `choosable` dice si la oficina
+//   puede cambiar la elección.
+// Un campo corregido trae `corrected` y lo que escribió la persona
+// (`original`). Un campo vacío en la ficha de ingreso (o "No sabe") nunca
+// borra el de la ficha.
+export function applyRows(form, worker, corrections) {
+  const incoming = incomingOf(form, corrections);
+  const written = incomingOf(form);
   const rut = normalizeRut(form?.rut);
   const workerRut = normalizeRut(worker?.rut || worker?.id || rut);
   return APPLY_FIELDS.map(({ key, label }) => {
     let next;
     let now;
     let same;
+    let original;
     if (key === "bank") {
       const nextKey = bankKey(incoming.bankDetails, incoming.paymentName, rut);
       next = nextKey ? bankText(incoming.bankDetails, incoming.paymentName, rut) : "";
       now = worker ? bankText(worker.bankDetails, worker.paymentName, workerRut) : "";
       same = !!worker && nextKey === bankKey(worker.bankDetails, worker.paymentName, workerRut);
+      original = bankText(written.bankDetails, written.paymentName, rut);
     } else {
       next = shown(key, incoming[key]);
       now = worker ? shown(key, clean(worker[key])) : "";
       same = !!worker && plain(incoming[key]) === plain(worker[key]);
+      original = shown(key, written[key]);
     }
+    const corrected = !!corrections && key in corrections;
     const empty = !next;
     const choosable = !!worker && !empty && !same;
-    const take = !empty && !same && (!worker || key !== "name" || !now);
-    return { key, label, current: now, incoming: next, empty, same, choosable, take };
+    const take = !empty && !same && (!worker || key !== "name" || !now || corrected);
+    return { key, label, current: now, incoming: next, original, corrected, empty, same, choosable, take };
   });
 }
 
 export const defaultTakes = (rows) => rows.filter((r) => r.take).map((r) => r.key);
 
-// Los campos que se escriben en un trabajador que ya existe.
-export function workerPatch(form, takes) {
-  const incoming = incomingOf(form);
+// Los campos que se escriben en un trabajador que ya existe. Uno vacío no se
+// escribe.
+export function workerPatch(form, takes, corrections) {
+  const incoming = incomingOf(form, corrections);
   const patch = {};
   for (const key of takes) {
     if (key === "bank") {
+      if (!incoming.bankDetails) continue;
       patch.bankDetails = incoming.bankDetails;
       patch.paymentName = incoming.paymentName;
-    } else if (key in incoming) {
+    } else if (key in incoming && incoming[key]) {
       patch[key] = incoming[key];
     }
   }
@@ -131,10 +191,10 @@ export function workerPatch(form, takes) {
 }
 
 // El trabajador nuevo, como lo crea la ficha de TeRRa: sin líder ni QR, con
-// la forma de pago y los datos personales de la ficha de ingreso. El id es el
-// RUT.
-export function newWorkerOf(form) {
-  const incoming = incomingOf(form);
+// la forma de pago y los datos personales de la ficha de ingreso, con las
+// correcciones. El id es el RUT.
+export function newWorkerOf(form, corrections) {
+  const incoming = incomingOf(form, corrections);
   const doc = {
     rut: normalizeRut(form?.rut),
     name: incoming.name,
@@ -167,12 +227,14 @@ export function hiringEmploymentOf(hiring, worker) {
 }
 
 // Lo que escribe aplicar una ficha: el trabajador nuevo (`newWorker`) o los
-// campos elegidos del que existe (`patch`), y el contrato si no se cruza con
-// otro período de la persona. `employmentSkip` dice por qué no va.
-export function applyItem({ form, worker, takes, hiring, employments, withEmployment = true }) {
-  const newWorker = worker ? null : newWorkerOf(form);
+// campos elegidos del que existe (`patch`), el contrato si no se cruza con
+// otro período de la persona y las correcciones de la oficina, que guarda la
+// ficha de ingreso. `employmentSkip` dice por qué no va el contrato.
+export function applyItem({ form, worker, takes, hiring, employments, withEmployment = true, corrections }) {
+  const fixes = corrections && Object.keys(corrections).length ? corrections : null;
+  const newWorker = worker ? null : newWorkerOf(form, fixes);
   const target = worker || { id: newWorker.rut, rut: newWorker.rut, name: newWorker.name };
-  const patch = worker ? workerPatch(form, takes ?? defaultTakes(applyRows(form, worker))) : null;
+  const patch = worker ? workerPatch(form, takes ?? defaultTakes(applyRows(form, worker, fixes)), fixes) : null;
   const draft = hiringEmploymentOf(hiring, { ...target, name: patch?.name || target.name });
   const reason = employmentError(employments || [], draft);
   const employment = withEmployment && !reason ? draft : null;
@@ -183,6 +245,7 @@ export function applyItem({ form, worker, takes, hiring, employments, withEmploy
     patch,
     employment,
     employmentSkip: withEmployment ? reason : "",
+    corrections: fixes,
   };
 }
 

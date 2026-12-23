@@ -77,7 +77,8 @@ const FORMS_PER_BATCH = 100;
 
 // Aplica fichas de ingreso con lo que arma `applyItem` (`utils/onboardingApply.js`):
 // por cada una, en el mismo lote, el trabajador nuevo o los campos elegidos
-// del que existe, el contrato si corresponde y la ficha como aplicada. Quien
+// del que existe, el contrato si corresponde y la ficha como aplicada, con las
+// correcciones de la oficina si las hubo (`corrections`). Quien
 // llama revisa antes que un trabajador nuevo no exista (`findWorkerByRut`):
 // el lote lo escribiría encima. Deja un solo registro de auditoría y pone al
 // día las listas de trabajadores y contratos.
@@ -95,8 +96,17 @@ export async function applyOnboardingForms(items, { onProgress } = {}) {
       else if (it.patch && Object.keys(it.patch).length) batch.update(doc(db, "worker", it.workerId), { ...it.patch, ...stamp() });
       const employmentId = it.employment ? doc(collection(db, "employments")).id : null;
       if (employmentId) batch.set(doc(db, "employments", employmentId), { ...it.employment, ...created() });
-      batch.update(doc(db, ONBOARDING_FORMS, it.formId), { status: "applied", workerId: it.workerId, employmentId, ...by, updatedAt: serverTimestamp(), updatedBy: uid });
-      done.push({ formId: it.formId, workerId: it.workerId, employmentId, created: !!it.newWorker });
+      const corrections = it.corrections ? { corrections: it.corrections } : {};
+      batch.update(doc(db, ONBOARDING_FORMS, it.formId), {
+        status: "applied",
+        workerId: it.workerId,
+        employmentId,
+        ...corrections,
+        ...by,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      done.push({ formId: it.formId, workerId: it.workerId, employmentId, created: !!it.newWorker, corrected: !!it.corrections });
     }
     await batch.commit();
     onProgress?.(Math.min(i + slice.length, items.length), items.length);
@@ -111,6 +121,7 @@ export async function applyOnboardingForms(items, { onProgress } = {}) {
       count: done.length,
       created: done.filter((d) => d.created).length,
       formIds: done.map((d) => d.formId),
+      correctedFormIds: done.filter((d) => d.corrected).map((d) => d.formId),
       workerIds: done.map((d) => d.workerId),
       employmentIds: done.map((d) => d.employmentId).filter(Boolean),
     },

@@ -844,6 +844,7 @@ La ficha de ingreso: lo que escribió una persona desde un link, tal cual. Es la
 | `updatedBy` | string? | el uid de la última escritura de TeRRa (aplicarla, rechazarla o volver a revisarla); la función no lo escribe |
 | `resolvedBy`, `resolvedByName`, `resolvedAt` | string, string, ts | quién la aplicó o la rechazó (el uid y el nombre con que firma, `signerName`) y cuándo. Volver a revisar una rechazada los deja en `null` |
 | `rejectReason` | string? | el motivo del rechazo, opcional |
+| `corrections` | map? | lo que corrigió la oficina al aplicarla, solo los campos que cambió: `{ campo: valor }` con los nombres y valores de `worker` (`name`, `email`, los datos personales) y la forma de pago como `bank: { bankDetails, paymentName }`. Los campos de arriba quedan como los escribió la persona; el trabajador recibe lo corregido. Sin correcciones no se escribe |
 
 ### `cycleSummaries`
 Estado editable del "Resumen ciclo" en modo **Cobrar**: tarifas de cobro, overrides por fila, filas manuales, descuento/saldo, columnas ocultas y títulos personalizados. **DocId = cycleId.** Antes vivía en `localStorage` por navegador (`cobrar_${cycleId}` / `summary_titles_${cycleId}`); ahora es compartido entre usuarios, y localStorage quedó como espejo local y origen de la migración automática al abrir un ciclo que se configuró antes del cambio.
