@@ -15,6 +15,10 @@ describe("bankCodeFromCsv", () => {
     expect(bankCodeFromCsv("BANCO DE CHILE")).toBe("001");
     expect(bankCodeFromCsv("BANCO SANTANDER")).toBe("037");
     expect(bankCodeFromCsv("BANCO BICE")).toBe("028");
+    expect(bankCodeFromCsv("COOPEUCH")).toBe("672");
+    expect(bankCodeFromCsv("Caja Los Andes")).toBe("732");
+    expect(bankCodeFromCsv("TAPP")).toBe("732");
+    expect(bankCodeFromCsv("TENPO")).toBe("730");
   });
 
   it("ignora acentos, mayúsculas y espacios de más", () => {

@@ -100,6 +100,17 @@ describe("catálogo de bancos", () => {
     );
   });
 
+  it("cada código es de tres dígitos, salvo el efectivo", () => {
+    const codes = BANKS.map((b) => b.code).filter((c) => c !== CASH_BANK_CODE);
+    expect(codes.every((c) => /^\d{3}$/.test(c))).toBe(true);
+  });
+
+  it("incluye Coopeuch y Caja Los Andes con sus códigos", () => {
+    expect(bankName("672")).toBe("Coopeuch");
+    expect(bankName("732")).toBe("Caja Los Andes (Tapp)");
+    expect(bankName("730")).toBe("Tenpo");
+  });
+
   it("bankName devuelve el código crudo si no lo conoce", () => {
     expect(bankName("999")).toBe("999");
   });
