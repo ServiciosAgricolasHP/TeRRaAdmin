@@ -13,7 +13,7 @@ export function usePayrollPrints({ allGroups, cashGroups, catalogs, cyclesApart,
 
   const handlePrint = async () => {
     setPrinting(true);
-    const { error: err } = await attempt(async () => printCashReceipts(payroll, cashGroups, cycleTitleOverrides, catalogs, await getPayrollData(), rutOf));
+    const { error: err } = await attempt(async () => printCashReceipts(payroll, cashGroups, cycleTitleOverrides, catalogs, await getPayrollData(), rutOf, allGroups));
     if (err) toast.error(errorText(err, "Error al imprimir"));
     setPrinting(false);
   };

@@ -112,6 +112,22 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
       const cycleCols = cycleDetails.filter((c) => activeCycleIds.has(c.id));
       const showCycleCols = cycleCols.length > 1;
 
+      // El detalle de producción va con el grupo entero: en el comprobante de
+      // efectivo suma a quienes del grupo cobran por transferencia
+      // (`transferItems`). Si el grupo tiene de las dos formas de pago, los de
+      // transferencia llevan la marca junto al nombre.
+      const transferItems = isDetail ? [] : g.transferItems || [];
+      const productionItems = [...g.items, ...transferItems];
+      const productionCycleIds = new Set();
+      for (const it of productionItems) {
+        for (const cid of Object.keys(it.byCycle || {})) {
+          if ((it.byCycle[cid] || 0) > 0) productionCycleIds.add(cid);
+        }
+      }
+      const productionCycleCols = cycleDetails.filter((c) => productionCycleIds.has(c.id));
+      const transferRuts = new Set(productionItems.filter((it) => !isCashBank(it.bankCode)).map((it) => it.rut));
+      const markTransfers = transferRuts.size > 0 && transferRuts.size < productionItems.length;
+
       const cycleHeaders = showCycleCols
         ? cycleCols.map((c) => `<th style="text-align:right">${cycleLabel(c.id)}</th>`).join("")
         : "";
@@ -256,7 +272,7 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
 
       // Producción del grupo por ciclo, como la grilla de CycleDetail: una
       // tabla por labor, filas = trabajadores, columnas = días.
-      const detailHtml = cycleCols
+      const detailHtml = productionCycleCols
         .map((c) => {
           const laborSnapshots = workdaysByGroup[g.leader]?.[c.id] || [];
           if (laborSnapshots.length === 0) return "";
@@ -304,7 +320,7 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
                   };
                   return `
                     <tr>
-                      <td class="prod-name">${row.name || row.rut}</td>
+                      <td class="prod-name">${row.name || row.rut}${markTransfers && transferRuts.has(row.rut) ? ' <span class="prod-transfer">(transferencia)</span>' : ""}</td>
                       ${dayCells}
                       <td class="prod-total">${renderProductionTotal(rowTotalAgg, ls.laborType, tratoLabel, kilosUnit, catalogs)}</td>
                     </tr>`;
@@ -393,6 +409,42 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
             .join("")
         : rows;
 
+      // Bajo la firma del líder, quienes del grupo cobraron por transferencia:
+      // esa plata no va en el sobre.
+      const transferTotal = transferItems.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+      const transferHtml = transferItems.length > 0
+        ? `
+      <div class="transfer-block">
+        <div class="transfer-title">Pagado por transferencia · no va en el sobre</div>
+        <table class="transfer">
+          <thead>
+            <tr>
+              <th style="width:30px">#</th>
+              <th>Nombre</th>
+              <th style="width:110px">RUT</th>
+              <th style="width:120px;text-align:right">Monto</th>
+            </tr>
+          </thead>
+          <tbody>${transferItems
+            .map((it, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td>${it.name}</td>
+              <td class="mono">${fmtRut(rutOf(it.rut, it.workerId))}</td>
+              <td style="text-align:right">${fmtCurrency(it.amount)}</td>
+            </tr>`)
+            .join("")}
+          </tbody>
+          <tfoot>
+            <tr style="background:${METHOD_FILL}">
+              <td colspan="3" style="text-align:right"><b>Total transferencia · ${transferItems.length} persona${transferItems.length === 1 ? "" : "s"}</b></td>
+              <td style="text-align:right"><b>${fmtCurrency(transferTotal)}</b></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>`
+        : "";
+
       const overviewPage = (copyLabel) => `
     <section class="receipt">
       <header>
@@ -447,7 +499,7 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
             <div>Firma líder (${g.leader})</div>
           </div>
         </div>
-      </div>`}
+      </div>${transferHtml}`}
     </section>`;
 
       return `
@@ -707,6 +759,10 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
   table.subfaena-summary .adj-row td { background: #EAF3FA; }
   table.subfaena-summary .pending-row td { background: #FFF4E5; }
   table.prod .prod-total { text-align: right; min-width: 70px; }
+  table.prod .prod-transfer { color: #555; font-size: 9px; font-style: italic; white-space: nowrap; }
+  .transfer-block { margin-top: 22px; }
+  .transfer-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; break-after: avoid; page-break-after: avoid; }
+  table.transfer { font-size: 11px; }
   @media print { @page { margin: 14mm landscape; } .receipt { padding: 0; } }
 </style>
 </head><body>${subfaenaSummaryHtml}${laborSummaryHtml}${summariesHtml}${groupsHtml}
@@ -748,17 +804,22 @@ export async function printPaymentDetails(payroll, allGroups, titleOverrides = {
   openPrintWindow(html);
 }
 
-export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}, catalogs = {}, payrollData = null, rutOf = undefined) {
+// `allGroups` son los grupos con las dos formas de pago: de ahí salen quienes
+// del grupo cobran por transferencia.
+export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}, catalogs = {}, payrollData = null, rutOf = undefined, allGroups = []) {
   // La hoja que firma el líder deja fuera a quien no cobra nada ni produjo:
   // los días de asistencia de un sueldo mensual, que entran a la nómina solo
   // para quedar etiquetados. El corte es por bruto: quien produjo y quedó en
-  // cero por un anticipo sí va en la hoja, como saldado.
+  // cero por un anticipo sí va en la hoja, como saldado. El mismo corte vale
+  // para los de transferencia.
+  const charged = (it) => Math.round(Number(it.amount) || 0) > 0 || Math.round(Number(it.grossAmount) || 0) > 0;
   const gruposConPago = cashGroups
     .map((g) => {
-      const items = g.items.filter(
-        (it) => Math.round(Number(it.amount) || 0) > 0 || Math.round(Number(it.grossAmount) || 0) > 0,
+      const items = g.items.filter(charged);
+      const transferItems = (allGroups.find((a) => a.leader === g.leader)?.items || []).filter(
+        (it) => !isCashBank(it.bankCode) && charged(it),
       );
-      return { ...g, items, total: items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) };
+      return { ...g, items, transferItems, total: items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) };
     })
     .filter((g) => g.items.length > 0);
   if (gruposConPago.length === 0) return;
@@ -766,9 +827,13 @@ export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}
 
   const data = payrollData || (await fetchPayrollWorkdays(payroll));
   const { cyclesById } = data;
-  // Los grupos son SOLO los de efectivo: la hoja que firma el líder no puede
-  // mostrar la producción de su gente de banco.
-  const workdaysByGroup = buildWorkdaysByGroup(cashGroups, data, catalogs);
+  // La firma es solo por el efectivo, pero el detalle de producción muestra
+  // al grupo entero, con los de transferencia.
+  const workdaysByGroup = buildWorkdaysByGroup(
+    cashGroups.map((g) => ({ leader: g.leader, items: [...g.items, ...g.transferItems] })),
+    data,
+    catalogs,
+  );
 
   const html = buildCashReceiptHtml(payroll, cashGroups, {
     titleOverrides,
