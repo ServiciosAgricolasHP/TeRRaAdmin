@@ -170,7 +170,7 @@ export function linkMessage({ url, employerName, principalName, startDate, expir
   const where = principalName ? ` en ${principalName}` : "";
   return [
     `Ficha de ingreso para trabajar con ${employerName}${where}, desde el ${dmyOf(startDate)}.`,
-    "Llénala desde tu teléfono. Si puedes, ten tu carnet a mano para sacarle foto por los dos lados:",
+    "Llénala desde tu teléfono, con tu carnet a mano para sacarle foto por los dos lados:",
     url,
     `El link sirve hasta el ${dmyOf(expiresOn)}.`,
   ].join("\n");
