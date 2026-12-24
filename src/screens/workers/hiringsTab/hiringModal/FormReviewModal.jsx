@@ -50,10 +50,11 @@ function IdPhoto({ path, label }) {
 // si ya tiene ficha en TeRRa, la comparación campo por campo. Antes de
 // aplicarla, "✎ Corregir" deja arreglar lo que la persona escribió mal: lo
 // corregido se marca y se toma. "Aplicar a la ficha" crea al trabajador o le
-// escribe los campos elegidos, con las correcciones, y crea su contrato si no
-// se cruza con otro período. Una rechazada se puede volver a revisar. En
-// cualquier estado se puede eliminar, con sus fotos; su cupo vuelve al link
-// (`link`, el que la trajo).
+// escribe los campos elegidos, con las correcciones, y crea su contrato si se
+// marca la casilla, que parte sin marcar y se apaga si el contrato se cruza
+// con otro período. Una rechazada se puede volver a revisar. En cualquier
+// estado se puede eliminar, con sus fotos; su cupo vuelve al link (`link`, el
+// que la trajo).
 export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, link, onClose, onDone }) {
   const pending = form.status === "pending";
   const supervisorName = link?.supervisorName || "";
@@ -65,7 +66,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   const [takes, setTakes] = useState(() => new Set(defaultTakes(rows)));
   const target = worker || { id: form.rut, rut: form.rut, name: form.name };
   const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
-  const [withEmployment, setWithEmployment] = useState(!employmentProblem);
+  const [withEmployment, setWithEmployment] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
