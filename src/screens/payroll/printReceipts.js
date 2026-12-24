@@ -1,5 +1,6 @@
 // Ventanas de impresión de los comprobantes de efectivo y del detalle de pago.
 import { isCashBank } from "../../utils/banks";
+import { splitBankAndCash } from "../../utils/payroll";
 import { tratoUnitLabel, tratoTypeLabel, cosechaUnit } from "../../utils/cosechaCombos";
 import {
   LABOR_TYPE_LABEL,
@@ -15,6 +16,9 @@ import {
 import { fmtCurrency } from "../../utils/format";
 import { openPrintWindow } from "../../utils/printWindow";
 import { computeLaborSummary, summaryCycleName, summaryDisplayRowsOf, summaryLabelColumnsOf, summaryTitleOf } from "../../utils/payrollDetail";
+
+// El fondo de los subtotales por forma de pago, en el pie de un grupo.
+const METHOD_FILL = "#F2F2F2";
 
 function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
   const cycleDetails = payroll.cycleDetails || [];
@@ -207,38 +211,48 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
         })
         .join("");
 
-      const subtotalCells = showCycleCols
-        ? cycleCols
-            .map((c) => {
-              const sum = g.items.reduce((s, it) => s + (it.byCycle?.[c.id] || 0), 0);
-              return `<td style="text-align:right;background:${leaderFill}"><b>${fmtCurrency(sum)}</b></td>`;
-            })
-            .join("")
-        : "";
-      const advanceSubtotalCell = groupHasAdvance
-        ? `<td style="text-align:right;background:${leaderFill};color:#b45309"><b>${
-            (() => {
-              const sum = g.items.reduce((s, it) => s + (Number(it.advance) || 0), 0);
-              return sum > 0 ? `− ${fmtCurrency(sum)}` : "—";
-            })()
-          }</b></td>`
-        : "";
-      const bonusSubtotalCell = groupHasBonus
-        ? `<td style="text-align:right;background:${leaderFill};color:#166534"><b>${
-            (() => {
-              const sum = g.items.reduce((s, it) => s + (Number(it.bonus) || 0), 0);
-              return sum > 0 ? `+ ${fmtCurrency(sum)}` : "—";
-            })()
-          }</b></td>`
-        : "";
-
-      const payoutSubtotalCell = groupHasPayout
-        ? `<td style="text-align:right;background:${leaderFill}"><b>+ ${fmtCurrency(
-            g.items.reduce((s, it) => s + (Number(it.payoutTotal) || 0), 0),
-          )}</b></td>`
-        : "";
+      // Las celdas de plata de una fila del pie, sumadas sobre `list`: el
+      // subtotal del grupo y, en el detalle de un grupo con las dos formas de
+      // pago, el de cada una.
+      const footCellsOf = (list, fill) => {
+        const sumOf = (valueOf) => list.reduce((s, it) => s + (Number(valueOf(it)) || 0), 0);
+        const advance = sumOf((it) => it.advance);
+        const bonus = sumOf((it) => it.bonus);
+        return [
+          showCycleCols
+            ? cycleCols
+                .map((c) => `<td style="text-align:right;background:${fill}"><b>${fmtCurrency(sumOf((it) => it.byCycle?.[c.id]))}</b></td>`)
+                .join("")
+            : "",
+          groupHasAdvance
+            ? `<td style="text-align:right;background:${fill};color:#b45309"><b>${advance > 0 ? `− ${fmtCurrency(advance)}` : "—"}</b></td>`
+            : "",
+          groupHasBonus
+            ? `<td style="text-align:right;background:${fill};color:#166534"><b>${bonus > 0 ? `+ ${fmtCurrency(bonus)}` : "—"}</b></td>`
+            : "",
+          groupHasPayout
+            ? `<td style="text-align:right;background:${fill}"><b>+ ${fmtCurrency(sumOf((it) => it.payoutTotal))}</b></td>`
+            : "",
+          `<td style="text-align:right"><b>${fmtCurrency(sumOf((it) => it.amount))}</b></td>`,
+        ].join("");
+      };
 
       const totalColSpan = 3; // # + Nombre + RUT
+
+      // En el detalle, cada grupo lleva primero a quienes cobran por
+      // transferencia y después a los de efectivo; si tiene de las dos, el pie
+      // suma cada forma de pago antes del subtotal del grupo.
+      const { bank: bankItems, cash: cashItems } = splitBankAndCash(g.items);
+      const detailItems = isDetail ? [...bankItems, ...cashItems] : g.items;
+      const methodFootRows = isDetail && bankItems.length > 0 && cashItems.length > 0
+        ? [["transferencia", bankItems], ["efectivo", cashItems]]
+            .map(([label, list]) => `
+          <tr style="background:${METHOD_FILL}">
+            <td colspan="${totalColSpan + 1}" style="text-align:right">Subtotal ${label} · ${list.length} persona${list.length === 1 ? "" : "s"}</td>
+            ${footCellsOf(list, METHOD_FILL)}
+          </tr>`)
+            .join("")
+        : "";
 
       // Producción del grupo por ciclo, como la grilla de CycleDetail: una
       // tabla por labor, filas = trabajadores, columnas = días.
@@ -340,7 +354,7 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
         .join("");
 
       const rowsNoSign = isDetail
-        ? g.items
+        ? detailItems
             .map((it, i) => {
               const cellsByCycle = showCycleCols
                 ? cycleCols
@@ -413,13 +427,10 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
           ${isDetail ? rowsNoSign : rows}
         </tbody>
         <tfoot>
+          ${methodFootRows}
           <tr style="background:${leaderFill}">
             <td colspan="${totalColSpan + 1}" style="text-align:right"><b>Subtotal ${g.leader}</b></td>
-            ${subtotalCells}
-            ${advanceSubtotalCell}
-            ${bonusSubtotalCell}
-            ${payoutSubtotalCell}
-            <td style="text-align:right"><b>${fmtCurrency(g.total)}</b></td>
+            ${footCellsOf(g.items, leaderFill)}
             ${isDetail ? "" : "<td></td>"}
           </tr>
         </tfoot>

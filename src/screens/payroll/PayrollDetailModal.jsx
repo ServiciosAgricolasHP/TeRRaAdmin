@@ -65,10 +65,13 @@ import { useReadSection } from "../../hooks/useReadSection";
 import { useDetailChecks } from "./payrollDetailModal/useDetailChecks";
 import { PayrollChecksModal } from "./PayrollChecksModal";
 import { ChecksButton } from "./CheckFlag";
+import { LeaderGroupsView } from "./payrollDetailModal/LeaderGroupsView";
+import { readStored, writeStored } from "../../utils/browserStorage";
 
 const NO_LABORS = [];
 const NO_IDS = new Set();
 const NO_WORKDAYS = [];
+const GROUPS_VIEW_KEY = "payrollDetailGroupsView";
 
 // El aviso antes de quitar de la nómina anticipos o bonos (`useAdvanceRemoval`).
 function removeAdvancesMessage(rows) {
@@ -126,8 +129,17 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
     if (payroll.status !== "paid") return set;
     for (const g of groupCashByLeader(bank)) set.add(`bank_${g.leader}`);
     for (const g of cashGroups) set.add(`cash_${g.leader}`);
+    for (const g of allGroups) set.add(`group_${g.leader}`);
     return set;
   });
+  // Los trabajadores se ven por forma de pago (banco y efectivo, cada uno por
+  // líder) o por grupo, con las dos formas adentro. Se recuerda en este
+  // navegador.
+  const [groupsView, setGroupsViewState] = useState(() => (readStored(GROUPS_VIEW_KEY) === "group" ? "group" : "method"));
+  const setGroupsView = (view) => {
+    setGroupsViewState(view);
+    writeStored(GROUPS_VIEW_KEY, view);
+  };
   const [workerSummaryFor, setWorkerSummaryFor] = useState(null);
 
   const toggleSection = (key) => setCollapsedSections((prev) => {
@@ -146,6 +158,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   // solo CHILENOS) igual que en efectivo. groupCashByLeader sirve para
   // cualquier conjunto de items, no solo los de efectivo.
   const filteredBankGroups = useMemo(() => groupCashByLeader(filteredBank), [filteredBank]);
+  const filteredAllGroups = useMemo(() => groupCashByLeader(filteredItems), [filteredItems]);
 
   const {
     cashPaidMode,
@@ -368,6 +381,109 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   });
 
   const pressedBackdrop = useRef(false);
+
+  // Las filas de los trabajadores de un grupo, con las columnas de su forma de
+  // pago: tarjetas en el teléfono y una tabla en escritorio. Las usan las dos
+  // vistas de los grupos. Las dos tablas dan el mismo ancho a la flecha y al
+  // RUT, así en la tarjeta de un grupo el nombre y el monto quedan alineados.
+  const leadCols = (
+    <colgroup>
+      <col className="w-8" />
+      <col className="w-36" />
+    </colgroup>
+  );
+  const workerRows = (list, cols) => {
+    const rowOf = (it) => (
+      <WorkerDetailRow
+        key={it.rut}
+        rutOf={rutOf}
+        item={it}
+        expanded={expandedRut === it.rut}
+        onToggle={() => setExpandedRut((cur) => (cur === it.rut ? null : it.rut))}
+        onShowSummary={() => setWorkerSummaryFor(it)}
+        cycleDetails={cycleDetails}
+        displayCycleLabel={displayCycleLabel}
+        editMode={editMode}
+        editBusy={editBusy}
+        onRemoveWorker={handleRemoveWorker}
+        onChangeBonus={bonusChangeFor(it)}
+        cols={cols}
+        cashPaidMode={cols === "cash" && cashPaidMode}
+        cashPaid={cols === "cash" && cashPaidSet.has(it.rut)}
+        onToggleCashPaid={toggleCashPaid}
+        snapshot={snapshot}
+        alerts={checks.alertsByRut.get(it.rut)}
+        onOpenChecks={() => setChecksSearch(rutOf(it.rut, it.workerId))}
+        snapshotLoading={snapshotLoading}
+        catalogs={catalogs}
+        isMobile={isMobile}
+      />
+    );
+    if (isMobile) return <div className="divide-y divide-[var(--color-border)]">{list.map(rowOf)}</div>;
+    if (cols === "cash") {
+      return (
+        <table className="w-full text-sm">
+          {leadCols}
+          <tbody>{list.map(rowOf)}</tbody>
+        </table>
+      );
+    }
+    return (
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-sm sm:min-w-0">
+          {leadCols}
+          <thead className="bg-[var(--color-surface-2)] text-left text-[var(--color-muted)]">
+            <tr>
+              <th className="px-2 py-1 w-4"></th>
+              <th className="px-2 py-1">RUT</th>
+              <th className="px-2 py-1">Nombre</th>
+              <th className="px-2 py-1">Banco</th>
+              <th className="px-2 py-1">Cuenta</th>
+              <th className="px-2 py-1">Tipo</th>
+              <th className="px-2 py-1 text-right">Monto</th>
+              {editMode && <th className="px-2 py-1"></th>}
+            </tr>
+          </thead>
+          <tbody>{list.map(rowOf)}</tbody>
+        </table>
+      </div>
+    );
+  };
+
+  // "🖨 Imprimir" en el encabezado de un grupo: el detalle de pago de quienes
+  // muestra la tarjeta.
+  const groupPrintButton = (g, key, title) => (
+    <button
+      type="button"
+      disabled={printingGroupLeader === key}
+      onClick={() => handlePrintGroupDetail(g, key)}
+      title={title}
+      className="min-h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50 md:min-h-0"
+    >
+      {printingGroupLeader === key ? "..." : "🖨 Imprimir"}
+    </button>
+  );
+
+  // Marca o desmarca de una vez que cobraron su efectivo, mientras se anota
+  // quién ya cobró.
+  const cashPaidButton = (cashItems) => {
+    if (!cashPaidMode) return null;
+    const allPaid = cashItems.every((it) => cashPaidSet.has(it.rut));
+    return (
+      <button
+        type="button"
+        onClick={() => setGroupCashPaid(cashItems, !allPaid)}
+        title={allPaid ? "Desmarcar a todo el grupo" : "Marcar que todo el grupo ya cobró su efectivo"}
+        className={`min-h-8 rounded-md border px-2 py-0.5 text-[10px] md:min-h-0 ${
+          allPaid
+            ? "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-success)]"
+            : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
+        }`}
+      >
+        {allPaid ? "✓ cobró todo" : "○ marcar grupo"}
+      </button>
+    );
+  };
 
   // Lo que se imprime y lo que se descarga de la nómina, en dos menús al pie.
   const printItems = [
@@ -631,245 +747,102 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
             displayCycleLabel={displayCycleLabel}
             filters={filters}
             items={items}
+            groupsView={groupsView}
+            onGroupsView={setGroupsView}
           />
 
-          {filteredBankGroups.length > 0 && (
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">🏦 Banco agrupado por líder ({filteredBank.length}{filteredBank.length !== bank.length ? `/${bank.length}` : ""})</h3>
-                <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
-                  {fmtCurrency(filteredBank.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {filteredBankGroups.map((g) => {
-                  const sectionKey = `bank_${g.leader}`;
-                  const collapsed = isCollapsed(sectionKey);
-                  const groupKey = `bank:${g.leader}`;
-                  return (
-                    <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
-                        <button
-                          type="button"
-                          onClick={() => toggleSection(sectionKey)}
-                          className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
-                        >
-                          <span>{collapsed ? "▸" : "▾"}</span>
-                          <span className="font-medium">{g.leader}</span>
-                          <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
-                        </button>
-                        <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
-                        <button
-                          type="button"
-                          disabled={printingGroupLeader === groupKey}
-                          onClick={() => handlePrintGroupDetail(g, groupKey)}
-                          title="Imprimir el detalle de pago solo para este grupo de transferencias"
-                          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-                        >
-                          {printingGroupLeader === groupKey ? "..." : "🖨 Imprimir"}
-                        </button>
-                        {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
-                      </div>
-                      {!collapsed && (
-                        isMobile ? (
-                          <div className="divide-y divide-[var(--color-border)]">
-                            {g.items.map((it) => (
-                              <WorkerDetailRow
-                                key={it.rut}
-                                rutOf={rutOf}
-                                item={it}
-                                expanded={expandedRut === it.rut}
-                                onToggle={() => setExpandedRut((cur) => cur === it.rut ? null : it.rut)}
-                                onShowSummary={() => setWorkerSummaryFor(it)}
-                                cycleDetails={cycleDetails}
-                                displayCycleLabel={displayCycleLabel}
-                                editMode={editMode}
-                                editBusy={editBusy}
-                                onRemoveWorker={handleRemoveWorker}
-                                onChangeBonus={bonusChangeFor(it)}
-                                cols="bank"
-                                snapshot={snapshot}
-                                alerts={checks.alertsByRut.get(it.rut)}
-                                onOpenChecks={() => setChecksSearch(rutOf(it.rut, it.workerId))}
-                                snapshotLoading={snapshotLoading}
-                                catalogs={catalogs}
-                                isMobile
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="overflow-x-auto">
-                          <table className="w-full min-w-[640px] text-sm sm:min-w-0">
-                            <thead className="bg-[var(--color-surface-2)] text-left text-[var(--color-muted)]">
-                              <tr>
-                                <th className="px-2 py-1 w-4"></th>
-                                <th className="px-2 py-1">RUT</th>
-                                <th className="px-2 py-1">Nombre</th>
-                                <th className="px-2 py-1">Banco</th>
-                                <th className="px-2 py-1">Cuenta</th>
-                                <th className="px-2 py-1">Tipo</th>
-                                <th className="px-2 py-1 text-right">Monto</th>
-                                {editMode && <th className="px-2 py-1"></th>}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {g.items.map((it) => (
-                                <WorkerDetailRow
-                                  key={it.rut}
-                                  rutOf={rutOf}
-                                  item={it}
-                                  expanded={expandedRut === it.rut}
-                                  onToggle={() => setExpandedRut((cur) => cur === it.rut ? null : it.rut)}
-                                  onShowSummary={() => setWorkerSummaryFor(it)}
-                                  cycleDetails={cycleDetails}
-                                  displayCycleLabel={displayCycleLabel}
-                                  editMode={editMode}
-                                  editBusy={editBusy}
-                                  onRemoveWorker={handleRemoveWorker}
-                                  onChangeBonus={bonusChangeFor(it)}
-                                  cols="bank"
-                                  snapshot={snapshot}
-                                  alerts={checks.alertsByRut.get(it.rut)}
-                                  onOpenChecks={() => setChecksSearch(rutOf(it.rut, it.workerId))}
-                                  snapshotLoading={snapshotLoading}
-                                  catalogs={catalogs}
-                                />
-                              ))}
-                            </tbody>
-                          </table>
-                          </div>
-                        )
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {filteredCashGroups.length > 0 && (
-            <section>
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">💵 Efectivo agrupado por líder ({filteredCash.length}{filteredCash.length !== cash.length ? `/${cash.length}` : ""})</h3>
-                <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
-                  {fmtCurrency(filteredCash.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {filteredCashGroups.map((g) => {
-                  const sectionKey = `cash_${g.leader}`;
-                  const collapsed = isCollapsed(sectionKey);
-                  const groupKey = `cash:${g.leader}`;
-                  return (
-                    <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
-                        <button
-                          type="button"
-                          onClick={() => toggleSection(sectionKey)}
-                          className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
-                        >
-                          <span>{collapsed ? "▸" : "▾"}</span>
-                          <span className="font-medium">{g.leader}</span>
-                          <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
-                        </button>
-                        <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
-                        {cashPaidMode && (() => {
-                          const allPaid = g.items.every((it) => cashPaidSet.has(it.rut));
-                          return (
+          {groupsView === "group" ? (
+            filteredAllGroups.length > 0 && (
+              <LeaderGroupsView
+                groups={filteredAllGroups}
+                allCount={items.length}
+                isCollapsed={isCollapsed}
+                toggleSection={toggleSection}
+                workerRows={workerRows}
+                groupActions={(g) => (
+                  <>
+                    {groupPrintButton(g, `group:${g.leader}`, "Imprimir el detalle de pago de todo el grupo, por transferencia y en efectivo")}
+                    {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
+                  </>
+                )}
+                cashActions={cashPaidButton}
+              />
+            )
+          ) : (
+            <>
+              {filteredBankGroups.length > 0 && (
+                <section>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold">🏦 Banco agrupado por líder ({filteredBank.length}{filteredBank.length !== bank.length ? `/${bank.length}` : ""})</h3>
+                    <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
+                      {fmtCurrency(filteredBank.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {filteredBankGroups.map((g) => {
+                      const sectionKey = `bank_${g.leader}`;
+                      const collapsed = isCollapsed(sectionKey);
+                      return (
+                        <div key={g.leader} className="rounded border border-[var(--color-border)]">
+                          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
                             <button
                               type="button"
-                              onClick={() => setGroupCashPaid(g.items, !allPaid)}
-                              title={allPaid
-                                ? "Desmarcar a todo el grupo"
-                                : "Marcar que todo el grupo ya cobró su efectivo"}
-                              className={`rounded-md border px-2 py-0.5 text-[10px] ${
-                                allPaid
-                                  ? "border-[var(--color-success)] bg-[var(--color-success-soft)] text-[var(--color-success)]"
-                                  : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)]"
-                              }`}
+                              onClick={() => toggleSection(sectionKey)}
+                              className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
                             >
-                              {allPaid ? "✓ cobró todo" : "○ marcar grupo"}
+                              <span>{collapsed ? "▸" : "▾"}</span>
+                              <span className="font-medium">{g.leader}</span>
+                              <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
                             </button>
-                          );
-                        })()}
-                        <button
-                          type="button"
-                          disabled={printingGroupLeader === groupKey}
-                          onClick={() => handlePrintGroupDetail(g, groupKey)}
-                          title="Imprimir el detalle de pago solo para este grupo (mismo formato que el comprobante en efectivo)"
-                          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-                        >
-                          {printingGroupLeader === groupKey ? "..." : "🖨 Imprimir"}
-                        </button>
-                        {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
-                      </div>
-                      {!collapsed && (
-                        isMobile ? (
-                          <div className="divide-y divide-[var(--color-border)]">
-                            {g.items.map((it) => (
-                              <WorkerDetailRow
-                                key={it.rut}
-                                rutOf={rutOf}
-                                item={it}
-                                expanded={expandedRut === it.rut}
-                                onToggle={() => setExpandedRut((cur) => cur === it.rut ? null : it.rut)}
-                                onShowSummary={() => setWorkerSummaryFor(it)}
-                                cycleDetails={cycleDetails}
-                                displayCycleLabel={displayCycleLabel}
-                                editMode={editMode}
-                                editBusy={editBusy}
-                                onRemoveWorker={handleRemoveWorker}
-                                onChangeBonus={bonusChangeFor(it)}
-                                cols="cash"
-                                cashPaidMode={cashPaidMode}
-                                cashPaid={cashPaidSet.has(it.rut)}
-                                onToggleCashPaid={toggleCashPaid}
-                                snapshot={snapshot}
-                                alerts={checks.alertsByRut.get(it.rut)}
-                                onOpenChecks={() => setChecksSearch(rutOf(it.rut, it.workerId))}
-                                snapshotLoading={snapshotLoading}
-                                catalogs={catalogs}
-                                isMobile
-                              />
-                            ))}
+                            <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
+                            {groupPrintButton(g, `bank:${g.leader}`, "Imprimir el detalle de pago solo para este grupo de transferencias")}
+                            {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
                           </div>
-                        ) : (
-                          <table className="w-full text-sm">
-                            <tbody>
-                              {g.items.map((it) => (
-                                <WorkerDetailRow
-                                  key={it.rut}
-                                  rutOf={rutOf}
-                                  item={it}
-                                  expanded={expandedRut === it.rut}
-                                  onToggle={() => setExpandedRut((cur) => cur === it.rut ? null : it.rut)}
-                                  onShowSummary={() => setWorkerSummaryFor(it)}
-                                  cycleDetails={cycleDetails}
-                                  displayCycleLabel={displayCycleLabel}
-                                  editMode={editMode}
-                                  editBusy={editBusy}
-                                  onRemoveWorker={handleRemoveWorker}
-                                  onChangeBonus={bonusChangeFor(it)}
-                                  cols="cash"
-                                  cashPaidMode={cashPaidMode}
-                                  cashPaid={cashPaidSet.has(it.rut)}
-                                  onToggleCashPaid={toggleCashPaid}
-                                  snapshot={snapshot}
-                                  alerts={checks.alertsByRut.get(it.rut)}
-                                  onOpenChecks={() => setChecksSearch(rutOf(it.rut, it.workerId))}
-                                  snapshotLoading={snapshotLoading}
-                                  catalogs={catalogs}
-                                />
-                              ))}
-                            </tbody>
-                          </table>
-                        )
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                          {!collapsed && workerRows(g.items, "bank")}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {filteredCashGroups.length > 0 && (
+                <section>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold">💵 Efectivo agrupado por líder ({filteredCash.length}{filteredCash.length !== cash.length ? `/${cash.length}` : ""})</h3>
+                    <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
+                      {fmtCurrency(filteredCash.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {filteredCashGroups.map((g) => {
+                      const sectionKey = `cash_${g.leader}`;
+                      const collapsed = isCollapsed(sectionKey);
+                      return (
+                        <div key={g.leader} className="rounded border border-[var(--color-border)]">
+                          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
+                            <button
+                              type="button"
+                              onClick={() => toggleSection(sectionKey)}
+                              className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
+                            >
+                              <span>{collapsed ? "▸" : "▾"}</span>
+                              <span className="font-medium">{g.leader}</span>
+                              <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
+                            </button>
+                            <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
+                            {cashPaidButton(g.items)}
+                            {groupPrintButton(g, `cash:${g.leader}`, "Imprimir el detalle de pago solo para este grupo (mismo formato que el comprobante en efectivo)")}
+                            {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
+                          </div>
+                          {!collapsed && workerRows(g.items, "cash")}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </>
           )}
 
         </div>

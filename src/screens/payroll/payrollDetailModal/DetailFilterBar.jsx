@@ -5,8 +5,9 @@ import { workerSearchInput } from "../../../utils/workerSearch";
 // Los filtros de los trabajadores, sobre las listas de banco y efectivo: la
 // búsqueda por RUT, nombre o líder, el medio de pago y, en un panel, Grupo y
 // Ciclo; lo que esté activo se ve igual, como etiquetas que se quitan con ✕.
-// Queda pegada arriba mientras se recorren las listas.
-export function DetailFilterBar({ cycleDetails, displayCycleLabel, filters, items }) {
+// Al lado, cómo se agrupan las listas (`groupsView`). Queda pegada arriba
+// mientras se recorren las listas.
+export function DetailFilterBar({ cycleDetails, displayCycleLabel, filters, items, groupsView, onGroupsView }) {
   const { activeCycleFilter, activeLeaderFilter, allLeaders, clearFilters, filteredItems, hasActiveFilter, moreFilterCount, paymentMethod, search, setCycleFilter, setLeaderFilter, setPaymentMethod, setSearch, setShowFilters, showFilters, toggleSetItem } = filters;
   return (
     <div className="sticky top-0 z-10 -mx-3 border-y border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 sm:-mx-5 sm:px-5 sm:py-2.5">
@@ -32,8 +33,29 @@ export function DetailFilterBar({ cycleDetails, displayCycleLabel, filters, item
               type="button"
               onClick={() => setPaymentMethod(o.v)}
               aria-pressed={paymentMethod === o.v}
-              className={`min-h-7 rounded-md px-2.5 py-1 ${
+              className={`min-h-8 rounded-md px-2.5 py-1 md:min-h-7 ${
                 paymentMethod === o.v
+                  ? "bg-[var(--color-surface)] font-medium text-[var(--color-text)] shadow-sm"
+                  : "text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {o.l}
+            </button>
+          ))}
+        </div>
+        <div className="inline-flex rounded-lg bg-[var(--color-surface-2)] p-0.5 text-xs" role="group" aria-label="Agrupar">
+          {[
+            { v: "method", l: "Por pago", t: "Banco y efectivo por separado, y adentro cada grupo" },
+            { v: "group", l: "👥 Por grupo", t: "Cada grupo con su transferencia y su efectivo" },
+          ].map((o) => (
+            <button
+              key={o.v}
+              type="button"
+              onClick={() => onGroupsView(o.v)}
+              aria-pressed={groupsView === o.v}
+              title={o.t}
+              className={`min-h-8 rounded-md px-2.5 py-1 md:min-h-7 ${
+                groupsView === o.v
                   ? "bg-[var(--color-surface)] font-medium text-[var(--color-text)] shadow-sm"
                   : "text-[var(--color-muted)] hover:text-[var(--color-text)]"
               }`}
