@@ -16,6 +16,18 @@ export function dmyOf(iso) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : String(iso || "");
 }
 
+// Los años cumplidos el día `onIso`, con las dos fechas `YYYY-MM-DD`. Quien
+// nació un 29 de febrero los cumple el 1 de marzo en un año no bisiesto. Sin
+// una de las dos fechas, o con el nacimiento después de `onIso`, null.
+export function ageOn(birthIso, onIso) {
+  const birth = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthIso || ""));
+  const on = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(onIso || ""));
+  if (!birth || !on) return null;
+  const beforeBirthday = `${on[2]}${on[3]}` < `${birth[2]}${birth[3]}`;
+  const age = Number(on[1]) - Number(birth[1]) - (beforeBirthday ? 1 : 0);
+  return age < 0 ? null : age;
+}
+
 // Las celdas de la grilla de un mes `YYYY-MM`, con la semana desde el lunes:
 // la fecha de cada día y `null` en los huecos del principio y del final.
 export function monthCells(month) {

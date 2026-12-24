@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   TOKEN_LENGTH,
   addDays,
+  formAgeOn,
   formCounts,
   hiringDraft,
   hiringError,
@@ -15,6 +16,8 @@ import {
   linkPatch,
   linkState,
   linkUrl,
+  minorForms,
+  minorsMessage,
   newLinkToken,
   withPrincipal,
 } from "./hirings";
@@ -205,5 +208,34 @@ describe("hiringRemovalMessage", () => {
       "Se elimina junto con sus 2 links y su ficha de ingreso, con las fotos del carnet. Los links dejan de funcionar. No se puede deshacer.",
     );
     expect(hiringRemovalMessage(1, 3)).toMatch(/^Se elimina junto con su link y sus 3 fichas de ingreso/);
+  });
+});
+
+describe("menores de edad", () => {
+  const START = "2026-12-28";
+  const forms = [
+    { id: "a", birthDate: "1990-03-05" },
+    { id: "b", birthDate: "2008-12-29" },
+    { id: "c", birthDate: "2008-12-28" },
+    { id: "d", birthDate: "1995-01-01", corrections: { birthDate: "2010-01-01" } },
+    { id: "e", birthDate: "2010-01-01", corrections: { birthDate: "1995-01-01" } },
+    { id: "f" },
+  ];
+
+  it("la edad es la del día de la entrada, con la fecha corregida si la hay", () => {
+    expect(formAgeOn(forms[0], START)).toBe(36);
+    expect(formAgeOn(forms[3], START)).toBe(16);
+    expect(formAgeOn(forms[4], START)).toBe(31);
+    expect(formAgeOn(forms[5], START)).toBeNull();
+  });
+
+  it("menor es quien no cumple 18 hasta después de la entrada", () => {
+    expect(minorForms(forms, START).map((f) => f.id)).toEqual(["b", "d"]);
+    expect(minorForms(undefined, START)).toEqual([]);
+  });
+
+  it("el aviso dice cuántos y a qué fecha", () => {
+    expect(minorsMessage(1, START)).toBe("Hay una persona menor de edad en la lista: tiene menos de 18 años el 28-12-2026, el día de la entrada.");
+    expect(minorsMessage(3, START)).toBe("Hay 3 personas menores de edad en la lista: tienen menos de 18 años el 28-12-2026, el día de la entrada.");
   });
 });

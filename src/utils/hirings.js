@@ -1,4 +1,4 @@
-import { dmyOf } from "./dates";
+import { ageOn, dmyOf } from "./dates";
 import { millisOf } from "./syncedList";
 import { unshout } from "./textCase";
 
@@ -181,6 +181,28 @@ export function formCounts(forms) {
   const counts = { pending: 0, applied: 0, rejected: 0 };
   for (const f of forms || []) if (counts[f.status] !== undefined) counts[f.status] += 1;
   return counts;
+}
+
+// La mayoría de edad.
+export const ADULT_AGE = 18;
+
+// La edad de quien envió una ficha el día `onIso` (la entrada de la
+// contratación), con la fecha de nacimiento que corrigió la oficina si la
+// hay. null sin fecha de nacimiento.
+export const formAgeOn = (form, onIso) => ageOn(form?.corrections?.birthDate || form?.birthDate, onIso);
+
+// Las fichas de quien tiene menos de 18 años el día `onIso`.
+export function minorForms(forms, onIso) {
+  return (forms || []).filter((f) => {
+    const age = formAgeOn(f, onIso);
+    return age !== null && age < ADULT_AGE;
+  });
+}
+
+// El aviso sobre la lista de fichas cuando hay menores de edad.
+export function minorsMessage(count, startDate) {
+  const who = count === 1 ? "Hay una persona menor de edad" : `Hay ${count} personas menores de edad`;
+  return `${who} en la lista: ${count === 1 ? "tiene" : "tienen"} menos de ${ADULT_AGE} años el ${dmyOf(startDate)}, el día de la entrada.`;
 }
 
 // Lo que dice la confirmación al eliminar una contratación: lo que se va con
