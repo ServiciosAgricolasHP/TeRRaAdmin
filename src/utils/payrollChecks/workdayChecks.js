@@ -14,7 +14,6 @@ import {
   dateRanges,
   daysBetween,
   laborText,
-  listText,
   originText,
   worstSeverity,
 } from "./checkContext";
@@ -54,20 +53,22 @@ const groupBy = (list, keyOf) => {
 
 // La misma jornada dos veces: misma persona, ciclo, labor, día y tipo (envase,
 // etapa o piso) en dos documentos. Pasa cuando la ficha cambió de RUT o se
-// unió con otra: el id de la jornada lleva el RUT con que se creó.
+// unió con otra: el id de la jornada lleva el RUT con que se creó. Una fila por
+// copia, con lo que paga cada una y dónde está, que es la plata que se paga
+// dos veces.
 export function duplicateWorkdays(ctx) {
   const groups = groupBy(ctx.facts, (f) => [f.person, f.wd.cycleId, f.wd.laborId, f.wd.date, f.combo].join("|"));
   const found = [];
   for (const list of groups.values()) {
     if (list.length < 2 || !list.some((f) => f.own)) continue;
-    const f = list[0];
-    const where = listText([...new Set(list.map((x) => originText(x, ctx)))]);
-    found.push({
-      person: f.person,
-      severity: SEVERITY.red,
-      sortKey: f.wd.date,
-      line: `${fmtShortDate(f.wd.date)} ${laborText(f)}: ${list.length} jornadas iguales (${where})`,
-    });
+    for (const f of list) {
+      found.push({
+        person: f.person,
+        severity: SEVERITY.red,
+        sortKey: f.wd.date,
+        cells: [fmtShortDate(f.wd.date), f.labor?.name || "Labor", f.cycle?.label || "", fmtCurrency(f.pay), originText(f, ctx)],
+      });
+    }
   }
   return byPerson(found);
 }

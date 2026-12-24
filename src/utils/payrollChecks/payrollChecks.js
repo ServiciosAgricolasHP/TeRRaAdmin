@@ -31,7 +31,9 @@ export const PAYROLL_CHECKS = [
     id: "duplicateWorkday",
     run: duplicateWorkdays,
     title: "Jornada repetida",
-    explanation: "La misma persona tiene dos jornadas iguales (ciclo, labor, día y tipo). Pasa cuando la ficha cambió de RUT o se unió con otra, y se paga dos veces.",
+    explanation:
+      "La misma persona tiene dos jornadas iguales (ciclo, labor, día y tipo). Pasa cuando la ficha cambió de RUT o se unió con otra, y se paga dos veces. Va una fila por copia, con lo que paga cada una y dónde está.",
+    columns: WORKDAY_COLUMNS,
   },
   {
     id: "sameDayLabors",

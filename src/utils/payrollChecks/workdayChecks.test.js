@@ -48,7 +48,11 @@ describe("duplicateWorkdays", () => {
     const res = duplicateWorkdays(ctxOf([wd("c1", "poda", "1-9", "2026-11-03"), wd("c1", "poda", "100-1", "2026-11-03")]));
     expect(res).toHaveLength(1);
     expect(res[0]).toMatchObject({ person: "1-9", severity: "red" });
-    expect(res[0].lines[0]).toContain("2 jornadas iguales");
+    // Una fila por copia, con lo que paga cada una: es la plata que se paga dos veces.
+    expect(res[0].rows).toEqual([
+      ["03-nov", "Poda", "Ciclo Uno", "$1.000", "en esta nómina"],
+      ["03-nov", "Poda", "Ciclo Uno", "$1.000", "en esta nómina"],
+    ]);
   });
 
   it("no marca dos envases distintos de la misma cosecha", () => {
@@ -59,6 +63,16 @@ describe("duplicateWorkdays", () => {
   it("no marca la cosecha y su piso", () => {
     const res = duplicateWorkdays(ctxOf([wd("c1", "cos", "1-9", "2026-11-03", { ck: "1_1" }), wd("c1", "cos", "1-9", "2026-11-03", { ck: "_piso" })]));
     expect(res).toEqual([]);
+  });
+
+  it("una copia en otra nómina va con su monto y de dónde es", () => {
+    const res = duplicateWorkdays(
+      ctxOf([wd("c1", "poda", "1-9", "2026-11-03", { amount: 25000 })], [wd("c1", "poda", "100-1", "2026-11-03", { amount: 20000, payrollId: "p0" })]),
+    );
+    expect(res[0].rows).toEqual([
+      ["03-nov", "Poda", "Ciclo Uno", "$25.000", "en esta nómina"],
+      ["03-nov", "Poda", "Ciclo Uno", "$20.000", "en Nómina Vieja"],
+    ]);
   });
 
   it("ignora un duplicado que no toca la nómina", () => {
