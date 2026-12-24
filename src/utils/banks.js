@@ -20,8 +20,10 @@ export const BANKS = [
   { code: "053", name: "Banco Ripley" },
   { code: "031", name: "HSBC Bank (Chile)" },
   { code: "014", name: "Scotiabank / Sud Americano" },
-  { code: "730", name: "Tempo" },
+  { code: "730", name: "Tenpo" },
   { code: "875", name: "Mercado Pago" },
+  { code: "672", name: "Coopeuch" },
+  { code: "732", name: "Caja Los Andes (Tapp)" },
 ];
 
 export const ACCOUNT_TYPES = [
