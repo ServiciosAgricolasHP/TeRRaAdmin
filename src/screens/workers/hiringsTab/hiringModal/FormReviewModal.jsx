@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { CopyRut } from "../../../../components/CopyRut";
+import { FileViewer } from "../../../../components/FileViewer";
 import Modal, { ModalCloseButton } from "../../../../components/Modal";
 import { TypeToConfirm } from "../../../../components/TypeToConfirm";
 import { useFileUrl } from "../../../../hooks/useFileUrl";
@@ -24,9 +25,15 @@ const whenOf = (ts) => {
   return ms ? new Date(ms).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "";
 };
 
-// Una foto del carnet, pedida a Storage al mostrarse. Un clic la abre en otra
-// pestaña, en grande.
-function IdPhoto({ path, label }) {
+// Las dos caras del carnet.
+const PHOTO_SIDES = [
+  ["front", "Carnet, frente"],
+  ["back", "Carnet, reverso"],
+];
+
+// Una foto del carnet, pedida a Storage al mostrarse. Un clic la abre en
+// grande, en el visor de archivos (`onOpen`).
+function IdPhoto({ path, label, onOpen }) {
   const { url, failed } = useFileUrl(path);
   return (
     <figure className="space-y-1">
@@ -38,9 +45,9 @@ function IdPhoto({ path, label }) {
       ) : !url ? (
         <div className="flex h-32 items-center justify-center rounded-md border border-[var(--color-border)] text-xs text-[var(--color-muted)]">Cargando…</div>
       ) : (
-        <a href={url} target="_blank" rel="noreferrer" title="Abrir en grande">
+        <button type="button" onClick={onOpen} title="Ver en grande" className="block w-full cursor-zoom-in">
           <img src={url} alt={label} className="max-h-56 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] object-contain" />
-        </a>
+        </button>
       )}
     </figure>
   );
@@ -52,9 +59,10 @@ function IdPhoto({ path, label }) {
 // corregido se marca y se toma. "Aplicar a la ficha" crea al trabajador o le
 // escribe los campos elegidos, con las correcciones, y crea su contrato si se
 // marca la casilla, que parte sin marcar y se apaga si el contrato se cruza
-// con otro período. Una rechazada se puede volver a revisar. En cualquier
-// estado se puede eliminar, con sus fotos; su cupo vuelve al link (`link`, el
-// que la trajo).
+// con otro período. Las fotos se ven en grande en el visor de archivos, y se
+// pasa de una a la otra. Una rechazada se puede volver a revisar. En
+// cualquier estado se puede eliminar, con sus fotos; su cupo vuelve al link
+// (`link`, el que la trajo).
 export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, link, onClose, onDone }) {
   const pending = form.status === "pending";
   const supervisorName = link?.supervisorName || "";
@@ -68,6 +76,13 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
   const [withEmployment, setWithEmployment] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [viewing, setViewing] = useState(null);
+  const photos = PHOTO_SIDES.filter(([side]) => form.idPhotos?.[side]).map(([side, name]) => ({
+    path: form.idPhotos[side],
+    name,
+    contentType: "image/*",
+    context: form.name,
+  }));
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -199,8 +214,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
           <div className="grid grid-cols-2 content-start gap-2 md:grid-cols-1">
-            <IdPhoto path={form.idPhotos?.front} label="Carnet, frente" />
-            <IdPhoto path={form.idPhotos?.back} label="Carnet, reverso" />
+            {PHOTO_SIDES.map(([side, label]) => (
+              <IdPhoto key={side} path={form.idPhotos?.[side]} label={label} onOpen={() => setViewing(form.idPhotos?.[side])} />
+            ))}
           </div>
 
           <div className="min-w-0 space-y-2">
@@ -326,6 +342,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
         onConfirm={remove}
         onCancel={() => setRemoving(false)}
       />
+      {viewing && (
+        <FileViewer files={photos} startIndex={Math.max(0, photos.findIndex((f) => f.path === viewing))} onClose={() => setViewing(null)} />
+      )}
     </Modal>
   );
 }
