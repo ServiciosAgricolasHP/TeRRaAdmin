@@ -12,7 +12,20 @@ import { SEVERITY, buildCheckContext, severityRank } from "./checkContext";
 
 export { SEVERITY, SEVERITY_ORDER } from "./checkContext";
 
-// Las revisiones, en el orden en que se muestran dentro de cada nivel.
+// Las columnas de las revisiones que muestran jornadas: cuándo fue, dónde y
+// lo que paga.
+const WORKDAY_COLUMNS = [
+  { label: "Día" },
+  { label: "Labor", wide: true },
+  { label: "Faena / Subfaena / Ciclo", wide: true },
+  { label: "Monto", align: "right" },
+  { label: "Dónde" },
+];
+
+// Las revisiones, en el orden en que se muestran dentro de cada nivel. Con
+// `columns`, lo encontrado se muestra como tabla, una fila por hallazgo
+// (`rows` de la alerta): `wide` recorta la celda larga y `align: "right"`
+// alinea los montos a la derecha.
 export const PAYROLL_CHECKS = [
   {
     id: "duplicateWorkday",
@@ -24,7 +37,9 @@ export const PAYROLL_CHECKS = [
     id: "sameDayLabors",
     run: sameDayLabors,
     title: "Más de una labor el mismo día",
-    explanation: "Trabajó en más de una labor o cosecha el mismo día, en esta nómina o en otros ciclos abiertos. Puede ser verdad (mañana y tarde), pero dos labores pagadas por día son dos días completos.",
+    explanation:
+      "Trabajó en más de una labor o cosecha el mismo día, en esta nómina o en otros ciclos abiertos. Puede ser verdad (mañana y tarde), pero dos labores pagadas por día son dos días completos. Una labor que ese día no paga nada no cuenta: esa va en \"Jornada en $0\".",
+    columns: WORKDAY_COLUMNS,
   },
   {
     id: "zeroAmount",
@@ -149,7 +164,8 @@ export const checkOf = (checkId) => checkById.get(checkId) || null;
 export const checkKey = (checkId, person) => `${checkId}|${person}`;
 
 // Las alertas de la nómina: `[{ key, checkId, person, rut, name, severity, lines }]`,
-// de la más grave a la más leve, por revisión y por nombre. Las de "Sin
+// de la más grave a la más leve, por revisión y por nombre. Las de una
+// revisión con `columns` traen además sus filas (`rows`). Las de "Sin
 // grupo" traen además el grupo sugerido (`suggestion`, ver
 // `suggestGroupLeader`), las de un grupo que no está en la lista, ese grupo
 // (`missingLeader`), y las de una cuenta compartida, la cuenta (`account`,
@@ -175,6 +191,7 @@ export function payrollChecksOf(input) {
         name: row?.name || worker?.name || "",
         severity: found.severity,
         lines: found.lines,
+        ...(found.rows ? { rows: found.rows } : {}),
         ...(check.suggest ? { suggestion: check.suggest(ctx, found.person) } : {}),
         ...(found.missingLeader ? { missingLeader: found.missingLeader } : {}),
         ...(found.account ? { account: found.account } : {}),

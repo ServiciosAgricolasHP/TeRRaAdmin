@@ -19,14 +19,26 @@ function accountText({ account, alerts }) {
   return `• Cuenta de ${holder}: ${listText(alerts.map((a) => `${a.name || "(sin nombre)"} (${normalizeRut(a.rut)})`))}`;
 }
 
+// Una revisión con columnas: una tabla con una fila por hallazgo, con la
+// persona y su RUT adelante y las celdas separadas con tabulaciones, para
+// pegarla en una planilla.
+function tableText(check, alerts) {
+  const head = ["Persona", "RUT", ...check.columns.map((c) => c.label)].join("\t");
+  const rows = alerts.flatMap((a) => a.rows.map((cells) => [a.name || "(sin nombre)", normalizeRut(a.rut), ...cells].join("\t")));
+  return [head, ...rows];
+}
+
 // Una revisión: su título, cuántas personas faltan y una línea por persona o,
-// en las cuentas compartidas, una por cuenta. Vacío si están todas revisadas.
+// en las cuentas compartidas, una por cuenta. Las que se muestran como tabla
+// se copian como tabla. Vacío si están todas revisadas.
 export function checkGroupText(check, alerts) {
   const open = (alerts || []).filter((a) => !a.review);
   if (!open.length) return "";
   const byAccount = sharedAccountGroups(open);
   const rest = open.filter((a) => !a.account);
-  const lines = [...byAccount.map(accountText), ...rest.map(alertText)];
+  const withRows = check.columns ? rest.filter((a) => a.rows?.length) : [];
+  const plain = check.columns ? rest.filter((a) => !a.rows?.length) : rest;
+  const lines = [...byAccount.map(accountText), ...(withRows.length ? tableText(check, withRows) : []), ...plain.map(alertText)];
   return [`${SEVERITY_ICON[worstSeverity(open.map((a) => a.severity))]} ${check.title} (${open.length})`, ...lines].join("\n");
 }
 

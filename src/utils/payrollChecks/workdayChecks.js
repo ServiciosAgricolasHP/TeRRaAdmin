@@ -1,6 +1,8 @@
 // Revisiones de las jornadas que paga la nómina. Cada una devuelve
 // `[{ person, severity, lines }]`: una entrada por persona, con una línea por
-// cosa encontrada.
+// cosa encontrada. Las que muestran sus hallazgos como tabla (las columnas
+// van en `PAYROLL_CHECKS`) traen además `rows`, una fila de celdas por
+// hallazgo.
 import { localIsoDate } from "../dates";
 import { fmtCurrency, fmtNumber, fmtShortDate } from "../format";
 import { isPrefixSyncing } from "../harvestSync";
@@ -8,6 +10,7 @@ import {
   DAY_LABOR_TYPES,
   PRODUCTION_LABOR_TYPES,
   SEVERITY,
+  cellsLine,
   dateRanges,
   daysBetween,
   laborText,
@@ -23,16 +26,19 @@ export const OUTLIER_MIN_PEERS = 5;
 // Más días seguidos que esto, sin descanso.
 export const MAX_STREAK_DAYS = 6;
 
-// Junta lo encontrado por persona.
+// Junta lo encontrado por persona. Un hallazgo con celdas (`cells`) es una
+// fila de la tabla de su revisión, y su línea son sus celdas juntas.
 function byPerson(found) {
   const map = new Map();
-  for (const { person, severity, line, sortKey = "" } of found) {
+  for (const { person, severity, line, cells = null, sortKey = "" } of found) {
     if (!map.has(person)) map.set(person, []);
-    map.get(person).push({ severity, line, sortKey });
+    map.get(person).push({ severity, line: cells ? cellsLine(cells) : line, cells, sortKey });
   }
   return [...map].map(([person, list]) => {
     list.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-    return { person, severity: worstSeverity(list.map((x) => x.severity)), lines: list.map((x) => x.line) };
+    const out = { person, severity: worstSeverity(list.map((x) => x.severity)), lines: list.map((x) => x.line) };
+    if (list.every((x) => x.cells)) out.rows = list.map((x) => x.cells);
+    return out;
   });
 }
 
@@ -68,8 +74,9 @@ export function duplicateWorkdays(ctx) {
 
 // Más de una labor o cosecha el mismo día, en la nómina o contra otros ciclos
 // abiertos. Puede ser verdad (mañana y tarde), pero con dos labores pagadas
-// por día son dos días completos. Cada labor va con lo que paga ese día:
-// todos sus envases y su piso.
+// por día son dos días completos. Una fila por labor, con lo que paga ese día
+// (todos sus envases y su piso) y dónde está. Una labor que ese día no paga
+// nada no es un día pagado y no cuenta: esa va en la revisión "Jornada en $0".
 export function sameDayLabors(ctx) {
   const groups = groupBy(ctx.facts, (f) => `${f.person}|${f.wd.date}`);
   const found = [];
@@ -81,16 +88,18 @@ export function sameDayLabors(ctx) {
       const keep = !f.piso && (!prev.fact || (f.own && !prev.fact.own));
       labors.set(k, { fact: keep ? f : prev.fact, amount: prev.amount + f.pay });
     }
-    const distinct = [...labors.values()].filter((x) => x.fact);
+    const distinct = [...labors.values()].filter((x) => x.fact && x.amount > 0);
     if (distinct.length < 2 || !distinct.some((x) => x.fact.own)) continue;
     const dayLabors = distinct.filter((x) => DAY_LABOR_TYPES.has(x.fact.type)).length;
-    const f = distinct[0].fact;
-    found.push({
-      person: f.person,
-      severity: dayLabors >= 2 ? SEVERITY.red : SEVERITY.orange,
-      sortKey: f.wd.date,
-      line: `${fmtShortDate(f.wd.date)}: ${listText(distinct.map((x) => `${laborText(x.fact)} ${fmtCurrency(x.amount)} (${originText(x.fact, ctx)})`))}`,
-    });
+    const severity = dayLabors >= 2 ? SEVERITY.red : SEVERITY.orange;
+    for (const { fact, amount } of distinct) {
+      found.push({
+        person: fact.person,
+        severity,
+        sortKey: fact.wd.date,
+        cells: [fmtShortDate(fact.wd.date), fact.labor?.name || "Labor", fact.cycle?.label || "", fmtCurrency(amount), originText(fact, ctx)],
+      });
+    }
   }
   return byPerson(found);
 }
