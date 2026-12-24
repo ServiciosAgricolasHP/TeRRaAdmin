@@ -8,6 +8,7 @@ import {
   bankName,
   accountTypeLabel,
   rutWithoutDv,
+  cashBankDetails,
   defaultBankDetails,
   isCuentaRut,
   isCashBank,
@@ -154,6 +155,21 @@ describe("defaultBankDetails", () => {
 
   it("lo que arma pasa el reconocedor de Cuenta RUT", () => {
     expect(isCuentaRut(defaultBankDetails("12345678-9"))).toBe(true);
+  });
+});
+
+describe("cashBankDetails", () => {
+  it("deja el pago a nombre del trabajador y conserva el número y el tipo de la ficha", () => {
+    expect(cashBankDetails({ rut: "12345678-9", bankDetails: ["11111111-1", "987654", 0, "016"] })).toEqual(["12345678-9", "987654", 0, CASH_BANK_CODE]);
+  });
+
+  it("sin número, el relleno es el RUT sin dígito verificador", () => {
+    expect(cashBankDetails({ id: "9876543-K", bankDetails: [] })).toEqual(["9876543-K", "9876543", ACCOUNT_TYPE_RUT, CASH_BANK_CODE]);
+    expect(cashBankDetails({ rut: "12.345.678-9" })).toEqual(["12345678-9", "12345678", ACCOUNT_TYPE_RUT, CASH_BANK_CODE]);
+  });
+
+  it("lo que arma cuenta como efectivo", () => {
+    expect(isCashBank(cashBankDetails({ rut: "12345678-9" })[3])).toBe(true);
   });
 });
 

@@ -4,12 +4,13 @@ import { ModuleRegistry, AllCommunityModule } from "ag-grid-community";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import { AG_GRID_LOCALE_ES } from "../../utils/agGridLocale";
-import { deleteWorkerSafe, detectQueryKind, listWorkers } from "../../services/workersService";
+import { assignPaymentAccounts, deleteWorkerSafe, detectQueryKind, listWorkers } from "../../services/workersService";
 import { formatRutForDisplay } from "../../utils/rutUtils";
 import { CopyRut } from "../../components/CopyRut";
 import {
   bankName,
   accountTypeLabel,
+  cashBankDetails,
   isCuentaRut,
   isCashBank,
   paysToOtherPerson,
@@ -56,6 +57,8 @@ export default function WorkersTab() {
   const isMobile = useIsMobile();
   const [edit, setEdit] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  // La ficha que se está pasando a efectivo desde su fila.
+  const [toCash, setToCash] = useState(null);
   // La ficha duplicada que se está uniendo a otra (Unir fichas).
   const [merging, setMerging] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -212,6 +215,25 @@ export default function WorkersTab() {
 
   const askDelete = (worker) => setConfirm({ worker });
   const askMerge = (worker) => setMerging(worker);
+  const askCash = (worker) => setToCash({ worker });
+
+  // Pasa la ficha a efectivo: el pago queda a su nombre, sin cuenta ni
+  // titular. Volver a banco necesita un número de cuenta, así que va en su
+  // ficha.
+  const doCash = async () => {
+    if (!toCash) return;
+    const worker = toCash.worker;
+    setToCash((c) => ({ ...c, busy: true }));
+    const { error: err } = await attempt(async () => {
+      await assignPaymentAccounts([{ worker, bankDetails: cashBankDetails(worker) }]);
+      setToCash(null);
+      await refreshCache();
+    });
+    if (err) {
+      toast.error(errorText(err, "Error al marcar en efectivo"));
+      setToCash(null);
+    }
+  };
   const doDelete = async () => {
     if (!confirm) return;
     setConfirm((c) => ({ ...c, busy: true }));
@@ -231,7 +253,7 @@ export default function WorkersTab() {
   // `actionsRef`, que se pone al día después de cada render.
   const actionsRef = useRef(null);
   useEffect(() => {
-    actionsRef.current = { openEdit, askDelete, askMerge };
+    actionsRef.current = { openEdit, askDelete, askMerge, askCash };
   });
   const columnDefs = useMemo(
     () => [
@@ -297,14 +319,14 @@ export default function WorkersTab() {
       },
       {
         headerName: "",
-        width: 260,
+        width: 300,
         pinned: "right",
         cellRenderer: (p) => {
           const isCash = isCashBank(p.data.bankDetails?.[3]);
           return (
             <div className="flex h-full items-center gap-1">
-              {/* Indicador de forma de pago, no un toggle: Banco ↔ Efectivo
-                  se cambia en el modal de edición. */}
+              {/* Indicador de forma de pago, no un toggle: volver a banco
+                  necesita una cuenta y se pone en el modal de edición. */}
               <span
                 className={`inline-flex items-center rounded-md border px-2 py-1 text-xs ${
                   isCash
@@ -315,6 +337,17 @@ export default function WorkersTab() {
               >
                 {isCash ? "💵 Efectivo" : "🏦 Transferencia"}
               </span>
+              {/* A quien le falta la cuenta se le marca el efectivo desde la
+                  fila, sin abrir la ficha. */}
+              {lacksAccount(p.data.bankDetails) && (
+                <button
+                  onClick={() => actionsRef.current.askCash(p.data)}
+                  title="Marcar que cobra en efectivo"
+                  className="rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)] hover:opacity-80"
+                >
+                  💵
+                </button>
+              )}
               <button
                 onClick={() => setSummary(p.data)}
                 title="Ver resumen del trabajador"
@@ -587,6 +620,15 @@ export default function WorkersTab() {
                     >
                       {isCash ? "💵 Efectivo" : "🏦 Transferencia"}
                     </span>
+                    {lacksAccount(w.bankDetails) && (
+                      <button
+                        onClick={() => askCash(w)}
+                        title="Marcar que cobra en efectivo"
+                        className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)] hover:opacity-80"
+                      >
+                        💵 Efectivo
+                      </button>
+                    )}
                     <button
                       onClick={() => setSummary(w)}
                       title="Ver resumen del trabajador"
@@ -660,6 +702,20 @@ export default function WorkersTab() {
       <GroupSummaryModal
         open={groupSummaryOpen}
         onClose={() => setGroupSummaryOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={!!toCash}
+        title="Cobrar en efectivo"
+        message={
+          toCash
+            ? `${toCash.worker.name} pasa a cobrar en efectivo: no va al archivo del banco y entra al sobre de su grupo. Para volver a banco hay que ponerle una cuenta en su ficha.`
+            : ""
+        }
+        confirmLabel="💵 Efectivo"
+        busy={toCash?.busy}
+        onCancel={() => !toCash?.busy && setToCash(null)}
+        onConfirm={doCash}
       />
 
       <ConfirmDialog

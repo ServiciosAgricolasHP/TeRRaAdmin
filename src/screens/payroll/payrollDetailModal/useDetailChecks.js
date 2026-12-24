@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useToast } from "../../../contexts/ToastContext";
 import { saveReviewChange, setItemsGroupLeader, setItemsPayment } from "../../../services/payrollsService";
 import { attempt } from "../../../utils/attempt";
+import { isCashBank } from "../../../utils/banks";
 import { errorText } from "../../../utils/errorText";
 import { usePayrollChecks } from "../usePayrollChecks";
 
@@ -74,14 +75,20 @@ export function useDetailChecks({ payroll, snapshot, snapshotLoading, cycles, wo
     await onChanged?.();
   };
 
-  // La cuenta va primero a las fichas y después a la nómina.
+  // La cuenta va primero a las fichas y después a la nómina. Pasar a alguien a
+  // efectivo lo saca del archivo del banco y lo suma al efectivo: con las
+  // transferencias ya pagadas no se puede, y no se escribe nada.
   const assignAccounts = async (assignments) => {
+    if (payroll.bankPaidAt && assignments.some((a) => isCashBank(a.bankDetails?.[3]))) {
+      toast.error("Las transferencias de esta nómina ya se pagaron: reviértelas antes de pasar a alguien a efectivo.");
+      return;
+    }
     if (!(await checks.assignAccounts(assignments))) return;
     setSaving(true);
     const { error } = await attempt(() => setItemsPayment(payroll.id, assignments));
     setSaving(false);
     if (error) {
-      toast.error(`La cuenta quedó en las fichas, pero no en la nómina: ${errorText(error)}`);
+      toast.error(`La forma de pago quedó en las fichas, pero no en la nómina: ${errorText(error)}`);
       return;
     }
     await onChanged?.();
