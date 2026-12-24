@@ -15,15 +15,18 @@ import {
   paysToOtherPerson,
   cleanAccountNumber,
 } from "../utils/banks";
+import { isLeaderAccount, leaderPaymentFields } from "../utils/leaderAccounts";
 
 // La forma de pago de la ficha: banco o efectivo, y la cuenta. Edita `form`
 // de la ficha con `setForm`. Se pliega, con la cuenta como resumen, y abre
-// desplegada.
-export default function PaymentSection({ form, setForm }) {
+// desplegada. Con `leaderAccount` (`leaderAccountOf`), "👥 Cuenta del líder"
+// pone la cuenta del líder de grupo en un clic.
+export default function PaymentSection({ form, setForm, leaderAccount = null }) {
   const accType = Number(form.bd_accountType);
   const isCuentaRutSelected = accType === ACCOUNT_TYPE_RUT;
   const isCash = isCashBank(form.bd_bankCode);
   const payeeIsOther = paysToOtherPerson(form.rut, form.bd_paymentRut);
+  const onLeaderAccount = !isCash && isLeaderAccount(form, leaderAccount);
   const summary = isCash
     ? "💵 Efectivo"
     : `🏦 ${bankName(form.bd_bankCode)} · ${accountTypeLabel(accType)} · ${form.bd_accountNumber || "sin número"}`;
@@ -65,6 +68,12 @@ export default function PaymentSection({ form, setForm }) {
     });
   };
 
+  // La cuenta del líder, con él (o el titular de su cuenta) como titular.
+  const assignLeaderAccount = () => {
+    if (!leaderAccount) return;
+    setForm((f) => ({ ...f, ...leaderPaymentFields(leaderAccount, normalizeRut(f.rut)) }));
+  };
+
   const onAccountTypeChange = (v) => {
     const t = Number(v);
     setForm((f) => {
@@ -89,14 +98,29 @@ export default function PaymentSection({ form, setForm }) {
   return (
     <FoldSection title="Forma de pago" summary={summary} defaultOpen>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        {!isCash && isCuentaRutSelected ? (
-          <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
-            Cuenta RUT (Banco Estado)
-          </span>
-        ) : (
-          <span />
-        )}
+        <div className="flex flex-wrap items-center gap-1">
+          {!isCash && isCuentaRutSelected && (
+            <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
+              Cuenta RUT (Banco Estado)
+            </span>
+          )}
+          {onLeaderAccount && (
+            <span className="rounded bg-[var(--color-accent-soft)] px-2 py-0.5 text-xs text-[var(--color-accent)]">
+              👥 Cuenta de {leaderAccount.name}, su líder
+            </span>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
+          {leaderAccount && !onLeaderAccount && (
+            <button
+              type="button"
+              onClick={assignLeaderAccount}
+              className="min-h-[32px] rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)]"
+              title={`Cobrar en la cuenta de ${leaderAccount.name}, líder de ${leaderAccount.group}`}
+            >
+              👥 Cuenta del líder
+            </button>
+          )}
           <button
             type="button"
             onClick={assignCuentaRut}

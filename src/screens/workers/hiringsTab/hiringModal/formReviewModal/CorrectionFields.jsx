@@ -69,9 +69,10 @@ function FieldNotes({ row, worker, takes, onTake }) {
 // La corrección de una ficha de ingreso antes de aplicarla: los mismos campos
 // de la ficha del trabajador, que parten de lo que escribió la persona
 // (`draft`). La forma de pago usa la sección de la ficha del trabajador
-// (`PaymentSection`), con sus reglas. Cada dato es una tarjeta, una columna en
-// el teléfono y dos en pantallas anchas.
-export default function CorrectionFields({ rows, draft, onEdit, worker, takes, onTake, paymentError }) {
+// (`PaymentSection`), con sus reglas y "👥 Cuenta del líder" si el líder
+// elegido tiene cuenta (`leaderAccount`). Cada dato es una tarjeta, una columna
+// en el teléfono y dos en pantallas anchas.
+export default function CorrectionFields({ rows, draft, onEdit, worker, takes, onTake, paymentError, leaderAccount = null }) {
   const baseId = useId();
   const bankRow = rows.find((r) => r.key === "bank");
   return (
@@ -92,7 +93,7 @@ export default function CorrectionFields({ rows, draft, onEdit, worker, takes, o
         })}
       {bankRow && (
         <div className="min-w-0 space-y-1.5 sm:col-span-2">
-          <PaymentSection form={draft} setForm={(update) => onEdit("bank", update)} />
+          <PaymentSection form={draft} setForm={(update) => onEdit("bank", update)} leaderAccount={leaderAccount} />
           <div className="px-1">
             <FieldNotes row={bankRow} worker={worker} takes={takes} onTake={onTake} />
           </div>

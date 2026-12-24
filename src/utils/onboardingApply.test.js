@@ -168,6 +168,20 @@ describe("applyItem", () => {
     const item = applyItem({ form: FORM, worker, takes: ["address"], hiring: HIRING, employments: [] });
     expect(item.patch).toEqual({ address: "Pasaje Uno 123" });
   });
+
+  it("un trabajador nuevo parte con el líder elegido, o sin líder", () => {
+    expect(applyItem({ form: FORM, worker: null, hiring: HIRING, employments: [], leader: "juan perez" }).newWorker.groupLeader).toEqual(["JUAN PEREZ"]);
+    expect(applyItem({ form: FORM, worker: null, hiring: HIRING, employments: [] }).newWorker.groupLeader).toEqual([]);
+  });
+
+  it("a uno que existe, el líder elegido se suma a su historial si es otro", () => {
+    const worker = { id: "w1", rut: "12345678-5", name: "Carla", address: "Pasaje Uno 123", groupLeader: ["ANA SOTO", "CHILENOS"] };
+    expect(applyItem({ form: FORM, worker, takes: [], hiring: HIRING, employments: [], leader: "JUAN PEREZ" }).patch).toEqual({
+      groupLeader: ["JUAN PEREZ", "ANA SOTO", "CHILENOS"],
+    });
+    expect(applyItem({ form: FORM, worker, takes: [], hiring: HIRING, employments: [], leader: "ana soto" }).patch).toEqual({});
+    expect(applyItem({ form: FORM, worker, takes: [], hiring: HIRING, employments: [] }).patch).toEqual({});
+  });
 });
 
 describe("planApply", () => {

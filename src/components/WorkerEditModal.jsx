@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "./Modal";
 import TextField from "./TextField";
-import { ensureGroupLeaders, listGroupLeaders, workersService } from "../services";
-import { enabledLeaderNames } from "../utils/groupLeaders";
+import { ensureGroupLeaders, workersService } from "../services";
+import { enabledLeaderNames, leadableGroups } from "../utils/groupLeaders";
+import { leaderAccountOf, leaderWorkerOf } from "../utils/leaderAccounts";
 import { normalizeLeader } from "../utils/payroll";
-import { createWorker, findWorkerByRut } from "../services/workersService";
+import { accountSharersOnChange, createWorker, findWorkerByRut, moveSharedAccount } from "../services/workersService";
 import { formatRutForDisplay, normalizeRut, validateRut, isForeignRut } from "../utils/rutUtils";
 import { toProperName } from "../utils/nameUtils";
 import { findSimilarWorkers } from "../utils/similarity";
@@ -14,16 +15,21 @@ import PersonalDataFields from "./workerEditModal/PersonalDataFields";
 import PaymentSection from "./PaymentSection";
 import EmploymentHistory from "./workerEditModal/EmploymentHistory";
 import WorkerShareModal from "./workerEditModal/WorkerShareModal";
-import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE, paymentFieldsOf, paymentOfForm } from "../utils/banks";
+import SharedAccountDialog from "./workerEditModal/SharedAccountDialog";
+import LeadsGroupField from "./workerEditModal/LeadsGroupField";
+import { ACCOUNT_TYPE_RUT, DEFAULT_BANK_CODE, isCashBank, paymentFieldsOf, paymentOfForm } from "../utils/banks";
 import { attempt } from "../utils/attempt";
 import { useValuesChanged } from "../hooks/useValuesChanged";
 import { useReadSection } from "../hooks/useReadSection";
+import { useLeaderData } from "../hooks/useLeaderData";
 import { errorText } from "../utils/errorText";
 
-const NO_LEADERS = [];
-
 // `draft`: en un alta, el RUT y el nombre con que parte (`{ rut, name }`), como
-// lo que se buscó sin encontrarlo.
+// lo que se buscó sin encontrarlo. "👥 Lidera el grupo" une la ficha con su
+// grupo (`leadsGroup`): su cuenta es la que ofrece "👥 Cuenta del líder" en la
+// ficha de quien tiene ese líder. Al guardar una cuenta propia que cambió, si
+// otras fichas cobran en ella, se elige cuáles cambian con ella
+// (`SharedAccountDialog`).
 export default function WorkerEditModal({ open, mode, worker, draft, allWorkers = [], onClose, onSaved }) {
   useReadSection("Ficha del trabajador", open);
   const isCreate = mode === "create";
@@ -34,14 +40,17 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
   const [busy, setBusy] = useState(false);
   const [overrideSimilar, setOverrideSimilar] = useState(false);
   const [allowNewLeader, setAllowNewLeader] = useState(false);
-  const [leaderDocs, setLeaderDocs] = useState(NO_LEADERS);
+  const { leaderDocs, workers } = useLeaderData(open);
   const [sharing, setSharing] = useState(false);
+  // Las fichas que comparten la cuenta que cambia, mientras se elige qué hacer.
+  const [sharedPrompt, setSharedPrompt] = useState(null);
   // El pie fijo del modal envía el formulario por su id.
   const formId = useId();
 
   if (useValuesChanged([open, worker, isCreate, draft], { onMount: true }) && open) {
     setError("");
     setSharing(false);
+    setSharedPrompt(null);
     setOverrideSimilar(false);
     setAllowNewLeader(false);
     let initial;
@@ -52,6 +61,7 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
         email: "",
         groupLeader: "",
         groupLeaderHistory: [],
+        leadsGroup: "",
         bd_paymentRut: "",
         paymentName: "",
         bd_accountNumber: "",
@@ -69,6 +79,7 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
         email: worker?.email || "",
         groupLeader: worker?.groupLeader?.[0] || "",
         groupLeaderHistory: worker?.groupLeader || [],
+        leadsGroup: normalizeLeader(worker?.leadsGroup),
         ...paymentFieldsOf(worker?.bankDetails, worker?.paymentName, rut),
         ...personalDataOf(worker),
       };
@@ -83,20 +94,19 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
     return findSimilarWorkers(formName, allWorkers, { threshold: 0.8, limit: 4 });
   }, [isCreate, formName, allWorkers]);
 
-  // Los líderes habilitados de la lista (`groupLeader`), puesta al día al abrir.
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    listGroupLeaders()
-      .then((list) => { if (!cancelled) setLeaderDocs(list); })
-      .catch(() => { /* sin la lista, solo se puede crear uno */ });
-    return () => { cancelled = true; };
-  }, [open]);
   const existingLeaders = useMemo(() => enabledLeaderNames(leaderDocs), [leaderDocs]);
   // El líder que ya tiene la ficha, aunque no esté en la lista: se puede
   // guardar la ficha sin cambiarlo.
   const currentLeader = normalizeLeader(form?.groupLeaderHistory?.[0]);
   const leaderChoices = currentLeader && !existingLeaders.includes(currentLeader) ? [...existingLeaders, currentLeader] : existingLeaders;
+  // Los grupos que puede liderar, con el que ya lidera aunque no esté en la
+  // lista, y la ficha que hoy lidera el elegido, que lo deja al guardar.
+  const leadsGroup = normalizeLeader(form?.leadsGroup);
+  const leadable = leadableGroups(leaderDocs);
+  const leadChoices = leadsGroup && !leadable.includes(leadsGroup) ? [...leadable, leadsGroup] : leadable;
+  const previousLead = leadsGroup ? leaderWorkerOf(workers, leadsGroup, worker?.id) : null;
+  // La cuenta del líder de su grupo, si otra ficha lo lidera.
+  const leaderAccount = leaderAccountOf(leaderWorkerOf(workers, form?.groupLeader, worker?.id));
 
   const showSimilarBlock = isCreate && similarMatches.length > 0;
   const isForeign = form ? isForeignRut(form.rut) : false;
@@ -110,8 +120,14 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
 
   const qrCodes = (worker?.idQr || []).map((c) => String(c || "").trim()).filter(Boolean);
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
+    save(null);
+  };
+
+  // `shared`: las fichas que cobraban en la cuenta anterior y cambian con
+  // esta; `null` si todavía no se revisó si alguna la comparte.
+  const save = async (shared) => {
     setError("");
 
     const rut = normalizeRut(form.rut);
@@ -157,6 +173,17 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
 
     const email = form.email.trim();
     const personalData = personalDataPatch(form);
+    const leadsChanged = leadsGroup !== normalizeLeader(worker?.leadsGroup);
+
+    // Si cambia su cuenta propia y otras fichas cobran en ella, primero se
+    // elige cuáles cambian con ella.
+    if (!isCreate && shared === null) {
+      setBusy(true);
+      const { value: sharers, error: sharersError } = await attempt(() => accountSharersOnChange(worker, bankDetails));
+      setBusy(false);
+      if (sharersError) return setError(errorText(sharersError, "No se pudo revisar quién más cobra en la cuenta"));
+      if (sharers.length) return setSharedPrompt({ sharers, toCash: isCashBank(bankDetails[3]) });
+    }
 
     setBusy(true);
     const { error: err } = await attempt(async () => {
@@ -167,7 +194,7 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
       }
       if (isCreate) {
         await createWorker({ rut, name: form.name });
-        await workersService.update(rut, { groupLeader, idQr: [], bankDetails, paymentName, email, ...personalData });
+        await workersService.update(rut, { groupLeader, idQr: [], bankDetails, paymentName, email, ...(leadsGroup ? { leadsGroup } : {}), ...personalData });
       } else {
         // `idQr` no se escribe desde la ficha: lo asigna `assignQrCode`.
         await workersService.update(worker.id, {
@@ -192,13 +219,20 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
           groupLeader,
           bankDetails,
           paymentName,
+          ...(leadsChanged ? { leadsGroup } : {}),
           ...personalData,
         });
+        if (shared?.length) {
+          await moveSharedAccount({ owner: { ...worker, rut, name: toProperName(form.name) }, sharers: shared, bankDetails, paymentName });
+        }
       }
+      // Un grupo lo lidera una sola ficha: la que lo tenía lo deja.
+      if (leadsChanged && previousLead) await workersService.update(previousLead.id, { leadsGroup: "" });
       onSaved?.();
     });
     if (err) setError(errorText(err, "Error al guardar"));
     setBusy(false);
+    setSharedPrompt(null);
   };
 
   return (
@@ -341,6 +375,13 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
               Los de la lista de líderes. Uno nuevo se agrega a la lista al guardar: créalo solo si realmente no está.
             </p>
           </div>
+          <LeadsGroupField
+            value={leadsGroup}
+            choices={leadChoices}
+            leadable={leadable}
+            previousLeadName={previousLead?.name || ""}
+            onChange={(v) => setForm((f) => ({ ...f, leadsGroup: v }))}
+          />
           {!isCreate && (
             <div>
               <span className="mb-1 block text-sm text-[var(--color-muted)]">IDs QR</span>
@@ -367,7 +408,7 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
           />
         </div>
 
-        <PaymentSection form={form} setForm={setForm} />
+        <PaymentSection form={form} setForm={setForm} leaderAccount={leadsGroup && leadsGroup === normalizeLeader(form.groupLeader) ? null : leaderAccount} />
 
         <PersonalDataFields
           key={`personal-${worker?.id || "new"}`}
@@ -378,6 +419,16 @@ export default function WorkerEditModal({ open, mode, worker, draft, allWorkers 
         {!isCreate && worker?.id && <EmploymentHistory key={`employment-${worker.id}`} worker={worker} />}
       </form>
       {sharing && worker && <WorkerShareModal worker={worker} unsaved={dirty} onClose={() => setSharing(false)} />}
+      {sharedPrompt && (
+        <SharedAccountDialog
+          ownerName={toProperName(form.name)}
+          sharers={sharedPrompt.sharers}
+          toCash={sharedPrompt.toCash}
+          busy={busy}
+          onSave={(chosen) => save(chosen)}
+          onCancel={() => setSharedPrompt(null)}
+        />
+      )}
     </Modal>
   );
 }
