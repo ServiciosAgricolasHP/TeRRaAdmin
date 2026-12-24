@@ -521,7 +521,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
       }}
     >
       <div
-        className="flex max-h-[94vh] w-full max-w-4xl flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl sm:max-h-[90vh] lg:max-w-6xl"
+        className="flex max-h-[94vh] w-full max-w-4xl flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl sm:max-h-[calc(100dvh-3rem)] lg:max-w-7xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 border-b border-[var(--color-border)] px-3 py-3 sm:px-5">
@@ -675,7 +675,6 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
             </div>
           </div>
         </div>
-        <SummarySearchBar table={table} onStart={() => isCollapsed("summary") && toggleSection("summary")} />
 
         <div className="flex-1 space-y-4 overflow-y-auto px-3 py-3 sm:space-y-5 sm:px-5 sm:py-4">
           {showTitleEditor && cycleDetails.length > 0 && (
@@ -686,6 +685,8 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
               setShowTitleEditor={setShowTitleEditor}
             />
           )}
+
+          <SummarySearchBar table={table} onStart={() => isCollapsed("summary") && toggleSection("summary")} />
 
           {/* Resumen — desglose general */}
           <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
