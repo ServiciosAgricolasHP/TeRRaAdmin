@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { printCashReceipts, printPaymentDetails } from "../printReceipts";
+import { downloadCashReceiptsPdf, downloadPaymentDetailsPdf, printCashReceipts, printPaymentDetails } from "../printReceipts";
 import { attempt } from "../../../utils/attempt";
 import { errorText } from "../../../utils/errorText";
 
 // Las impresiones del detalle: comprobantes de efectivo, detalle de pago y el
-// detalle de un solo grupo, con su estado de carga.
+// detalle de un solo grupo, y los PDF de los dos primeros, con su estado de
+// carga.
 export function usePayrollPrints({ allGroups, cashGroups, catalogs, cyclesApart, cycleTitleOverrides, detailSummaries, getPayrollData, payroll, rutOf, showGross, subfaenaSummary, toast }) {
   const [printingGroupLeader, setPrintingGroupLeader] = useState(null);
 
@@ -35,10 +36,27 @@ export function usePayrollPrints({ allGroups, cashGroups, catalogs, cyclesApart,
     if (err) toast.error(errorText(err, "Error al imprimir grupo"));
     setPrintingGroupLeader(null);
   };
+
+  // `pdfBusy` dice qué PDF se está armando: "detail" o "cash".
+  const [pdfBusy, setPdfBusy] = useState(null);
+  const downloadPdf = async (kind, write) => {
+    setPdfBusy(kind);
+    const { error: err } = await attempt(write);
+    if (err) toast.error(errorText(err, "Error al descargar el PDF"));
+    setPdfBusy(null);
+  };
+  const handleDetailPdf = () =>
+    downloadPdf("detail", async () => downloadPaymentDetailsPdf(payroll, allGroups, cycleTitleOverrides, detailSummaries, catalogs, subfaenaSummary, await getPayrollData(), rutOf, { cyclesApart, net: !showGross }));
+  const handleCashPdf = () =>
+    downloadPdf("cash", async () => downloadCashReceiptsPdf(payroll, cashGroups, cycleTitleOverrides, catalogs, await getPayrollData(), rutOf, allGroups));
+
   return {
+    handleCashPdf,
+    handleDetailPdf,
     handlePrint,
     handlePrintDetail,
     handlePrintGroupDetail,
+    pdfBusy,
     printing,
     printingDetail,
     printingGroupLeader,

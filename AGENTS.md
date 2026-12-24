@@ -78,7 +78,7 @@ React 19 · Vite 7 · Tailwind CSS 4 · Firebase (Firestore + Auth) · ag-grid �
 - Variables de entorno con prefijo `VITE_`.
 - `exceljs` se importa **lazy** (`await import("exceljs")`) solo al exportar — chunk separado de ~937 KB.
 - `recharts` idem, vía `React.lazy` sobre `screens/dashboard/DashboardCharts.jsx` y la dona `CommitmentsDonut`, en un chunk separado de ~340 KB. El chunk principal ya está sobre el límite de Vite, así que toda librería pesada nueva va lazy.
-- `jspdf` + `jspdf-autotable` también se importan lazy, solo al descargar el PDF del Informe de deudas.
+- `jspdf` + `jspdf-autotable` también se importan lazy, solo al descargar un PDF: el del Informe de deudas y los de Nómina (el detalle de pago y los comprobantes de efectivo).
 - `marked` y `minisearch` van solo en el chunk de la ayuda (`screens/Help.jsx`, cargada con `React.lazy`).
 - `firebase/storage` se carga lazy en `services/storageFiles.js`, recién al subir o ver un adjunto.
 - `qrcode-generator` se carga lazy en `utils/qrImages.js`, recién al abrir la ficha para compartir de un trabajador.

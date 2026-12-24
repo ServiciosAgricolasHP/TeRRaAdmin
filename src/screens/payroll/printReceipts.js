@@ -15,6 +15,8 @@ import {
 } from "./printCommon";
 import { fmtCurrency } from "../../utils/format";
 import { openPrintWindow } from "../../utils/printWindow";
+import { pdfFileName } from "../../utils/pdfText";
+import { writePrintPdf } from "./writePrintPdf";
 import { computeLaborSummary, summaryCycleName, summaryDisplayRowsOf, summaryLabelColumnsOf, summaryTitleOf } from "../../utils/payrollDetail";
 
 // El fondo de los subtotales por forma de pago, en el pie de un grupo.
@@ -766,15 +768,17 @@ function buildCashReceiptHtml(payroll, cashGroups, options = {}) {
   @media print { @page { margin: 14mm landscape; } .receipt { padding: 0; } }
 </style>
 </head><body>${subfaenaSummaryHtml}${laborSummaryHtml}${summariesHtml}${groupsHtml}
-<script>window.onload = () => { window.focus(); window.print(); };</script>
+${options.autoPrint === false ? "" : "<script>window.onload = () => { window.focus(); window.print(); };</script>"}
 </body></html>`;
 }
 
-// `cyclesApart` separa los ciclos de una subfaena en los resúmenes, como la
-// tabla del resumen en pantalla; `subfaenaSummary` ya viene armado así. Con
-// `net`, las filas traen lo que se paga y no hay filas de bonos y anticipos.
-export async function printPaymentDetails(payroll, allGroups, titleOverrides = {}, summaries = [], catalogs = {}, subfaenaSummary = null, payrollData = null, rutOf = undefined, { cyclesApart = false, net = false } = {}) {
-  if (allGroups.length === 0) return;
+// El HTML del detalle de pago, o null si no hay nadie. `cyclesApart` separa los
+// ciclos de una subfaena en los resúmenes, como la tabla del resumen en
+// pantalla; `subfaenaSummary` ya viene armado así. Con `net`, las filas traen
+// lo que se paga y no hay filas de bonos y anticipos. Sin `autoPrint`, el HTML
+// no se imprime al abrirse: es el del PDF.
+async function paymentDetailsHtml(payroll, allGroups, titleOverrides = {}, summaries = [], catalogs = {}, subfaenaSummary = null, payrollData = null, rutOf = undefined, { cyclesApart = false, net = false, autoPrint = true } = {}) {
+  if (allGroups.length === 0) return null;
   const allItems = allGroups.flatMap((g) => g.items);
   // `payrollData` viene memorizado desde el modal; si no llega, se lee acá.
   const data = payrollData || (await fetchPayrollWorkdays(payroll));
@@ -800,13 +804,27 @@ export async function printPaymentDetails(payroll, allGroups, titleOverrides = {
     rutOf,
     cyclesApart,
     gross: !net,
+    autoPrint,
   });
-  openPrintWindow(html);
+  return html;
 }
 
+export async function printPaymentDetails(...args) {
+  const html = await paymentDetailsHtml(...args);
+  if (html) openPrintWindow(html);
+}
+
+// El mismo detalle de pago, bajado como PDF.
+export async function downloadPaymentDetailsPdf(payroll, allGroups, titleOverrides, summaries, catalogs, subfaenaSummary, payrollData, rutOf, options = {}) {
+  const html = await paymentDetailsHtml(payroll, allGroups, titleOverrides, summaries, catalogs, subfaenaSummary, payrollData, rutOf, { ...options, autoPrint: false });
+  if (html) await writePrintPdf(html, `${pdfFileName(payroll.name)} - Detalle de pago.pdf`);
+}
+
+// El HTML de los comprobantes de efectivo, o null si nadie cobra en efectivo.
 // `allGroups` son los grupos con las dos formas de pago: de ahí salen quienes
-// del grupo cobran por transferencia.
-export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}, catalogs = {}, payrollData = null, rutOf = undefined, allGroups = []) {
+// del grupo cobran por transferencia. Sin `autoPrint`, el HTML no se imprime
+// al abrirse: es el del PDF.
+async function cashReceiptsHtml(payroll, cashGroups, titleOverrides = {}, catalogs = {}, payrollData = null, rutOf = undefined, allGroups = [], autoPrint = true) {
   // La hoja que firma el líder deja fuera a quien no cobra nada ni produjo:
   // los días de asistencia de un sueldo mensual, que entran a la nómina solo
   // para quedar etiquetados. El corte es por bruto: quien produjo y quedó en
@@ -822,7 +840,7 @@ export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}
       return { ...g, items, transferItems, total: items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0) };
     })
     .filter((g) => g.items.length > 0);
-  if (gruposConPago.length === 0) return;
+  if (gruposConPago.length === 0) return null;
   cashGroups = gruposConPago;
 
   const data = payrollData || (await fetchPayrollWorkdays(payroll));
@@ -835,12 +853,23 @@ export async function printCashReceipts(payroll, cashGroups, titleOverrides = {}
     catalogs,
   );
 
-  const html = buildCashReceiptHtml(payroll, cashGroups, {
+  return buildCashReceiptHtml(payroll, cashGroups, {
     titleOverrides,
     workdaysByGroup,
     cyclesById,
     catalogs,
     rutOf,
+    autoPrint,
   });
-  openPrintWindow(html);
+}
+
+export async function printCashReceipts(payroll, cashGroups, titleOverrides, catalogs, payrollData, rutOf, allGroups) {
+  const html = await cashReceiptsHtml(payroll, cashGroups, titleOverrides, catalogs, payrollData, rutOf, allGroups);
+  if (html) openPrintWindow(html);
+}
+
+// Los mismos comprobantes de efectivo, bajados como PDF.
+export async function downloadCashReceiptsPdf(payroll, cashGroups, titleOverrides, catalogs, payrollData, rutOf, allGroups) {
+  const html = await cashReceiptsHtml(payroll, cashGroups, titleOverrides, catalogs, payrollData, rutOf, allGroups, false);
+  if (html) await writePrintPdf(html, `${pdfFileName(payroll.name)} - Comprobantes efectivo.pdf`);
 }

@@ -359,9 +359,12 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   });
 
   const {
+    handleCashPdf,
+    handleDetailPdf,
     handlePrint,
     handlePrintDetail,
     handlePrintGroupDetail,
+    pdfBusy,
     printing,
     printingDetail,
     printingGroupLeader,
@@ -497,6 +500,8 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   const downloadItems = [
     { icon: "📥", label: "XLSX completo", hint: "Nómina, resumen, transferencias y efectivo.", onClick: () => onRedownload(payroll) },
     { icon: "🏦", label: "Sólo Nómina", hint: bankFormatLabel ? `La hoja del banco (${bankFormatLabel}), para subir las transferencias.` : "La hoja del banco, para subir las transferencias.", onClick: () => onDownloadBankFile(payroll) },
+    ...(allGroups.length > 0 ? [{ divider: true }, { icon: "📄", label: "Detalle de pago (PDF)", hint: "El detalle de pago impreso, como archivo.", disabled: !!pdfBusy, onClick: () => handleDetailPdf() }] : []),
+    ...(cashGroups.length > 0 ? [{ icon: "💵", label: "Comprobantes efectivo (PDF)", hint: "Las hojas para firmar de cada líder, como archivo.", disabled: !!pdfBusy, onClick: () => handleCashPdf() }] : []),
     { divider: true },
     { icon: "{ }", label: "JSON", hint: "Toda la información para reconstruir la nómina.", onClick: () => onDownloadSnapshot(payroll) },
   ];
@@ -865,7 +870,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
             )}
             <RowMenu
               items={downloadItems}
-              trigger="📥 Descargar ▾"
+              trigger={pdfBusy ? "Preparando…" : "📥 Descargar ▾"}
               triggerLabel="Descargar"
               triggerClassName="min-h-9 shrink-0 whitespace-nowrap rounded-md bg-[var(--color-accent)] px-3 py-2 text-sm font-medium text-[var(--color-accent-fg)] hover:opacity-90 sm:px-4"
             />
