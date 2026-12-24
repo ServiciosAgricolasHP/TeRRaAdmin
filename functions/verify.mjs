@@ -76,9 +76,8 @@
 //      tope.
 //  12. Que `onboardingForm` muestre de un link solo su contratación y avise si
 //      no existe, está revocado, vencido o cerrado; que guarde una ficha nueva
-//      pendiente con sus fotos en Cloud Storage (o sin fotos, que son
-//      opcionales), gaste un cupo y devuelva una clave que queda en hash; que
-//      el mismo RUT por el mismo link la
+//      pendiente con sus dos fotos en Cloud Storage, gaste un cupo y devuelva
+//      una clave que queda en hash; que el mismo RUT por el mismo link la
 //      reemplace sin gastar cupo, que la clave corrija hasta el RUT y una
 //      anterior ya no sirva; que sin cupos no entre una nueva, que una
 //      resuelta no se toque y un link revocado no reciba; que rechace un campo
@@ -1307,6 +1306,8 @@ console.log("fichas de ingreso (onboardingForm)");
     problems.map((p) => p.body),
   );
 
+  const noPhotos = await send({ link: OPEN, consent: true, form: person() });
+  check("una ficha nueva sin las fotos no entra ni gasta cupo", noPhotos.status === 400 && noPhotos.body?.field === "photos" && (await usedCount()) === 0, noPhotos.body);
   const badField = await send({ link: OPEN, consent: true, form: person({ rut: "11.111.111-2" }), photos });
   check("un campo mal escrito vuelve con su nombre", badField.status === 400 && badField.body?.field === "rut", badField.body);
 
@@ -1358,14 +1359,8 @@ console.log("fichas de ingreso (onboardingForm)");
   const oldKey = await send({ link: OPEN, consent: true, form: person({ rut: "22.222.222-2" }), formId, editKey: first.body?.editKey });
   check("una clave anterior ya no sirve", oldKey.status === 403 && oldKey.body?.error === "badKey", oldKey.body);
 
-  const second = await send({ link: OPEN, consent: true, form: person({ rut: "33.333.333-3", name: "Carla Inventada" }) });
+  const second = await send({ link: OPEN, consent: true, form: person({ rut: "33.333.333-3", name: "Carla Inventada" }), photos });
   check("otro RUT es otra ficha y gasta otro cupo", second.status === 200 && second.body?.formId !== formId && (await usedCount()) === 2, second.body);
-  const secondSaved = second.body?.formId ? (await formsCol.doc(second.body.formId).get()).data() : null;
-  check(
-    "las fotos son opcionales: una ficha nueva sin fotos queda pendiente y sin rutas",
-    secondSaved?.status === "pending" && Object.keys(secondSaved?.idPhotos || {}).length === 0,
-    secondSaved?.idPhotos,
-  );
   const full = await send({ link: OPEN, consent: true, form: person({ rut: "44.444.444-4" }), photos });
   check("sin cupos no entra una ficha nueva", full.status === 409 && full.body?.error === "full" && (await usedCount()) === 2, full.body);
   check("y el formulario lo sabe antes de llenar", (await info(OPEN)).body?.full === true);

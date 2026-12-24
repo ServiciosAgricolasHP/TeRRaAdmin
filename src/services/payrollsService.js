@@ -304,8 +304,10 @@ export async function setItemsGroupLeader(payrollId, leaderByRut) {
 // Los datos de pago de varias personas de una nómina pendiente
 // (`assignments`: `[{ rut, person, bankDetails }]`), en la nómina y en su
 // JSON. Cada `bankDetails` es `[RUT de pago, número, tipo, banco]`, y el pago
-// queda a nombre de la propia persona. Se puede con las transferencias
-// pagadas: la cuenta no mueve plata ya pagada, solo el archivo por pagar.
+// queda a nombre de la propia persona. Cambiar de cuenta se puede con las
+// transferencias pagadas: no mueve plata ya pagada, solo el archivo por pagar.
+// Pasar a efectivo sí la mueve, así que recalcula la cabecera y, con las
+// transferencias pagadas, no se puede.
 export async function setItemsPayment(payrollId, assignments) {
   const p = await payrollsService.getById(payrollId);
   if (!p) throw new Error("La nómina ya no existe.");
@@ -314,14 +316,23 @@ export async function setItemsPayment(payrollId, assignments) {
     ids: new Set([a.rut, a.person].filter(Boolean).map(normalizeRut)),
     bankDetails: a.bankDetails,
   }));
+  const moved = [];
   const items = (p.items || []).map((it) => {
     const match = keys.find((k) => k.ids.has(normalizeRut(it.rut)) || (it.workerId && k.ids.has(normalizeRut(it.workerId))));
     if (!match) return it;
     const [paymentRut, accountNumber, accountType, bankCode] = match.bankDetails;
+    if (isCashBank(bankCode) !== isCashBank(it.bankCode)) moved.push(it.rut);
     return { ...it, paymentRut, paymentName: "", accountNumber, accountType, bankCode };
   });
-  await payrollsService.update(payrollId, { items });
-  await syncSnapshotAmounts(payrollId, { items });
+  // Cambiar de banco a efectivo (o al revés) mueve plata de un total al otro,
+  // así que la cabecera se recalcula. Con las transferencias ya pagadas no se
+  // puede: esa plata ya salió a las cuentas.
+  if (moved.length && p.bankPaidAt) {
+    throw new Error("Las transferencias de esta nómina ya se pagaron — reviértelas antes de cambiar a efectivo.");
+  }
+  const aggregates = moved.length ? recalcPayrollAggregates(items) : null;
+  await payrollsService.update(payrollId, aggregates || { items });
+  await syncSnapshotAmounts(payrollId, { items, ...(aggregates ? { aggregates } : {}) });
 }
 
 // Una nómina con las transferencias ya pagadas no se puede editar: sacar un

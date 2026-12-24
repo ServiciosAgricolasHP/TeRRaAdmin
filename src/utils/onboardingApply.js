@@ -2,6 +2,7 @@ import { ACCOUNT_TYPE_RUT, accountTypeLabel, bankName, cleanAccountNumber, isCas
 import { dmyOf } from "./dates";
 import { employmentError } from "./employment";
 import { toProperName } from "./nameUtils";
+import { normalizeLeader } from "./payroll";
 import { formatRutForDisplay, normalizeRut } from "./rutUtils";
 import { MARITAL_STATUSES, PERSONAL_DATA_FIELDS, SEXES, personalDataPatch } from "./workerPersonalData";
 
@@ -190,16 +191,17 @@ export function workerPatch(form, takes, corrections) {
   return patch;
 }
 
-// El trabajador nuevo, como lo crea la ficha de TeRRa: sin líder ni QR, con
-// la forma de pago y los datos personales de la ficha de ingreso, con las
-// correcciones. El id es el RUT.
-export function newWorkerOf(form, corrections) {
+// El trabajador nuevo, como lo crea la ficha de TeRRa: sin QR, con el líder
+// elegido al revisarla (`leader`, si hay), la forma de pago y los datos
+// personales de la ficha de ingreso, con las correcciones. El id es el RUT.
+export function newWorkerOf(form, corrections, leader = "") {
   const incoming = incomingOf(form, corrections);
+  const name = normalizeLeader(leader);
   const doc = {
     rut: normalizeRut(form?.rut),
     name: incoming.name,
     email: incoming.email,
-    groupLeader: [],
+    groupLeader: name ? [name] : [],
     idQr: [],
     bankDetails: incoming.bankDetails,
     paymentName: incoming.paymentName,
@@ -229,12 +231,16 @@ export function hiringEmploymentOf(hiring, worker) {
 // Lo que escribe aplicar una ficha: el trabajador nuevo (`newWorker`) o los
 // campos elegidos del que existe (`patch`), el contrato si no se cruza con
 // otro período de la persona y las correcciones de la oficina, que guarda la
-// ficha de ingreso. `employmentSkip` dice por qué no va el contrato.
-export function applyItem({ form, worker, takes, hiring, employments, withEmployment = true, corrections }) {
+// ficha de ingreso. `leader` es el líder elegido al revisarla: a uno que ya
+// existe se le suma a su historial si es otro. `employmentSkip` dice por qué
+// no va el contrato.
+export function applyItem({ form, worker, takes, hiring, employments, withEmployment = true, corrections, leader = "" }) {
   const fixes = corrections && Object.keys(corrections).length ? corrections : null;
-  const newWorker = worker ? null : newWorkerOf(form, fixes);
+  const newWorker = worker ? null : newWorkerOf(form, fixes, leader);
   const target = worker || { id: newWorker.rut, rut: newWorker.rut, name: newWorker.name };
   const patch = worker ? workerPatch(form, takes ?? defaultTakes(applyRows(form, worker, fixes)), fixes) : null;
+  const newLeader = normalizeLeader(leader);
+  if (patch && newLeader && newLeader !== normalizeLeader(worker.groupLeader?.[0])) patch.groupLeader = [newLeader, ...(worker.groupLeader || [])];
   const draft = hiringEmploymentOf(hiring, { ...target, name: patch?.name || target.name });
   const reason = employmentError(employments || [], draft);
   const employment = withEmployment && !reason ? draft : null;

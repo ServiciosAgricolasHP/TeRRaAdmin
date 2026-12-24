@@ -20,3 +20,12 @@ export function leaderIndex(leaders) {
 export function enabledLeaderNames(leaders) {
   return [...leaderIndex(leaders)].filter(([, on]) => on).map(([name]) => name).sort();
 }
+
+// Los grupos que no son una persona: los arma la app según el RUT y nadie los
+// lidera.
+export const GROUP_ONLY_LEADERS = ["CHILENOS", "EXTRANJEROS"];
+
+// Los grupos habilitados que puede liderar una ficha (`leadsGroup`).
+export function leadableGroups(leaders) {
+  return enabledLeaderNames(leaders).filter((name) => !GROUP_ONLY_LEADERS.includes(name));
+}

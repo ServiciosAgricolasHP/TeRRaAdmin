@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enabledLeaderNames, leaderIndex, leaderNameOf } from "./groupLeaders";
+import { enabledLeaderNames, leadableGroups, leaderIndex, leaderNameOf } from "./groupLeaders";
 
 describe("leaderNameOf", () => {
   it("toma el nombre, o el de los documentos viejos, en mayúsculas", () => {
@@ -30,5 +30,18 @@ describe("enabledLeaderNames", () => {
     const leaders = [{ name: "luis", habilitado: true }, { name: "ANA", habilitado: true }, { name: "LUIS", habilitado: true }, { name: "EVA" }];
     expect(enabledLeaderNames(leaders)).toEqual(["ANA", "LUIS"]);
     expect(enabledLeaderNames(null)).toEqual([]);
+  });
+});
+
+describe("leadableGroups", () => {
+  it("los habilitados que son una persona, sin CHILENOS ni EXTRANJEROS", () => {
+    const leaders = [
+      { name: "CHILENOS", habilitado: true },
+      { name: "EXTRANJEROS", habilitado: true },
+      { name: "JUAN PEREZ", habilitado: true },
+      { name: "ANA SOTO", habilitado: false },
+      { name: "carla rojas", habilitado: true },
+    ];
+    expect(leadableGroups(leaders)).toEqual(["CARLA ROJAS", "JUAN PEREZ"]);
   });
 });

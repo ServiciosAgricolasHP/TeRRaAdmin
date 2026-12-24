@@ -195,6 +195,26 @@ export function originText(f, ctx) {
   return "pendiente";
 }
 
+// Las celdas de una fila en una línea, para los lugares que muestran la alerta
+// como texto.
+export const cellsLine = (cells) => (cells || []).filter((c) => c !== "" && c != null).join(" · ");
+
+// Las celdas como se dibujan: una celda igual a la de la fila de arriba queda
+// vacía mientras las de su izquierda también lo sean, así las filas de un
+// mismo día (o de una misma persona) se agrupan a la vista. Lo que se copia
+// lleva todas.
+export function groupedCells(rows) {
+  return (rows || []).map((cells, i) => {
+    const prev = rows[i - 1] || [];
+    let same = i > 0;
+    return cells.map((cell, j) => {
+      if (same && prev[j] === cell) return "";
+      same = false;
+      return cell;
+    });
+  });
+}
+
 // "a", "a y b", "a, b y c".
 export function listText(parts) {
   if (parts.length <= 1) return parts[0] || "";

@@ -48,7 +48,11 @@ describe("duplicateWorkdays", () => {
     const res = duplicateWorkdays(ctxOf([wd("c1", "poda", "1-9", "2026-11-03"), wd("c1", "poda", "100-1", "2026-11-03")]));
     expect(res).toHaveLength(1);
     expect(res[0]).toMatchObject({ person: "1-9", severity: "red" });
-    expect(res[0].lines[0]).toContain("2 jornadas iguales");
+    // Una fila por copia, con lo que paga cada una: es la plata que se paga dos veces.
+    expect(res[0].rows).toEqual([
+      ["03-nov", "Poda", "Ciclo Uno", "$1.000", "en esta nómina"],
+      ["03-nov", "Poda", "Ciclo Uno", "$1.000", "en esta nómina"],
+    ]);
   });
 
   it("no marca dos envases distintos de la misma cosecha", () => {
@@ -61,6 +65,16 @@ describe("duplicateWorkdays", () => {
     expect(res).toEqual([]);
   });
 
+  it("una copia en otra nómina va con su monto y de dónde es", () => {
+    const res = duplicateWorkdays(
+      ctxOf([wd("c1", "poda", "1-9", "2026-11-03", { amount: 25000 })], [wd("c1", "poda", "100-1", "2026-11-03", { amount: 20000, payrollId: "p0" })]),
+    );
+    expect(res[0].rows).toEqual([
+      ["03-nov", "Poda", "Ciclo Uno", "$25.000", "en esta nómina"],
+      ["03-nov", "Poda", "Ciclo Uno", "$20.000", "en Nómina Vieja"],
+    ]);
+  });
+
   it("ignora un duplicado que no toca la nómina", () => {
     const res = duplicateWorkdays(ctxOf([], [wd("c1", "poda", "1-9", "2026-11-03"), wd("c1", "poda", "100-1", "2026-11-03")]));
     expect(res).toEqual([]);
@@ -71,13 +85,17 @@ describe("sameDayLabors", () => {
   it("dos labores al día el mismo día son rojas, también contra otra nómina", () => {
     const res = sameDayLabors(ctxOf([wd("c1", "poda", "1-9", "2026-11-03")], [wd("c2", "riego", "1-9", "2026-11-03", { payrollId: "p0" })]));
     expect(res[0].severity).toBe("red");
-    expect(res[0].lines[0]).toBe("03-nov: Poda · Ciclo Uno $1.000 (en esta nómina) y Riego · Ciclo Dos $1.000 (en Nómina Vieja)");
+    expect(res[0].rows).toEqual([
+      ["03-nov", "Poda", "Ciclo Uno", "$1.000", "en esta nómina"],
+      ["03-nov", "Riego", "Ciclo Dos", "$1.000", "en Nómina Vieja"],
+    ]);
+    expect(res[0].lines[0]).toBe("03-nov · Poda · Ciclo Uno · $1.000 · en esta nómina");
   });
 
   it("cosecha en dos ciclos el mismo día es naranja", () => {
     const res = sameDayLabors(ctxOf([wd("c1", "cos", "1-9", "2026-11-03", { ck: "1_1" })], [wd("c2", "cos2", "1-9", "2026-11-03", { ck: "1_1" })]));
     expect(res[0].severity).toBe("orange");
-    expect(res[0].lines[0]).toContain("pendiente");
+    expect(res[0].rows[1]).toEqual(["03-nov", "Cosecha", "Ciclo Dos", "$1.000", "pendiente"]);
   });
 
   it("cada labor va con lo que paga ese día: sus envases y su piso", () => {
@@ -88,7 +106,26 @@ describe("sameDayLabors", () => {
       wd("c1", "poda", "1-9", "2026-11-03", { amount: 25000 }),
     ];
     const [res] = sameDayLabors(ctxOf(own));
-    expect(res.lines).toEqual(["03-nov: Cosecha · Ciclo Uno $20.000 (en esta nómina) y Poda · Ciclo Uno $25.000 (en esta nómina)"]);
+    expect(res.rows).toEqual([
+      ["03-nov", "Cosecha", "Ciclo Uno", "$20.000", "en esta nómina"],
+      ["03-nov", "Poda", "Ciclo Uno", "$25.000", "en esta nómina"],
+    ]);
+  });
+
+  it("una labor que ese día no paga nada no es un día pagado", () => {
+    const res = sameDayLabors(ctxOf([wd("c1", "poda", "1-9", "2026-11-03"), wd("c2", "riego", "1-9", "2026-11-03", { amount: 0 })]));
+    expect(res).toEqual([]);
+  });
+
+  it("con tres labores, la que no paga queda fuera y las otras dos se marcan", () => {
+    const own = [
+      wd("c1", "poda", "1-9", "2026-11-03"),
+      wd("c2", "riego", "1-9", "2026-11-03", { amount: 0 }),
+      wd("c1", "sup", "1-9", "2026-11-03", { amount: 2000 }),
+    ];
+    const [res] = sameDayLabors(ctxOf(own));
+    expect(res.severity).toBe("red");
+    expect(res.rows.map((cells) => cells[1])).toEqual(["Poda", "Supervisión"]);
   });
 
   it("solo el piso de una labor no cuenta como trabajar en ella", () => {

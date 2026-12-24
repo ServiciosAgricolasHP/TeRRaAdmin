@@ -26,8 +26,8 @@ const btn =
 // Con `leaderTools` (`{ leaderOptions, onAssign, onAdd, busy }`), la sección
 // "Sin grupo" deja elegir el grupo de cada persona y asignarlo, y la de un
 // grupo fuera de la lista, agregarlo a la lista de líderes. Con `accountTools`
-// (`{ onAssign, busy }`), la sección "Sin cuenta" deja cargar los datos de pago
-// y asignarlos.
+// (`{ onAssign, busy }`), la sección "Sin cuenta" deja elegir por banco o en
+// efectivo, cargar los datos de pago y asignarlos.
 export function PayrollChecksModal({
   alerts,
   summary,

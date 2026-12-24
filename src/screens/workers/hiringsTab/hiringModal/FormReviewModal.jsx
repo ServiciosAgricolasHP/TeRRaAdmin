@@ -1,17 +1,23 @@
 import { useState } from "react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { CopyRut } from "../../../../components/CopyRut";
+import { FileViewer } from "../../../../components/FileViewer";
 import Modal, { ModalCloseButton } from "../../../../components/Modal";
 import { TypeToConfirm } from "../../../../components/TypeToConfirm";
 import { useFileUrl } from "../../../../hooks/useFileUrl";
+import { useLeaderData } from "../../../../hooks/useLeaderData";
 import { applyOnboardingForms, freshApplyContext, rejectOnboardingForm, removeOnboardingForm, reopenOnboardingForm } from "../../../../services/hiringsService";
 import { findWorkerByRut } from "../../../../services/workersService";
 import { attempt } from "../../../../utils/attempt";
 import { dmyOf } from "../../../../utils/dates";
 import { employmentError } from "../../../../utils/employment";
 import { errorText } from "../../../../utils/errorText";
+import { enabledLeaderNames } from "../../../../utils/groupLeaders";
 import { FORM_STATUSES } from "../../../../utils/hirings";
+import { isLeaderAccount, leaderAccountOf, leaderPaymentFields, leaderWorkerOf } from "../../../../utils/leaderAccounts";
 import { applyItem, applyRows, correctionDraftOf, correctionsOf, defaultTakes, hiringEmploymentOf } from "../../../../utils/onboardingApply";
+import { normalizeLeader } from "../../../../utils/payroll";
+import { normalizeRut } from "../../../../utils/rutUtils";
 import { millisOf } from "../../../../utils/syncedList";
 import StatusChip from "../StatusChip";
 import CorrectionFields from "./formReviewModal/CorrectionFields";
@@ -24,9 +30,15 @@ const whenOf = (ts) => {
   return ms ? new Date(ms).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "";
 };
 
-// Una foto del carnet, pedida a Storage al mostrarse. Un clic la abre en otra
-// pestaña, en grande.
-function IdPhoto({ path, label }) {
+// Las dos caras del carnet.
+const PHOTO_SIDES = [
+  ["front", "Carnet, frente"],
+  ["back", "Carnet, reverso"],
+];
+
+// Una foto del carnet, pedida a Storage al mostrarse. Un clic la abre en
+// grande, en el visor de archivos (`onOpen`).
+function IdPhoto({ path, label, onOpen }) {
   const { url, failed } = useFileUrl(path);
   return (
     <figure className="space-y-1">
@@ -38,9 +50,9 @@ function IdPhoto({ path, label }) {
       ) : !url ? (
         <div className="flex h-32 items-center justify-center rounded-md border border-[var(--color-border)] text-xs text-[var(--color-muted)]">Cargando…</div>
       ) : (
-        <a href={url} target="_blank" rel="noreferrer" title="Abrir en grande">
+        <button type="button" onClick={onOpen} title="Ver en grande" className="block w-full cursor-zoom-in">
           <img src={url} alt={label} className="max-h-56 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] object-contain" />
-        </a>
+        </button>
       )}
     </figure>
   );
@@ -50,10 +62,14 @@ function IdPhoto({ path, label }) {
 // si ya tiene ficha en TeRRa, la comparación campo por campo. Antes de
 // aplicarla, "✎ Corregir" deja arreglar lo que la persona escribió mal: lo
 // corregido se marca y se toma. "Aplicar a la ficha" crea al trabajador o le
-// escribe los campos elegidos, con las correcciones, y crea su contrato si no
-// se cruza con otro período. Una rechazada se puede volver a revisar. En
-// cualquier estado se puede eliminar, con sus fotos; su cupo vuelve al link
-// (`link`, el que la trajo).
+// escribe los campos elegidos, con las correcciones, y crea su contrato si se
+// marca la casilla, que parte sin marcar y se apaga si el contrato se cruza
+// con otro período. El líder de grupo se elige antes de aplicarla y queda en
+// la ficha del trabajador; "👥 Cuenta del líder" la hace cobrar en la cuenta
+// de su líder, como una corrección. Las fotos se ven en grande en el visor de
+// archivos, y se pasa de una a la otra. Una rechazada se puede volver a
+// revisar. En cualquier estado se puede eliminar, con sus fotos; su cupo
+// vuelve al link (`link`, el que la trajo).
 export default function FormReviewModal({ form, hiring, worker, employments, employerName, principalName, link, onClose, onDone }) {
   const pending = form.status === "pending";
   const supervisorName = link?.supervisorName || "";
@@ -65,8 +81,22 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   const [takes, setTakes] = useState(() => new Set(defaultTakes(rows)));
   const target = worker || { id: form.rut, rut: form.rut, name: form.name };
   const employmentProblem = employmentError(employments, hiringEmploymentOf(hiring, target));
-  const [withEmployment, setWithEmployment] = useState(!employmentProblem);
+  const [withEmployment, setWithEmployment] = useState(false);
+  const { leaderDocs, workers } = useLeaderData(pending);
+  const initialLeader = normalizeLeader(worker?.groupLeader?.[0]);
+  const [leader, setLeader] = useState(initialLeader);
+  const enabledLeaders = enabledLeaderNames(leaderDocs);
+  const leaderChoices = leader && !enabledLeaders.includes(leader) ? [...enabledLeaders, leader] : enabledLeaders;
+  const leaderAccount = leaderAccountOf(leaderWorkerOf(workers, leader, worker?.id || normalizeRut(form.rut)));
+  const onLeaderAccount = isLeaderAccount(draft, leaderAccount);
   const [rejecting, setRejecting] = useState(false);
+  const [viewing, setViewing] = useState(null);
+  const photos = PHOTO_SIDES.filter(([side]) => form.idPhotos?.[side]).map(([side, name]) => ({
+    path: form.idPhotos[side],
+    name,
+    contentType: "image/*",
+    context: form.name,
+  }));
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +108,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
     setDraft(update);
     if (worker) setTakes((prev) => new Set(prev).add(key));
   };
+  const takeLeaderAccount = () => edit("bank", (d) => ({ ...d, ...leaderPaymentFields(leaderAccount, normalizeRut(d.rut)) }));
   const undoCorrections = () => {
     setDraft(correctionDraftOf(form));
     setEditing(false);
@@ -115,7 +146,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
       if (!worker && current) {
         throw new Error("Esta persona ya tiene ficha en TeRRa: se creó recién en otro equipo. Cierra y vuelve a abrir la ficha de ingreso para compararla.");
       }
-      const item = applyItem({ form, worker: current, takes: chosen, hiring, employments: ctx.employments, withEmployment, corrections: fixes });
+      const item = applyItem({ form, worker: current, takes: chosen, hiring, employments: ctx.employments, withEmployment, corrections: fixes, leader });
       if (withEmployment && !item.employment) throw new Error(`No se puede crear el contrato: ${item.employmentSkip}`);
       await applyOnboardingForms([item]);
     }, "No se pudo aplicar la ficha.");
@@ -166,7 +197,7 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
   );
 
   return (
-    <Modal open onClose={onClose} title={form.name} size="xl" dirty={!!fixes && !busy} busy={busy} section="Ficha de ingreso" footer={footer}>
+    <Modal open onClose={onClose} title={form.name} size="xl" dirty={(!!fixes || leader !== initialLeader) && !busy} busy={busy} section="Ficha de ingreso" footer={footer}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <CopyRut rut={form.rut} className="font-medium" />
@@ -198,8 +229,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
           <div className="grid grid-cols-2 content-start gap-2 md:grid-cols-1">
-            <IdPhoto path={form.idPhotos?.front} label="Carnet, frente" />
-            <IdPhoto path={form.idPhotos?.back} label="Carnet, reverso" />
+            {PHOTO_SIDES.map(([side, label]) => (
+              <IdPhoto key={side} path={form.idPhotos?.[side]} label={label} onOpen={() => setViewing(form.idPhotos?.[side])} />
+            ))}
           </div>
 
           <div className="min-w-0 space-y-2">
@@ -227,7 +259,16 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
               </div>
             )}
             {pending && editing ? (
-              <CorrectionFields rows={rows} draft={draft} onEdit={edit} worker={worker} takes={takes} onTake={toggle} paymentError={paymentError} />
+              <CorrectionFields
+                rows={rows}
+                draft={draft}
+                onEdit={edit}
+                worker={worker}
+                takes={takes}
+                onTake={toggle}
+                paymentError={paymentError}
+                leaderAccount={leaderAccount}
+              />
             ) : (
               <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
                 <table className="w-full text-sm">
@@ -263,6 +304,41 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {pending && (
+              <div className="flex flex-wrap items-end gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs text-[var(--color-muted)]">Líder de grupo</span>
+                  <select
+                    value={leader}
+                    onChange={(e) => setLeader(e.target.value)}
+                    disabled={busy}
+                    className="min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm"
+                  >
+                    <option value="">— Sin líder —</option>
+                    {leaderChoices.map((l) => (
+                      <option key={l} value={l}>
+                        {enabledLeaders.includes(l) ? l : `${l} (fuera de la lista)`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {leaderAccount &&
+                  (onLeaderAccount ? (
+                    <span className="rounded bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)]">👥 Cobra en la cuenta de {leaderAccount.name}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={takeLeaderAccount}
+                      disabled={busy}
+                      title={`Cobrar en la cuenta de ${leaderAccount.name}, líder de ${leaderAccount.group}`}
+                      className={`${smallBtnCls} min-h-9`}
+                    >
+                      👥 Cuenta del líder
+                    </button>
+                  ))}
               </div>
             )}
 
@@ -325,6 +401,9 @@ export default function FormReviewModal({ form, hiring, worker, employments, emp
         onConfirm={remove}
         onCancel={() => setRemoving(false)}
       />
+      {viewing && (
+        <FileViewer files={photos} startIndex={Math.max(0, photos.findIndex((f) => f.path === viewing))} onClose={() => setViewing(null)} />
+      )}
     </Modal>
   );
 }

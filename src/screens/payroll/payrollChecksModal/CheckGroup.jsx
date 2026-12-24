@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatRutForDisplay } from "../../../utils/rutUtils";
+import { groupedCells } from "../../../utils/payrollChecks/checkContext";
 import { reviewedByText } from "../../../utils/payrollChecks/payrollChecks";
 import { SEVERITY_ICON, worstOpenSeverity } from "../checkSeverity";
 
@@ -61,7 +62,7 @@ export function CheckGroup({ check, alerts, open, onToggle, onReview, onShowInTa
             )}
             {actions}
           </div>
-          {body || (pending.length > 0 && <AlertList alerts={pending} onReview={onReview} />)}
+          {body || (pending.length > 0 && <AlertList alerts={pending} columns={check.columns} onReview={onReview} />)}
           {reviewed.length > 0 && (
             <div className="border-t border-[var(--color-border)] pt-1">
               <button
@@ -72,7 +73,7 @@ export function CheckGroup({ check, alerts, open, onToggle, onReview, onShowInTa
               >
                 <span aria-hidden="true">{showReviewed ? "▾" : "▸"}</span>✓ Revisadas ({reviewed.length})
               </button>
-              {showReviewed && <AlertList alerts={reviewed} onReview={onReview} dim />}
+              {showReviewed && <AlertList alerts={reviewed} columns={check.columns} onReview={onReview} dim />}
             </div>
           )}
         </div>
@@ -81,8 +82,9 @@ export function CheckGroup({ check, alerts, open, onToggle, onReview, onShowInTa
   );
 }
 
-// Una fila por persona, con lo encontrado, quién la revisó y su casilla.
-function AlertList({ alerts, onReview, dim = false }) {
+// Una fila por persona, con lo encontrado, quién la revisó y su casilla. Con
+// `columns`, lo encontrado va como tabla (`CellsTable`).
+function AlertList({ alerts, columns = null, onReview, dim = false }) {
   return (
     <ul className={`divide-y divide-[var(--color-border)] ${dim ? "opacity-60" : ""}`}>
       {alerts.map((a) => (
@@ -92,11 +94,15 @@ function AlertList({ alerts, onReview, dim = false }) {
             <div className="font-medium">
               {a.name || "(sin nombre)"} <span className="font-mono text-xs font-normal text-[var(--color-muted)]">{formatRutForDisplay(a.rut)}</span>
             </div>
-            <ul className="mt-0.5 space-y-0.5 text-xs text-[var(--color-muted)]">
-              {a.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            {columns && a.rows?.length ? (
+              <CellsTable columns={columns} rows={a.rows} />
+            ) : (
+              <ul className="mt-0.5 space-y-0.5 text-xs text-[var(--color-muted)]">
+                {a.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
             <ReviewNote alert={a} />
           </div>
           {onReview && (
@@ -108,6 +114,56 @@ function AlertList({ alerts, onReview, dim = false }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Lo encontrado de una alerta como tabla, una fila por hallazgo: los montos a
+// la derecha y el texto largo recortado, con el completo en `title`. En el
+// teléfono se desplaza a lo ancho dentro de su bloque, sin mover la página.
+// Seleccionarla y copiarla deja las columnas separadas.
+function CellsTable({ columns, rows }) {
+  return (
+    <div className="mt-1 overflow-x-auto">
+      <table className="min-w-full text-xs">
+        <thead>
+          <tr className="text-[var(--color-muted)]">
+            {columns.map((c) => (
+              <th
+                key={c.label}
+                scope="col"
+                className={`py-0.5 pr-3 font-normal whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"}`}
+              >
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="text-[var(--color-muted)]">
+          {/* La clave es la posición: dos copias de la misma jornada traen las
+              mismas celdas. */}
+          {groupedCells(rows).map((cells, i) => (
+            <tr key={i} className="border-t border-[var(--color-border)]">
+              {cells.map((cell, j) => (
+                <td
+                  key={columns[j]?.label || j}
+                  className={`py-0.5 pr-3 align-top ${columns[j]?.align === "right" ? "text-right tabular-nums" : ""} ${
+                    columns[j]?.wide ? "max-w-[13rem]" : "whitespace-nowrap"
+                  }`}
+                >
+                  {columns[j]?.wide ? (
+                    <span className="block truncate" title={cell}>
+                      {cell}
+                    </span>
+                  ) : (
+                    cell
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -7,6 +7,8 @@ import { advancesService } from "./advancesService";
 import { listEmployments } from "./employmentsService";
 import { listCycles } from "./jobLists";
 import { createSyncedList } from "./syncedList";
+import { isCashBank } from "../utils/banks";
+import { accountSharersOf, ownAccountChanged, sharerPayment } from "../utils/leaderAccounts";
 import { deleteBlockers } from "../utils/workerMerge";
 import { normalizeRut, validateRut } from "../utils/rutUtils";
 import { toProperName } from "../utils/nameUtils";
@@ -140,20 +142,72 @@ export async function assignGroupLeaders(assignments) {
 // Le pone los datos de pago a varias fichas de una vez (la revisión de la
 // nómina): `bankDetails` es la tupla `[RUT de pago, número, tipo, banco]`.
 // `assignments` es `[{ worker, bankDetails }]`; la que ya los tiene no se
-// escribe. Devuelve cuántas fichas cambió.
+// escribe. En efectivo no hay cuenta de otra persona, así que la ficha queda
+// además sin titular. Devuelve cuántas fichas cambió.
 export async function assignPaymentAccounts(assignments) {
   const uid = auth.currentUser?.uid || null;
   const changes = assignments
-    .filter(({ worker, bankDetails }) => worker?.id && Array.isArray(bankDetails) && JSON.stringify(worker.bankDetails || []) !== JSON.stringify(bankDetails))
-    .map(({ worker, bankDetails }) => ({ id: worker.id, beforeBank: worker.bankDetails?.[3] || "", bankDetails }));
+    .filter(({ worker, bankDetails }) => worker?.id && Array.isArray(bankDetails))
+    .map(({ worker, bankDetails }) => ({
+      id: worker.id,
+      beforeBank: worker.bankDetails?.[3] || "",
+      bankDetails,
+      clearPayee: isCashBank(bankDetails[3]) && !!worker.paymentName,
+      same: JSON.stringify(worker.bankDetails || []) === JSON.stringify(bankDetails),
+    }))
+    .filter((c) => !c.same || c.clearPayee);
   if (!changes.length) return 0;
   await commitInChunks(
-    changes.map((c) => (batch) => batch.update(doc(db, "worker", c.id), { bankDetails: c.bankDetails, updatedAt: serverTimestamp(), updatedBy: uid })),
+    changes.map((c) => (batch) =>
+      batch.update(doc(db, "worker", c.id), {
+        bankDetails: c.bankDetails,
+        ...(c.clearPayee ? { paymentName: "" } : {}),
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      }),
+    ),
   );
   await logAction({
     action: "paymentAccountAssign",
     entity: "worker",
     meta: { count: changes.length, workers: changes.map((c) => ({ id: c.id, bankCode: c.bankDetails[3], beforeBank: c.beforeBank })) },
+  });
+  // La lista de trabajadores trae las fichas cambiadas. Si no se puede, las
+  // trae la próxima puesta al día: la escritura ya está hecha.
+  try {
+    await syncWorkers({ fresh: true });
+  } catch {
+    /* la lista se pone al día la próxima vez que se pida */
+  }
+  return changes.length;
+}
+
+// Las otras fichas que cobran en la cuenta propia de `worker` cuando esa
+// cuenta cambia a `bankDetails`, con la lista de trabajadores puesta al día.
+// Si la cuenta anterior no era suya o no cambia, ninguna (sin leer).
+export async function accountSharersOnChange(worker, bankDetails) {
+  if (!ownAccountChanged(worker, worker?.bankDetails, bankDetails)) return [];
+  return accountSharersOf(await listWorkers({ fresh: true }), worker, worker.bankDetails);
+}
+
+// Les pone a las fichas de `sharers`, que cobraban en la cuenta de `owner`, la
+// cuenta nueva de `owner` (`bankDetails`, con su titular `paymentName` si es
+// de otra persona), en lotes y con un solo registro de auditoría. Devuelve
+// cuántas fichas cambió.
+export async function moveSharedAccount({ owner, sharers, bankDetails, paymentName }) {
+  if (!sharers?.length) return 0;
+  const uid = auth.currentUser?.uid || null;
+  const changes = sharers.map((w) => ({ id: w.id, before: w.bankDetails || [], ...sharerPayment(w, { owner, bankDetails, paymentName }) }));
+  await commitInChunks(
+    changes.map((c) => (batch) =>
+      batch.update(doc(db, "worker", c.id), { bankDetails: c.bankDetails, paymentName: c.paymentName, updatedAt: serverTimestamp(), updatedBy: uid }),
+    ),
+  );
+  await logAction({
+    action: "sharedAccountMove",
+    entity: "worker",
+    entityId: owner.id,
+    meta: { count: changes.length, bankCode: bankDetails[3], workers: changes.map((c) => ({ id: c.id, before: c.before })) },
   });
   // La lista de trabajadores trae las fichas cambiadas. Si no se puede, las
   // trae la próxima puesta al día: la escritura ya está hecha.

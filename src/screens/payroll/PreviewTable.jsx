@@ -90,13 +90,26 @@ export function PreviewTable({
     if (saved) for (const a of assignments) updatePreview(a.rut, { groupLeader: a.leader });
   };
 
-  // Asigna la cuenta en las fichas y en las filas de la vista previa.
+  // Asigna la forma de pago en las fichas y en las filas de la vista previa.
+  // La que pasa a efectivo guarda su banco anterior en `_origBank`, igual que
+  // el 💵 de la tabla (`toggleCash`), así vuelve a banco sin tocar la ficha.
   const assignAccounts = async (assignments) => {
     const saved = await checks.assignAccounts(assignments);
     if (!saved) return;
     for (const a of assignments) {
       const [paymentRut, accountNumber, accountType, bankCode] = a.bankDetails;
-      updatePreview(a.rut, { paymentRut, accountNumber, accountType, bankCode, paymentName: "", _missing: false, _accountIssue: null });
+      const before = items.find((x) => x.rut === a.rut);
+      const toCash = isCashBank(bankCode) && before && !isCashBank(before.bankCode);
+      updatePreview(a.rut, {
+        paymentRut,
+        accountNumber,
+        accountType,
+        bankCode,
+        paymentName: "",
+        _missing: false,
+        _accountIssue: null,
+        ...(toCash ? { _origBank: before.bankCode } : {}),
+      });
     }
   };
 

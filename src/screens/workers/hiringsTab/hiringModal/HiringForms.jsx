@@ -2,7 +2,7 @@ import { useState } from "react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { useToast } from "../../../../contexts/ToastContext";
 import { formatRutForDisplay } from "../../../../utils/rutUtils";
-import { FORM_STATUSES, formCounts } from "../../../../utils/hirings";
+import { ADULT_AGE, FORM_STATUSES, formAgeOn, formCounts, minorForms, minorsMessage } from "../../../../utils/hirings";
 import { millisOf } from "../../../../utils/syncedList";
 import { workerByRutResolver } from "../../../../utils/workerRut";
 import StatusChip from "../StatusChip";
@@ -35,7 +35,8 @@ function planMessage(plan) {
 }
 
 // Las fichas que llegaron a la contratación: quién, por qué link, si ya tiene
-// ficha en TeRRa y su estado. Una se abre para revisarla y aplicarla; las
+// ficha en TeRRa, su estado y su edad el día de la entrada, con un aviso si
+// hay menores de edad en la lista. Una se abre para revisarla y aplicarla; las
 // pendientes se eligen para aplicarlas de una vez.
 export default function HiringForms({ hiring, forms, links, workers, employments, employerName, principalName, refreshing, onRefresh, onChanged }) {
   const toast = useToast();
@@ -56,6 +57,7 @@ export default function HiringForms({ hiring, forms, links, workers, employments
   const supervisorOf = Object.fromEntries(links.map((l) => [l.id, l.supervisorName]));
   const rows = forms.filter((f) => filter === "all" || f.status === filter);
   const pendingRows = rows.filter((f) => f.status === "pending");
+  const minors = minorForms(rows, hiring.startDate);
   const picked = pendingRows.filter((f) => selected.has(f.id));
   const allPicked = pendingRows.length > 0 && picked.length === pendingRows.length;
   const reviewing = forms.find((f) => f.id === reviewId) || null;
@@ -72,6 +74,14 @@ export default function HiringForms({ hiring, forms, links, workers, employments
   const tag = (f) => {
     const s = FORM_STATUSES[f.status] || FORM_STATUSES.pending;
     return <StatusChip tone={s.tone}>{s.label}</StatusChip>;
+  };
+  const minorTag = (f) => {
+    const age = formAgeOn(f, hiring.startDate);
+    return age !== null && age < ADULT_AGE ? <StatusChip tone="warning">⚠ Menor · {age} años</StatusChip> : null;
+  };
+  const ageCell = (f) => {
+    const age = formAgeOn(f, hiring.startDate);
+    return minorTag(f) || (age === null ? "—" : age);
   };
   const known = (f) => (f.status === "pending" ? (workerOf(f.rut) ? "Ya tiene ficha" : "Nueva") : "");
 
@@ -124,6 +134,11 @@ export default function HiringForms({ hiring, forms, links, workers, employments
         </div>
       )}
       {bulk.error && <p className="text-sm text-[var(--color-danger)]">{bulk.error}</p>}
+      {minors.length > 0 && (
+        <p className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 text-sm text-[var(--color-warning)]">
+          ⚠ {minorsMessage(minors.length, hiring.startDate)}
+        </p>
+      )}
 
       {forms.length === 0 ? (
         <p className="rounded-md border border-dashed border-[var(--color-border)] px-3 py-4 text-center text-sm text-[var(--color-muted)]">
@@ -145,6 +160,7 @@ export default function HiringForms({ hiring, forms, links, workers, employments
                   <th className="px-3 py-2">Llegó</th>
                   <th className="px-3 py-2">En TeRRa</th>
                   <th className="px-3 py-2">Estado</th>
+                  <th className="px-3 py-2" title="La edad el día de la entrada">Edad</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,6 +179,7 @@ export default function HiringForms({ hiring, forms, links, workers, employments
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums">{dayOf(f.submittedAt)}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{known(f)}</td>
                     <td className="px-3 py-2">{tag(f)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{ageCell(f)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -189,7 +206,10 @@ export default function HiringForms({ hiring, forms, links, workers, employments
                     {known(f) ? ` · ${known(f)}` : ""}
                   </span>
                 </button>
-                {tag(f)}
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {tag(f)}
+                  {minorTag(f)}
+                </div>
               </div>
             ))}
           </div>

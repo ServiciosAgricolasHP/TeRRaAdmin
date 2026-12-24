@@ -12,19 +12,36 @@ import { SEVERITY, buildCheckContext, severityRank } from "./checkContext";
 
 export { SEVERITY, SEVERITY_ORDER } from "./checkContext";
 
-// Las revisiones, en el orden en que se muestran dentro de cada nivel.
+// Las columnas de las revisiones que muestran jornadas: cuándo fue, dónde y
+// lo que paga.
+const WORKDAY_COLUMNS = [
+  { label: "Día" },
+  { label: "Labor", wide: true },
+  { label: "Faena / Subfaena / Ciclo", wide: true },
+  { label: "Monto", align: "right" },
+  { label: "Dónde" },
+];
+
+// Las revisiones, en el orden en que se muestran dentro de cada nivel. Con
+// `columns`, lo encontrado se muestra como tabla, una fila por hallazgo
+// (`rows` de la alerta): `wide` recorta la celda larga y `align: "right"`
+// alinea los montos a la derecha.
 export const PAYROLL_CHECKS = [
   {
     id: "duplicateWorkday",
     run: duplicateWorkdays,
     title: "Jornada repetida",
-    explanation: "La misma persona tiene dos jornadas iguales (ciclo, labor, día y tipo). Pasa cuando la ficha cambió de RUT o se unió con otra, y se paga dos veces.",
+    explanation:
+      "La misma persona tiene dos jornadas iguales (ciclo, labor, día y tipo). Pasa cuando la ficha cambió de RUT o se unió con otra, y se paga dos veces. Va una fila por copia, con lo que paga cada una y dónde está.",
+    columns: WORKDAY_COLUMNS,
   },
   {
     id: "sameDayLabors",
     run: sameDayLabors,
     title: "Más de una labor el mismo día",
-    explanation: "Trabajó en más de una labor o cosecha el mismo día, en esta nómina o en otros ciclos abiertos. Puede ser verdad (mañana y tarde), pero dos labores pagadas por día son dos días completos.",
+    explanation:
+      "Trabajó en más de una labor o cosecha el mismo día, en esta nómina o en otros ciclos abiertos. Puede ser verdad (mañana y tarde), pero dos labores pagadas por día son dos días completos. Una labor que ese día no paga nada no cuenta: esa va en \"Jornada en $0\".",
+    columns: WORKDAY_COLUMNS,
   },
   {
     id: "zeroAmount",
@@ -85,7 +102,16 @@ export const PAYROLL_CHECKS = [
     id: "similarName",
     run: similarNames,
     title: "Nombre parecido",
-    explanation: "Otra persona tiene un nombre parecido: en esta nómina, con días en los ciclos abiertos o que cobró en las últimas nóminas. Si la asistencia no trae RUT, un día de una puede quedar en la ficha de la otra. Es rojo si en una labor se reparten los días sin coincidir nunca, o si la otra cobraba y esta vez no tiene días; naranja si trabajan en la misma labor. Dos filas de la misma ficha también van aquí.",
+    explanation:
+      "Otra persona tiene un nombre parecido: en esta nómina, con días en los ciclos abiertos o que cobró en las últimas nóminas. Si la asistencia no trae RUT, un día de una puede quedar en la ficha de la otra. Es rojo si en una labor se reparten los días sin coincidir nunca, o si la otra cobraba y esta vez no tiene días; naranja si trabajan en la misma labor. Dos filas de la misma ficha también van aquí.",
+    columns: [
+      { label: "Nombre parecido", wide: true },
+      { label: "Su RUT" },
+      { label: "Qué pasa", wide: true },
+      { label: "Dónde", wide: true },
+      { label: "Días de la otra" },
+      { label: "Días de esta" },
+    ],
   },
   {
     id: "unknownGroup",
@@ -149,7 +175,8 @@ export const checkOf = (checkId) => checkById.get(checkId) || null;
 export const checkKey = (checkId, person) => `${checkId}|${person}`;
 
 // Las alertas de la nómina: `[{ key, checkId, person, rut, name, severity, lines }]`,
-// de la más grave a la más leve, por revisión y por nombre. Las de "Sin
+// de la más grave a la más leve, por revisión y por nombre. Las de una
+// revisión con `columns` traen además sus filas (`rows`). Las de "Sin
 // grupo" traen además el grupo sugerido (`suggestion`, ver
 // `suggestGroupLeader`), las de un grupo que no está en la lista, ese grupo
 // (`missingLeader`), y las de una cuenta compartida, la cuenta (`account`,
@@ -175,6 +202,7 @@ export function payrollChecksOf(input) {
         name: row?.name || worker?.name || "",
         severity: found.severity,
         lines: found.lines,
+        ...(found.rows ? { rows: found.rows } : {}),
         ...(check.suggest ? { suggestion: check.suggest(ctx, found.person) } : {}),
         ...(found.missingLeader ? { missingLeader: found.missingLeader } : {}),
         ...(found.account ? { account: found.account } : {}),

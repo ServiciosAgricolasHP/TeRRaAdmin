@@ -86,3 +86,36 @@ describe("checksText", () => {
     expect(checksText("", [])).toBe("");
   });
 });
+
+describe("una revisión con columnas", () => {
+  const check = {
+    id: "sameDayLabors",
+    title: "Más de una labor el mismo día",
+    columns: [{ label: "Día" }, { label: "Labor" }, { label: "Monto", align: "right" }],
+  };
+  const withRows = (key, name, rut, rows) => ({ key, name, rut, severity: "red", rows, lines: rows.map((cells) => cells.join(" · ")), review: null });
+
+  it("copia una tabla con la persona y su RUT adelante, separada con tabulaciones", () => {
+    const alerts = [
+      withRows("sameDayLabors|1-9", "ANA PÉREZ", "12.345.678-5", [
+        ["12-nov", "Poda", "$25.000"],
+        ["12-nov", "Cosecha", "$20.000"],
+      ]),
+      withRows("sameDayLabors|2-7", "LUIS SOTO", "11111111-1", [["10-nov", "Poda", "$20.000"]]),
+    ];
+    expect(checkGroupText(check, alerts)).toBe(
+      [
+        "🔴 Más de una labor el mismo día (2)",
+        "Persona\tRUT\tDía\tLabor\tMonto",
+        "ANA PÉREZ\t12345678-5\t12-nov\tPoda\t$25.000",
+        "ANA PÉREZ\t12345678-5\t12-nov\tCosecha\t$20.000",
+        "LUIS SOTO\t11111111-1\t10-nov\tPoda\t$20.000",
+      ].join("\n"),
+    );
+  });
+
+  it("una alerta sin filas se copia como línea", () => {
+    const alerts = [{ key: "sameDayLabors|3-5", name: "EVA ROJAS", rut: "3-5", severity: "orange", lines: ["10-nov: …"], review: null }];
+    expect(checkGroupText(check, alerts)).toBe("🟠 Más de una labor el mismo día (1)\n• EVA ROJAS (3-5): 10-nov: …");
+  });
+});

@@ -62,6 +62,17 @@ export function lacksPaymentName(worker) {
   return paysToOtherPerson(worker?.rut || worker?.id, worker?.bankDetails?.[0]) && !String(worker?.paymentName || "").trim();
 }
 
+// Los datos de pago de quien cobra en efectivo: el pago queda a nombre del
+// propio trabajador, sin titular, y el número de cuenta es un relleno (el que
+// ya tenga la ficha o su RUT sin dígito verificador), porque en efectivo no hay
+// cuenta.
+export function cashBankDetails(worker) {
+  const rut = normalizeRut(worker?.rut || worker?.id);
+  const bd = worker?.bankDetails || [];
+  const number = String(bd[1] ?? "").trim() || rutWithoutDv(rut);
+  return [rut, number, bd[2] != null ? Number(bd[2]) : ACCOUNT_TYPE_RUT, CASH_BANK_CODE];
+}
+
 export function isCuentaRut(bankDetails) {
   return Number(bankDetails?.[2]) === ACCOUNT_TYPE_RUT;
 }
