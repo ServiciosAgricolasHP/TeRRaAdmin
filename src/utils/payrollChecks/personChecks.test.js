@@ -57,7 +57,8 @@ describe("similarNames", () => {
   it("un par de nombres muy parecidos en la nómina, sin labor en común, es blanco", () => {
     const res = similarNames(ctxOf({ items: [item("1-9"), item("4-3"), item("2-7")] }));
     expect(res.map((r) => r.person)).toEqual(["1-9", "4-3"]);
-    expect(res[0]).toMatchObject({ severity: "info", lines: ["Nombre parecido a ANA PERES (4-3), que también está en esta nómina"] });
+    expect(res[0]).toMatchObject({ severity: "info", rows: [["ANA PERES", "4-3", "también está en esta nómina", "", "", ""]] });
+    expect(res[0].lines).toEqual(["ANA PERES · 4-3 · también está en esta nómina"]);
   });
 
   it("en la misma labor, coincidiendo algún día, es naranja", () => {
@@ -66,7 +67,7 @@ describe("similarNames", () => {
       workdays: [ana("2026-11-10"), ana("2026-11-11"), anaGonzalez("2026-11-10")],
     }));
     expect(res.map((r) => [r.person, r.severity])).toEqual([["1-9", "orange"], ["5-1", "orange"]]);
-    expect(res[0].lines).toEqual(["Trabaja en Poda · Ciclo Uno con ANA PÉREZ GONZÁLEZ (5-1): revisa que cada día esté en la ficha que corresponde"]);
+    expect(res[0].rows).toEqual([["ANA PÉREZ GONZÁLEZ", "5-1", "trabajan juntos", "Poda · Ciclo Uno", "10-nov", "10-nov a 11-nov"]]);
   });
 
   it("en una labor se reparten los días sin coincidir nunca: rojo, con los días de cada una", () => {
@@ -78,7 +79,8 @@ describe("similarNames", () => {
     expect(res).toEqual([{
       person: "1-9",
       severity: "red",
-      lines: ["En Poda · Ciclo Uno no coinciden nunca: ANA PÉREZ GONZÁLEZ (5-1) tiene 12-nov y esta persona 10-nov a 11-nov y 13-nov. Un día puede haber quedado en la ficha equivocada"],
+      lines: ["ANA PÉREZ GONZÁLEZ · 5-1 · no coinciden nunca · Poda · Ciclo Uno · 12-nov · 10-nov a 11-nov y 13-nov"],
+      rows: [["ANA PÉREZ GONZÁLEZ", "5-1", "no coinciden nunca", "Poda · Ciclo Uno", "12-nov", "10-nov a 11-nov y 13-nov"]],
     }]);
   });
 
@@ -87,15 +89,15 @@ describe("similarNames", () => {
     const alone = similarNames(ctxNamed({ items: [item("1-9")], workdays: [ana("2026-11-20")], payrolls: previous([item("5-1")]) }));
     expect(alone[0]).toMatchObject({
       severity: "red",
-      lines: ["ANA PÉREZ GONZÁLEZ (5-1) cobró en Semana 46 y esta vez no tiene días, y esta persona no estaba en esas nóminas: sus días pueden haber quedado en esta ficha"],
+      rows: [["ANA PÉREZ GONZÁLEZ", "5-1", "cobró antes y esta vez no tiene días; esta persona no estaba en esas nóminas", "Semana 46", "", ""]],
     });
     const both = similarNames(ctxNamed({ items: [item("1-9")], workdays: [ana("2026-11-20")], payrolls: previous([item("5-1"), item("1-9")]) }));
-    expect(both[0]).toMatchObject({ severity: "info", lines: ["Nombre parecido a ANA PÉREZ GONZÁLEZ (5-1), que cobró en Semana 46 y esta vez no tiene días"] });
+    expect(both[0]).toMatchObject({ severity: "info", rows: [["ANA PÉREZ GONZÁLEZ", "5-1", "cobró antes y esta vez no tiene días", "Semana 46", "", ""]] });
   });
 
   it("con días en otra labor de un ciclo abierto es blanco", () => {
     const res = similarNames(ctxNamed({ items: [item("1-9")], workdays: [ana("2026-11-10")], openWorkdays: [anaGonzalez("2026-11-10", "cos")] }));
-    expect(res[0]).toMatchObject({ severity: "info", lines: ["Nombre parecido a ANA PÉREZ GONZÁLEZ (5-1), que tiene días en Ciclo Uno"] });
+    expect(res[0]).toMatchObject({ severity: "info", rows: [["ANA PÉREZ GONZÁLEZ", "5-1", "tiene días en otros ciclos", "Ciclo Uno", "10-nov", ""]] });
   });
 
   it("no marca una ficha parecida sin días ni nóminas recientes, nombres distintos ni una ficha unida a la que quedó", () => {
@@ -106,7 +108,7 @@ describe("similarNames", () => {
   it("dos filas de la misma ficha son rojas", () => {
     const res = similarNames(ctxOf({ items: [item("1-9"), item("9-9", { name: "ANA PEREZ CLON" })] }));
     expect(res[0]).toMatchObject({ person: "1-9", severity: "red" });
-    expect(res[0].lines[0]).toContain("Está dos veces en la nómina");
+    expect(res[0].rows[0]).toEqual(["La misma ficha", "1-9 y 9-9", "está dos veces en la nómina", "", "", ""]);
   });
 });
 

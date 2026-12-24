@@ -100,7 +100,16 @@ export const PAYROLL_CHECKS = [
     id: "similarName",
     run: similarNames,
     title: "Nombre parecido",
-    explanation: "Otra persona tiene un nombre parecido: en esta nómina, con días en los ciclos abiertos o que cobró en las últimas nóminas. Si la asistencia no trae RUT, un día de una puede quedar en la ficha de la otra. Es rojo si en una labor se reparten los días sin coincidir nunca, o si la otra cobraba y esta vez no tiene días; naranja si trabajan en la misma labor. Dos filas de la misma ficha también van aquí.",
+    explanation:
+      "Otra persona tiene un nombre parecido: en esta nómina, con días en los ciclos abiertos o que cobró en las últimas nóminas. Si la asistencia no trae RUT, un día de una puede quedar en la ficha de la otra. Es rojo si en una labor se reparten los días sin coincidir nunca, o si la otra cobraba y esta vez no tiene días; naranja si trabajan en la misma labor. Dos filas de la misma ficha también van aquí.",
+    columns: [
+      { label: "Nombre parecido", wide: true },
+      { label: "Su RUT" },
+      { label: "Qué pasa", wide: true },
+      { label: "Dónde", wide: true },
+      { label: "Días de la otra" },
+      { label: "Días de esta" },
+    ],
   },
   {
     id: "unknownGroup",

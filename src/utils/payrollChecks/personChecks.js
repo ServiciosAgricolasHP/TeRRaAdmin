@@ -1,5 +1,7 @@
 // Revisiones de las personas de la nómina: su grupo, su ficha y su contrato.
-// Cada una devuelve `[{ person, severity, lines }]`.
+// Cada una devuelve `[{ person, severity, lines }]`. Las que muestran sus
+// hallazgos como tabla (las columnas van en `PAYROLL_CHECKS`) traen además
+// `rows`, una fila de celdas por hallazgo.
 import { isActiveOn } from "../employment";
 import { fmtShortDate } from "../format";
 import { newWorkerDefaults } from "../harvestImport";
@@ -7,7 +9,7 @@ import { leaderIndex as leaderCatalog } from "../groupLeaders";
 import { normalizeLeader } from "../payroll";
 import { formatRutForDisplay } from "../rutUtils";
 import { nameSearchOf, similarNamePairs } from "../similarity";
-import { SEVERITY, dateRanges, laborText, listText, severityRank, worstSeverity } from "./checkContext";
+import { SEVERITY, cellsLine, dateRanges, laborText, listText, severityRank, worstSeverity } from "./checkContext";
 
 // Desde cuánto parecido letra por letra se marcan dos nombres de la nómina.
 // Además, palabra por palabra, dos tercios del nombre más corto y al menos dos
@@ -84,41 +86,37 @@ function daysByLabor(facts) {
 }
 
 // Lo que se ve de una persona de la nómina (`mine`) y otra con nombre
-// parecido (`theirs`): `[{ severity, line }]`, más fuerte cuanto más se nota
-// que un día pudo quedar en la ficha equivocada.
+// parecido (`theirs`): `[{ severity, cells }]`, una fila por labor que
+// comparten o, si no comparten ninguna, una por dónde sale la otra. Más fuerte
+// cuanto más se nota que un día pudo quedar en la ficha equivocada.
 function pairFindings(ctx, mine, theirs, { recent, inPayroll }) {
-  const other = `${theirs.name} (${formatRutForDisplay(theirs.rut)})`;
+  const who = [theirs.name, formatRutForDisplay(theirs.rut)];
   const myDays = daysByLabor(ctx.factsByPerson.get(mine.person));
   const theirDays = daysByLabor(ctx.factsByPerson.get(theirs.person));
   const found = [];
-  const together = [];
   for (const [key, own] of myDays) {
     const their = theirDays.get(key);
     if (!their) continue;
-    if ([...own.dates].some((d) => their.dates.has(d))) {
-      together.push(laborText(own.fact));
-      continue;
-    }
+    const together = [...own.dates].some((d) => their.dates.has(d));
     found.push({
-      severity: SEVERITY.red,
-      line: `En ${laborText(own.fact)} no coinciden nunca: ${other} tiene ${daysText(their.dates)} y esta persona ${daysText(own.dates)}. Un día puede haber quedado en la ficha equivocada`,
+      severity: together ? SEVERITY.orange : SEVERITY.red,
+      cells: [...who, together ? "trabajan juntos" : "no coinciden nunca", laborText(own.fact), daysText(their.dates), daysText(own.dates)],
     });
   }
-  if (together.length) {
-    found.push({ severity: SEVERITY.orange, line: `Trabaja en ${listText(together)} con ${other}: revisa que cada día esté en la ficha que corresponde` });
-  }
   if (found.length) return found;
-  if (inPayroll.has(theirs.person)) return [{ severity: SEVERITY.info, line: `Nombre parecido a ${other}, que también está en esta nómina` }];
+  if (inPayroll.has(theirs.person)) return [{ severity: SEVERITY.info, cells: [...who, "también está en esta nómina", "", "", ""] }];
   if (theirDays.size) {
     const cycles = [...new Set([...theirDays.values()].map((d) => d.fact.cycle?.label || "otro ciclo"))];
-    return [{ severity: SEVERITY.info, line: `Nombre parecido a ${other}, que tiene días en ${listText(cycles)}` }];
+    const dates = [...theirDays.values()].flatMap((d) => [...d.dates]);
+    return [{ severity: SEVERITY.info, cells: [...who, "tiene días en otros ciclos", listText(cycles), daysText(dates), ""] }];
   }
   const paid = recent.get(theirs.person);
   if (!paid) return [];
+  const noDays = "cobró antes y esta vez no tiene días";
   if (!recent.has(mine.person)) {
-    return [{ severity: SEVERITY.red, line: `${other} cobró en ${listText(paid)} y esta vez no tiene días, y esta persona no estaba en esas nóminas: sus días pueden haber quedado en esta ficha` }];
+    return [{ severity: SEVERITY.red, cells: [...who, `${noDays}; esta persona no estaba en esas nóminas`, listText(paid), "", ""] }];
   }
-  return [{ severity: SEVERITY.info, line: `Nombre parecido a ${other}, que cobró en ${listText(paid)} y esta vez no tiene días` }];
+  return [{ severity: SEVERITY.info, cells: [...who, noDays, listText(paid), "", ""] }];
 }
 
 // Una persona de la nómina con un nombre parecido al de otra: si la
@@ -130,17 +128,20 @@ function pairFindings(ctx, mine, theirs, { recent, inPayroll }) {
 // - naranja si trabajan en la misma labor;
 // - blanco si la otra tiene días en otra labor, está en la nómina o cobró
 //   antes junto con esta.
-// Dos filas de la misma ficha también van aquí, en rojo.
+// Dos filas de la misma ficha también van aquí, en rojo. Cada hallazgo es una
+// fila de la tabla de la revisión: quién es la otra persona, qué pasa y dónde
+// sale.
 export function similarNames(ctx) {
   const found = new Map();
-  const add = (person, severity, line) => {
+  const add = (person, severity, cells) => {
+    const line = cellsLine(cells);
     if (!found.has(person)) found.set(person, []);
-    if (!found.get(person).some((f) => f.line === line)) found.get(person).push({ severity, line });
+    if (!found.get(person).some((f) => f.line === line)) found.get(person).push({ severity, cells, line });
   };
   const firstRow = new Map();
   for (const r of ctx.rows) {
     const first = firstRow.get(r.person);
-    if (first) add(r.person, SEVERITY.red, `Está dos veces en la nómina: ${rutText(first)} y ${rutText(r)}`);
+    if (first) add(r.person, SEVERITY.red, ["La misma ficha", `${rutText(first)} y ${rutText(r)}`, "está dos veces en la nómina", "", "", ""]);
     else firstRow.set(r.person, r);
   }
   const rows = [...firstRow.values()];
@@ -165,12 +166,17 @@ export function similarNames(ctx) {
     for (const other of pairs.get(r.person) || []) {
       const theirs = people.get(other);
       if (!mine || !theirs) continue;
-      for (const { severity, line } of pairFindings(ctx, mine, theirs, { recent, inPayroll })) add(r.person, severity, line);
+      for (const { severity, cells } of pairFindings(ctx, mine, theirs, { recent, inPayroll })) add(r.person, severity, cells);
     }
   }
   return [...found].map(([person, list]) => {
     const sorted = [...list].sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
-    return { person, severity: worstSeverity(sorted.map((f) => f.severity)), lines: sorted.map((f) => f.line) };
+    return {
+      person,
+      severity: worstSeverity(sorted.map((f) => f.severity)),
+      lines: sorted.map((f) => f.line),
+      rows: sorted.map((f) => f.cells),
+    };
   });
 }
 
