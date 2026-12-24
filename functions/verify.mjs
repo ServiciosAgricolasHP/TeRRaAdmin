@@ -1211,6 +1211,11 @@ console.log("fichas de ingreso (onboardingForm)");
       onboardingFormOf(person({ bank: { code: "EFE" } }), TODAY).value?.bankDetails.join() === "11111111-1,11111111,3,EFE",
   );
   check(
+    "acepta Coopeuch y Caja Los Andes",
+    onboardingFormOf(person({ bank: { code: "672", type: 1, number: "123456" } }), TODAY).value?.bankDetails[3] === "672" &&
+      onboardingFormOf(person({ bank: { code: "732", type: 1, number: "123456" } }), TODAY).value?.bankDetails[3] === "732",
+  );
+  check(
     "rechaza cada campo que está mal, con su nombre",
     errorOf({ name: "" }) === "name" &&
       errorOf({ name: 12 }) === "name" &&

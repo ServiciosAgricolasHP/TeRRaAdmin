@@ -73,7 +73,7 @@ const CASH_BANK_CODE = "EFE";
 const DEFAULT_BANK_CODE = "012";
 const ACCOUNT_TYPE_RUT = 3;
 const ACCOUNT_TYPES = [0, 1, ACCOUNT_TYPE_RUT];
-const BANK_CODES = new Set(["012", "001", "037", "016", "504", "027", "028", "055", "507", "051", "009", "039", "053", "031", "014", "730", "875"]);
+const BANK_CODES = new Set(["012", "001", "037", "016", "504", "027", "028", "055", "507", "051", "009", "039", "053", "031", "014", "730", "875", "672", "732"]);
 
 // El largo máximo de cada texto. Un texto más largo no se recorta: se rechaza.
 const MAX = { name: 120, nationality: 60, address: 200, commune: 80, email: 120, phone: 30, pensionFund: 60, healthInsurance: 60, holderName: 120 };
