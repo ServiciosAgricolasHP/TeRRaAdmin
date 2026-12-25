@@ -138,6 +138,8 @@ describe("preguntas típicas", () => {
     ["cheque protestado", "cheques-y-pagos#aplazar-protestar-reprogramar-o-anular"],
     ["pagué con intereses", "cheques-y-pagos#marcar-un-pago-o-un-cheque-cobrado"],
     ["cuándo terminamos de pagar el crédito", "cheques-y-pagos#el-informe-de-deudas"],
+    ["cuánto le debemos a un proveedor", "cheques-y-pagos#el-informe-de-una-contraparte"],
+    ["abonar a un pago comprometido", "cheques-y-pagos#abonar-a-una-deuda-o-a-un-pago-comprometido"],
     ["subir la foto del cheque", "cheques-y-pagos#adjuntar-la-foto-de-un-cheque-un-comprobante-o-una-factura"],
     ["adjuntar la factura de un pago", "cheques-y-pagos#adjuntar-la-foto-de-un-cheque-un-comprobante-o-una-factura"],
     ["apuntar el qr al ciclo nuevo", "cosecha-qr#apuntar-un-prefijo-al-ciclo"],
