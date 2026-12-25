@@ -2,20 +2,21 @@ import { Link } from "react-router-dom";
 import { fmtCurrency } from "../../../utils/format";
 import { fmtDayShortEs } from "../helpers";
 
-// Los ciclos de la nómina, con sus labores y lo que paga cada una. Se cambian
-// con "✎ Editar ciclos" (`EditCyclesModal`).
+// Los ciclos de la nómina, con sus labores y lo que paga cada una. Con "✂
+// Editar contenido", el título lleva "✎ Editar ciclos" (`onEditCycles`), que
+// abre `EditCyclesModal`.
 // "💸 Pagos del ciclo" abre lo que le pagó cada nómina a cada persona en ese
 // ciclo (`onShowPayments`). Una labor que está solo por días agregados a mano
 // lleva "⬇ Traer toda la labor" (`onBringLabor`, solo en una pendiente), que
 // abre el recálculo con el resto de la labor.
-export function PayrollCyclesSection({ cycleBreakdown, cycleDetails, editMode, isCollapsed, onShowPayments, toggleSection, onBringLabor = null, busy = false }) {
+export function PayrollCyclesSection({ cycleBreakdown, cycleDetails, editMode, isCollapsed, onShowPayments, toggleSection, onBringLabor = null, onEditCycles = null, busy = false }) {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => toggleSection("cycles")}
-          className="flex flex-1 items-center gap-2 text-left text-sm font-semibold hover:text-[var(--color-accent)]"
+          className="flex min-h-8 flex-1 items-center gap-2 text-left text-sm font-semibold hover:text-[var(--color-accent)] md:min-h-0"
         >
           <span className="text-[var(--color-muted)]">{isCollapsed("cycles") ? "▸" : "▾"}</span>
           <span>Ciclos de esta nómina</span>
@@ -23,13 +24,24 @@ export function PayrollCyclesSection({ cycleBreakdown, cycleDetails, editMode, i
             {cycleDetails.length}
           </span>
         </button>
+        {editMode && onEditCycles && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onEditCycles}
+            title="Agregar o sacar ciclos y labores en un solo paso, y recalcular la nómina"
+            className="min-h-8 shrink-0 whitespace-nowrap rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2.5 text-xs font-medium text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
+          >
+            ✎ Editar ciclos
+          </button>
+        )}
       </div>
       {!isCollapsed("cycles") && (
         <>
           {editMode && (
             <p className="mb-1.5 text-[11px] text-[var(--color-muted)]">
-              Para agregar o sacar ciclos o labores, usa "✎ Editar ciclos": se cambian en un solo paso y la nómina se
-              recalcula, con sus anticipos.
+              "✎ Editar ciclos" cambia los ciclos y labores en un solo paso, y la nómina se recalcula con sus
+              anticipos.
             </p>
           )}
           <ul className="grid gap-2 text-sm">

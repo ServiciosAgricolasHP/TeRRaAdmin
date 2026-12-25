@@ -122,10 +122,12 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   const { filteredItems } = filters;
   const [expandedRut, setExpandedRut] = useState(null);
   // Secciones colapsadas al abrir: los ciclos siempre (se despliegan solos al
-  // editar el contenido) y, en una nómina pagada, cada grupo por líder (banco
-  // y efectivo). El resumen abre siempre desplegado.
+  // editar el contenido), la tabla del resumen en el teléfono (donde no entra
+  // a lo ancho y las tarjetas de totales dicen lo mismo) y, en una nómina
+  // pagada, cada grupo por líder (banco y efectivo). El resumen abre siempre
+  // desplegado.
   const [collapsedSections, setCollapsedSections] = useState(() => {
-    const set = new Set(["cycles"]);
+    const set = new Set(["cycles", "summaryTable"]);
     if (payroll.status !== "paid") return set;
     for (const g of groupCashByLeader(bank)) set.add(`bank_${g.leader}`);
     for (const g of cashGroups) set.add(`cash_${g.leader}`);
@@ -134,8 +136,14 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   });
   // Los trabajadores se ven por forma de pago (banco y efectivo, cada uno por
   // líder) o por grupo, con las dos formas adentro. Se recuerda en este
-  // navegador.
-  const [groupsView, setGroupsViewState] = useState(() => (readStored(GROUPS_VIEW_KEY) === "group" ? "group" : "method"));
+  // navegador. Sin nada recordado, el teléfono abre por grupo: cada grupo trae
+  // su transferencia y su efectivo juntos, y la misma persona no aparece en
+  // dos secciones.
+  const [groupsView, setGroupsViewState] = useState(() => {
+    const stored = readStored(GROUPS_VIEW_KEY);
+    if (stored === "group" || stored === "method") return stored;
+    return isMobile ? "group" : "method";
+  });
   const setGroupsView = (view) => {
     setGroupsViewState(view);
     writeStored(GROUPS_VIEW_KEY, view);
@@ -197,7 +205,8 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   const detailSummaries = detailSummariesOf(allGroups, payroll.cycleDetails);
 
   const cycleDetails = payroll.cycleDetails || [];
-  const lastEdit = lastEditLabel(payroll);
+  // Las fechas de pago y la última edición, en una línea bajo los ciclos.
+  const subtitle = [...paymentDates(payroll).map((d) => `${d.label} ${d.date}`), lastEditLabel(payroll)].filter(Boolean).join(" · ");
   const isPublished = publishedPayrollIds.has(payroll.id);
 
   const { snapshot, snapshotLoading, reload: reloadSnapshot } = usePayrollSnapshot({ payroll });
@@ -319,6 +328,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   const [showTitleEditor, setShowTitleEditor] = useState(false);
   const [showCashEstimation, setShowCashEstimation] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [paymentsCycle, setPaymentsCycle] = useState(null);
 
 
@@ -488,6 +498,27 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
     );
   };
 
+  // Las acciones secundarias del encabezado, en el menú ⋯: las que se usan de
+  // vez en cuando y no describen el estado de la nómina. Las que la cambian
+  // ("✂ Editar contenido", "🔄 Recalcular") quedan a la vista.
+  const attachmentCount = (payroll.attachments || []).length;
+  const headerItems = [
+    { icon: "🕘", label: "Historial", hint: "Cada cambio de la nómina: quién, cuándo y a quién le cambió algo.", onClick: () => setHistoryOpen(true) },
+    { icon: "📎", label: attachmentCount > 0 ? `Adjuntos (${attachmentCount})` : "Adjuntos", hint: "El comprobante de las transferencias, la cartola del banco.", onClick: () => setAttachmentsOpen(true) },
+    ...(cycleDetails.length > 0
+      ? [{ icon: "📝", label: showTitleEditor ? "Cerrar los encabezados" : "Editar encabezados", hint: "El nombre con el que cada ciclo aparece en XLSX, comprobantes y PDF.", onClick: () => setShowTitleEditor((v) => !v) }]
+      : []),
+    ...(onPublishPortal
+      ? [
+          { divider: true },
+          { icon: "🌐", label: isPublished ? "Actualizar en portal" : "Publicar en portal", hint: "El portal de trabajadores: cada uno ve su detalle buscando su RUT.", onClick: () => onPublishPortal(payroll) },
+        ]
+      : []),
+    ...(onUnpublishPortal && isPublished
+      ? [{ icon: "🚫", label: "Retirar del portal", hint: "Dejan de verla, y las demás publicadas siguen.", danger: true, onClick: () => onUnpublishPortal(payroll) }]
+      : []),
+  ];
+
   // Lo que se imprime y lo que se descarga de la nómina, en dos menús al pie.
   const printItems = [
     ...(allGroups.length > 0
@@ -528,7 +559,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere] sm:text-lg">{payroll.name}</h2>
+                <h2 className="min-w-0 break-words text-base font-semibold sm:text-lg" title={payroll.name}>{payroll.name}</h2>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${PAY_STATE_PILL[payStateOf(payroll)].cls}`}>
                   {PAY_STATE_PILL[payStateOf(payroll)].label}
                 </span>
@@ -544,70 +575,29 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                   ? cycleDetails.map((c) => displayCycleLabel(c)).join(" · ")
                   : (payroll.cycleLabels || []).join(" · ") || "—"}
               </p>
-              {paymentDates(payroll).length > 0 && (
-                <p className="mt-0.5 text-xs tabular-nums text-[var(--color-muted)]">
-                  {paymentDates(payroll).map((d) => `${d.label} ${d.date}`).join(" · ")}
-                </p>
-              )}
-              {lastEdit && (
-                <p className="mt-0.5 truncate text-xs text-[var(--color-muted)]" title={lastEdit}>
-                  {lastEdit}
+              {subtitle && (
+                <p className="mt-0.5 truncate text-xs tabular-nums text-[var(--color-muted)]" title={subtitle}>
+                  {subtitle}
                 </p>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               {checks.alerts.length > 0 && <ChecksButton summary={checks.summary} onClick={() => setChecksSearch("")} />}
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(true)}
-                title="Cada cambio de la nómina: quién, cuándo y a quién le cambió algo"
-                className="min-h-8 whitespace-nowrap rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
-              >
-                🕘<span className="hidden sm:inline"> Historial</span>
-              </button>
-              {onPublishPortal && (
-                <button
-                  type="button"
-                  onClick={() => onPublishPortal(payroll)}
-                  title="Publicar esta nómina en el portal de trabajadores: cada uno ve su detalle buscando su RUT"
-                  className="min-h-8 whitespace-nowrap rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
-                >
-                  🌐<span className="hidden sm:inline"> {isPublished ? "Actualizar en portal" : "Publicar en portal"}</span>
-                </button>
-              )}
-              {onUnpublishPortal && isPublished && (
-                <button
-                  type="button"
-                  onClick={() => onUnpublishPortal(payroll)}
-                  title="Retirar esta nómina del portal de trabajadores: dejan de verla, y las demás publicadas siguen"
-                  className="min-h-8 whitespace-nowrap rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
-                >
-                  🚫<span className="hidden sm:inline"> Retirar del portal</span>
-                </button>
-              )}
+              <RowMenu
+                items={headerItems}
+                triggerLabel="Más acciones de la nómina"
+                triggerClassName="flex min-h-8 min-w-8 items-center justify-center rounded-md border border-[var(--color-border)] px-2 text-sm hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+              />
               <button
                 onClick={onClose}
-                className="rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+                className="flex min-h-8 min-w-8 items-center justify-center rounded text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
                 aria-label="Cerrar"
               >
                 ✕
               </button>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {cycleDetails.length > 0 && (
-              <button
-                onClick={() => setShowTitleEditor((v) => !v)}
-                className={`rounded-md border px-2 py-1 text-xs ${
-                  showTitleEditor
-                    ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
-                    : "border-[var(--color-border)] bg-[var(--color-surface-2)] hover:bg-[var(--color-accent-soft)]"
-                }`}
-                title="Cambiar el nombre con el que cada ciclo aparece en XLSX, comprobantes y PDF"
-              >
-                📝 Editar encabezados
-              </button>
-            )}
+          <div className={`flex flex-wrap gap-1 ${isPending ? "mt-2" : ""}`}>
             {isPending && (
               <button
                 onClick={() => {
@@ -624,41 +614,6 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                 {editMode ? "✕ Cerrar edición" : "✂ Editar contenido"}
               </button>
             )}
-            {isPending && editMode && (
-              <>
-                <button
-                  type="button"
-                  disabled={editBusy || recalcBusy}
-                  onClick={() => setCyclesEditOpen(true)}
-                  className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
-                  title="Agregar o sacar ciclos y labores en un solo paso, y recalcular la nómina"
-                >
-                  ✎ Editar ciclos
-                </button>
-                <button
-                  type="button"
-                  disabled={editBusy}
-                  onClick={() => setAddWorkerOpen(true)}
-                  className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
-                  title="Sumar días puntuales de una persona, de cualquier ciclo abierto"
-                >
-                  + Agregar persona
-                </button>
-                <button
-                  type="button"
-                  disabled={editBusy || payoutBusy || !!payroll.bankPaidAt}
-                  onClick={() => setPayoutOpen(true)}
-                  className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2 py-1 text-xs text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
-                  title={
-                    payroll.bankPaidAt
-                      ? "Las transferencias de esta nómina ya se pagaron"
-                      : "Pagar en esta nómina anticipos que ya existen, de quienes trabajaron en un ciclo. Los descuenta otra nómina"
-                  }
-                >
-                  💸 Entregar anticipos
-                </button>
-              </>
-            )}
             {isPending && (
               <button
                 type="button"
@@ -670,9 +625,6 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                 {recalcBusy ? "Comparando..." : "🔄 Recalcular"}
               </button>
             )}
-            <div className="sm:ml-auto">
-              <PayrollAttachments payroll={payroll} onChanged={onChanged} />
-            </div>
           </div>
         </div>
 
@@ -686,7 +638,10 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
             />
           )}
 
-          <SummarySearchBar table={table} onStart={() => isCollapsed("summary") && toggleSection("summary")} />
+          {/* El buscador filtra la tabla del resumen: con la tabla plegada no tiene qué filtrar. */}
+          {!(isMobile && isCollapsed("summaryTable")) && (
+            <SummarySearchBar table={table} onStart={() => isCollapsed("summary") && toggleSection("summary")} />
+          )}
 
           {/* Resumen — desglose general */}
           <section className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
@@ -722,16 +677,32 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                 />
 
                 {subfaenaSummary.rows.length > 0 && (
-                  <SummaryTable
-                    payroll={payroll}
-                    table={table}
-                  />
+                  <>
+                    {isMobile && (
+                      <button
+                        type="button"
+                        onClick={() => toggleSection("summaryTable")}
+                        className="mt-3 flex min-h-8 w-full items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs font-medium hover:bg-[var(--color-accent-soft)]"
+                      >
+                        <span className="text-[var(--color-muted)]">{isCollapsed("summaryTable") ? "▸" : "▾"}</span>
+                        <span>La tabla del resumen</span>
+                        <span className="ml-auto text-[10px] font-normal text-[var(--color-muted)]">Así sale el Excel</span>
+                      </button>
+                    )}
+                    {!(isMobile && isCollapsed("summaryTable")) && (
+                      <SummaryTable
+                        payroll={payroll}
+                        table={table}
+                      />
+                    )}
+                  </>
                 )}
               </>
             )}
           </section>
 
-          {cycleDetails.length > 0 && (
+          {/* En edición se ve siempre: es donde está "✎ Editar ciclos", que también agrega el primero. */}
+          {(cycleDetails.length > 0 || (isPending && editMode)) && (
             <PayrollCyclesSection
               onShowPayments={setPaymentsCycle}
               cycleBreakdown={cycleBreakdown}
@@ -739,13 +710,42 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
               editMode={editMode}
               isCollapsed={isCollapsed}
               toggleSection={toggleSection}
-              busy={recalcBusy}
+              busy={recalcBusy || editBusy}
+              onEditCycles={isPending ? () => setCyclesEditOpen(true) : null}
               onBringLabor={
                 isPending
                   ? (c, l) => startCycleEdit({ added: new Map([[c.id, new Set([l.id])]]), additionLines: [`${c.label}: ${l.name} (toda la labor)`] })
                   : null
               }
             />
+          )}
+
+          {/* Las acciones que suman gente a la nómina, sobre las listas de trabajadores. */}
+          {isPending && editMode && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                disabled={editBusy}
+                onClick={() => setAddWorkerOpen(true)}
+                className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2.5 text-xs font-medium text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
+                title="Sumar días puntuales de una persona, de cualquier ciclo abierto"
+              >
+                + Agregar persona
+              </button>
+              <button
+                type="button"
+                disabled={editBusy || payoutBusy || !!payroll.bankPaidAt}
+                onClick={() => setPayoutOpen(true)}
+                className="min-h-8 rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-2.5 text-xs font-medium text-[var(--color-accent)] hover:opacity-80 disabled:opacity-50"
+                title={
+                  payroll.bankPaidAt
+                    ? "Las transferencias de esta nómina ya se pagaron"
+                    : "Pagar en esta nómina anticipos que ya existen, de quienes trabajaron en un ciclo. Los descuenta otra nómina"
+                }
+              >
+                💸 Entregar anticipos
+              </button>
+            </div>
           )}
 
           <DetailFilterBar
@@ -894,6 +894,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
         onClose={() => setWorkerSummaryFor(null)}
       />
       {historyOpen && <PayrollHistoryModal payroll={payroll} onClose={() => setHistoryOpen(false)} />}
+      <PayrollAttachments payroll={payroll} onChanged={onChanged} open={attachmentsOpen} onClose={() => setAttachmentsOpen(false)} />
       {checksSearch !== null && (
         <PayrollChecksModal
           alerts={checks.alerts}

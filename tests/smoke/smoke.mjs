@@ -213,12 +213,17 @@ const FLOWS = [
       const detail = page.getByRole("heading", { name: /^\d{4}\p{L}+Semana\d+$/u }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
       await seen(detail.getByText(/Transferencias/)).waitFor(LOAD);
       await page.waitForTimeout(1500);
-      await detail.getByRole("button", { name: /🕘/ }).click();
+      // Las acciones secundarias están en el menú ⋯ del encabezado, que se
+      // dibuja en un portal, fuera del modal.
+      const more = () => detail.getByRole("button", { name: "Más acciones de la nómina" });
+      await more().click();
+      await page.getByRole("menuitem", { name: /Historial/ }).click();
       const history = modal(page, /^🕘 Historial · /);
       await history.waitFor();
       await page.waitForTimeout(800);
       await closeTop(page, history);
-      await detail.getByRole("button", { name: /📎 Adjuntos/ }).click();
+      await more().click();
+      await page.getByRole("menuitem", { name: /Adjuntos/ }).click();
       const files = modal(page, /^Adjuntos · /);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
