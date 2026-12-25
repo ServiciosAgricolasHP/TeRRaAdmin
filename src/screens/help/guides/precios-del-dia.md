@@ -14,6 +14,8 @@ Cada labor de un ciclo tiene un **tipo**, y el tipo decide cómo se paga: qué p
 
 **Grupo de labor** une esta labor con la del mismo nombre en otros ciclos de la subfaena, para ver su historia junta. Para cambiar los datos después, toca **Editar labor** con la labor elegida.
 
+Una labor que ya tiene jornadas no cambia de tipo: en **Editar labor** el tipo queda apagado, porque cada tipo guarda sus jornadas distinto. Para pasarla a otro tipo, límpiala antes (ver [Limpiar una labor](/ayuda/grilla-del-ciclo#limpiar-una-labor)) o crea una labor nueva.
+
 ## Pago al día, Supervisión y Adicional
 <!-- preguntas: precio del día en pago al día; cuánto se paga el día; labor al día; supervisión; adicional -->
 
