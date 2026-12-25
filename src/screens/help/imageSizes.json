@@ -308,16 +308,16 @@
     844
   ],
   "help/faenas-y-ciclos/01-nueva-faena.webp": [
-    256,
+    437,
     58
   ],
   "help/faenas-y-ciclos/02-datos-faena.webp": [
     448,
-    364
+    560
   ],
   "help/faenas-y-ciclos/03-faena-sin-subfaenas.webp": [
     1148,
-    226
+    333
   ],
   "help/faenas-y-ciclos/04-primer-ciclo.webp": [
     448,
@@ -342,6 +342,10 @@
   "help/faenas-y-ciclos/09-reabrir.webp": [
     1116,
     65
+  ],
+  "help/faenas-y-ciclos/10-buscar.webp": [
+    588,
+    303
   ],
   "help/fichas-de-ingreso/01-nueva-contratacion.webp": [
     672,

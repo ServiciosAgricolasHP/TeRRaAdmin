@@ -61,6 +61,8 @@ describe("preguntas típicas", () => {
     ["cómo creo un fundo nuevo", "faenas-y-ciclos#crear-una-faena"],
     ["cómo agrego un cuartel a la faena", "faenas-y-ciclos#crear-una-subfaena"],
     ["cómo cierro un ciclo", "faenas-y-ciclos#cerrar-un-ciclo"],
+    ["razón social de la faena", "faenas-y-ciclos#el-dueno-y-la-contraparte"],
+    ["buscar una faena por rut", "faenas-y-ciclos#buscar-una-faena"],
     ["corregir un ciclo cerrado", "faenas-y-ciclos#reabrir-un-ciclo"],
     ["mover jornadas a otro ciclo", "faenas-y-ciclos#agregar-otro-ciclo-a-una-subfaena"],
     ["no me deja eliminar una faena", "faenas-y-ciclos#eliminar-un-ciclo-una-subfaena-o-una-faena"],

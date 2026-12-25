@@ -10,11 +10,20 @@ Todo lo que se anota en TeRRa cuelga de una **faena**: la empresa a la que se le
 
 ![El botón para crear una faena](help/faenas-y-ciclos/01-nueva-faena.webp)
 
-2. Escribe el **Nombre**; la **Ubicación** y las **Notas** son opcionales. Toca **Guardar**.
+2. Escribe el **Nombre**; la **Ubicación**, el **Dueño**, la **Contraparte** y las **Notas** son opcionales (ver "El dueño y la contraparte"). Toca **Guardar**.
 
 ![Los datos de la faena](help/faenas-y-ciclos/02-datos-faena.webp)
 
 El nombre se guarda con mayúscula al comienzo de cada palabra: "fundo el peumo" queda "Fundo El Peumo", y "SANTA ANGELA" queda "Santa Angela". Una sigla en mayúsculas entre palabras en minúscula se respeta: "Ensayo INIA". Para cambiar los datos después, toca **Editar** en la tarjeta de la faena.
+
+## El dueño y la contraparte
+<!-- preguntas: dueño de la faena; rut de la faena; razón social de la faena; a quién se le factura; contraparte; varias razones sociales en una faena; rut del cliente -->
+
+- **Dueño**: la persona dueña del negocio al que se le presta el servicio.
+- **Contraparte (RUT y razón social)**: la empresa con la que se trabaja en esa faena. La razón social es opcional si hay una sola. El RUT se revisa con su dígito verificador.
+- **+ otra razón social** suma otra empresa, cuando el mismo fundo trabaja con varias. Con más de una, cada una lleva su razón social, y cada subfaena elige la suya en **Contraparte**, en su formulario.
+
+La tarjeta de la faena muestra el dueño y la contraparte; con varias, cuántas son. En el detalle, cada una va en su línea, y cada subfaena muestra la suya. Un clic en un RUT lo copia sin puntos.
 
 ## Crear una subfaena
 <!-- preguntas: cómo creo una subfaena; agregar un cuartel; nuevo sector; dividir una faena -->
@@ -100,6 +109,15 @@ Para corregir algo en un ciclo cerrado, toca **↻ Reabrir** en su fila (o **Rea
 - **Una faena**: **Eliminar** en su tarjeta. Solo se puede si no tiene subfaenas ni ciclos; un admin puede borrarla en cascada, con todo lo que tiene adentro, si ninguna de sus jornadas está en una nómina.
 
 Eliminar no se puede deshacer.
+
+## Buscar una faena
+<!-- preguntas: buscar una faena; encontrar un fundo; buscar por rut; buscar por dueño; buscar un cuartel; en qué faena está una subfaena -->
+
+El buscador, arriba de las tarjetas, encuentra una faena por su nombre, su dueño, la razón social o el RUT de su contraparte, o el nombre de una de sus subfaenas. Cada palabra tiene que aparecer, en cualquier orden y sin importar tildes ni mayúsculas; un RUT se busca con o sin puntos, desde tres dígitos.
+
+![Las faenas con un cuartel](help/faenas-y-ciclos/10-buscar.webp)
+
+Al lado dice cuántas faenas calzan, y una tarjeta que calza por una subfaena la nombra ("Subfaena: Cuartel Sur"). Mientras se busca, las tarjetas no se arrastran. La **✕** o **Escape** borran lo escrito.
 
 ## Ordenar las tarjetas de las faenas
 <!-- preguntas: cómo ordeno las faenas; agrupar faenas; cambiar el color de una faena; mover una faena -->

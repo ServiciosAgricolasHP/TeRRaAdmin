@@ -1,6 +1,8 @@
 // Capturas de la guía "Faenas, subfaenas y ciclos"
-// (src/screens/help/guides/faenas-y-ciclos.md): crea una faena nueva con su
-// subfaena y su primer ciclo, lo cierra y lo reabre.
+// (src/screens/help/guides/faenas-y-ciclos.md): crea una faena nueva, con su
+// dueño y su contraparte, su subfaena y su primer ciclo, lo cierra, lo reabre
+// y busca las faenas por una subfaena.
+import { rut } from "../seed.mjs";
 
 // El modal abierto con ese título.
 const modal = (page, title) =>
@@ -16,8 +18,11 @@ export async function run({ page, login, shot }) {
   const jobModal = modal(page, "Nueva faena");
   await jobModal.getByLabel("Nombre").fill("Fundo El Peumo");
   await jobModal.getByLabel("Ubicación").fill("Rengo");
-  await jobModal.getByLabel("Ubicación").blur();
-  await shot(page, "02-datos-faena", jobModal, { pad: 0 });
+  await jobModal.getByLabel("Dueño").fill("Rodrigo Lillo");
+  await jobModal.getByLabel("RUT 1").fill(rut(76345678));
+  await jobModal.getByLabel("Razón social 1").fill("Agrícola El Peumo SpA");
+  await jobModal.getByLabel("Razón social 1").blur();
+  await shot(page, "02-datos-faena", jobModal, { pad: 0, marks: [jobModal.getByLabel("Dueño"), jobModal.locator("fieldset").first()] });
   await jobModal.getByRole("button", { name: "Guardar", exact: true }).click();
   await jobModal.waitFor({ state: "detached" });
 
@@ -25,7 +30,7 @@ export async function run({ page, login, shot }) {
   await page.locator("[draggable]").filter({ hasText: "Fundo El Peumo" }).first().click();
   const newSubjob = page.getByRole("button", { name: "+ Subfaena", exact: true }).first();
   await newSubjob.waitFor();
-  const detail = newSubjob.locator("xpath=ancestor::div[contains(@class,'mt-6') and contains(@class,'rounded-lg')][1]");
+  const detail = newSubjob.locator("xpath=ancestor::div[contains(@class,'rounded-lg') and contains(@class,'shadow-md')][1]");
   await shot(page, "03-faena-sin-subfaenas", detail, { pad: 0, marks: [newSubjob] });
 
   // Nueva subfaena y la oferta del primer ciclo.
@@ -67,4 +72,15 @@ export async function run({ page, login, shot }) {
   const reopen = row.getByRole("button", { name: "↻ Reabrir", exact: true });
   await reopen.waitFor();
   await shot(page, "09-reabrir", row, { pad: 6, marks: [reopen] });
+
+  // Buscar por la subfaena: las dos faenas con un cuartel.
+  await page.getByTitle("Cerrar el detalle de la faena").click();
+  const search = page.getByLabel("Buscar faenas");
+  await search.fill("cuartel");
+  await page.getByText(/^\d+ de \d+ faenas$/).waitFor();
+  await page.getByText("Subfaena: Cuartel Sur").locator("visible=true").first().waitFor();
+  await page.waitForTimeout(500);
+  const card = (name) => page.locator("[draggable]").filter({ hasText: name }).first();
+  await shot(page, "10-buscar", [search, page.getByText(/^\d+ de \d+ faenas$/), card("Fundo Los Aromos"), card("Fundo El Peumo")], { pad: 10, marks: [search] });
+  await search.press("Escape");
 }

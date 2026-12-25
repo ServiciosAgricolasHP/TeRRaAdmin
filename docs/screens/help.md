@@ -13,7 +13,7 @@ Cuando un cambio de interfaz en una de estas pantallas está aprobado, en su fun
 |---|---|---|
 | `primeros-pasos` | el inicio de sesión, el menú, el encabezado y la ayuda | |
 | `glosario` | ninguna: define las palabras de la app (la columna "En pantalla" del Glosario de AGENTS.md), sin capturas. Un término nuevo en pantalla suma su definición | |
-| `faenas-y-ciclos` | Faenas (`/faenas`) | |
+| `faenas-y-ciclos` | Faenas (`/faenas`): crear una faena con su dueño y su contraparte, su subfaena y su ciclo, cerrar, reabrir, eliminar y buscar | |
 | `grilla-del-ciclo` | la grilla del ciclo (`/cycles/:id`): anotar, agregar personas y días, la anotación del día con sus archivos y el escáner de fotos, el teléfono, importar la cosecha y limpiar una labor | `seedHarvestImport` |
 | `precios-del-dia` | los precios y el piso de cada tipo de labor, en la grilla del ciclo | `seedLaborTypes` |
 | `resumen-del-ciclo` | el resumen del ciclo (`CycleSummaryModal`): para pagar y para cobrar, la factura informal y los adjuntos del ciclo | `seedDayNote`, `seedCycleFiles`, `seedCompany` |
