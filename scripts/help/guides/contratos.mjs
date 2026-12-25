@@ -95,7 +95,10 @@ export async function run({ browser, page, base, login, shot }) {
   // El historial de Gloria, en su ficha.
   await page.getByRole("button", { name: "Gloria Herrera Pino" }).first().click();
   const card = modal(page, /^Editar /);
-  const history = card.getByRole("heading", { name: "Contrato u honorarios" }).locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]");
+  // Una sección plegable de la ficha: su título va dentro del botón que la abre.
+  const history = card.locator("h3", { hasText: "Contrato u honorarios" }).first().locator("xpath=ancestor::section[1]");
+  const toggle = history.locator("button[aria-expanded]").first();
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await history.getByText(/sin contrato ni honorarios/).waitFor({ timeout: 30000 });
   await history.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await shot(page, "08-historial", history, { pad: 6 });
