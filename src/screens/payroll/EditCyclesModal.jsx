@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import Modal, { ModalCloseButton } from "../../components/Modal";
 import { fmtCurrency } from "../../utils/format";
-import { additionSummaryOf, cycleChecklistOf, cycleEditDiff, editableCyclesOf } from "../../utils/payrollCycles";
+import { additionSummaryOf, cycleChecklistOf, cycleEditDiff, editableCyclesOf, pendingLaborsOf } from "../../utils/payrollCycles";
 import { removalSummaryOf } from "../../utils/payrollDetail";
 import { takenSplitOf } from "../../utils/cycleClosing";
 import { CycleGroupList } from "./CycleGroupList";
@@ -12,7 +12,9 @@ import { CycleGroupList } from "./CycleGroupList";
 // con sus labores y lo que paga cada una. Se marca lo que entra y se desmarca
 // lo que sale, y "Revisar cambios" muestra el recálculo (`startCycleEdit` de
 // `usePayrollRecalc`) antes de guardar. Una labor que está solo por días
-// agregados a mano se puede traer entera ("⬇ traer toda").
+// agregados a mano se puede traer entera ("⬇ traer toda"), y un ciclo de la
+// nómina con pendiente, con todo lo que le falta ("⬇ Traer todo lo
+// pendiente").
 //
 // Se monta solo mientras está abierto, así cada apertura arranca de lo que la
 // nómina paga.
@@ -25,6 +27,9 @@ export function EditCyclesModal({ onClose, payroll, cycles, faenas, subfaenas, c
   const [selected, setSelected] = useState(() => new Map([...editable.initial].map(([id, set]) => [id, new Set(set)])));
   // cycleId → labores que estaban solo por días a mano y entran enteras.
   const [whole, setWhole] = useState(() => new Map());
+  // Los ciclos de la nómina que entran con todo lo pendiente ("⬇ Traer todo lo
+  // pendiente"), aunque sus labores ya estén en la nómina.
+  const [pulled, setPulled] = useState(() => new Set());
   const [search, setSearch] = useState("");
   const [showEmpty, setShowEmpty] = useState(false);
 
@@ -46,27 +51,50 @@ export function EditCyclesModal({ onClose, payroll, cycles, faenas, subfaenas, c
 
   const { removed, added } = cycleEditDiff(editable.initial, selected, whole);
   const removal = removalSummaryOf(cycleBreakdown, removed);
-  const addition = additionSummaryOf(added, { cycles, stats: editable.stats, initial: editable.initial, whole });
-  const changeCount = removed.size + added.size;
+  const addition = additionSummaryOf(added, { cycles, stats: editable.stats, initial: editable.initial, whole, pulled });
+  // Un ciclo traído entero cuenta como cambio aunque sus labores ya estuvieran
+  // marcadas: ahí lo que entra es lo pendiente, no una labor nueva.
+  const pulledOnly = [...pulled].filter((id) => !added.has(id));
+  const changeCount = removed.size + added.size + pulledOnly.length;
   const leavesEmpty = removal.allOut && added.size === 0;
 
   const laborsOf = (cycleId) => cycles.find((c) => c.id === cycleId)?.labors || [];
   // Volver a marcar un ciclo de la nómina recupera sus labores de antes; uno
   // nuevo entra con todas.
-  const toggleCycle = (cycleId) => setSelected((prev) => {
-    const next = new Map(prev);
-    if (next.has(cycleId)) next.delete(cycleId);
-    else next.set(cycleId, new Set(editable.initial.get(cycleId) || laborsOf(cycleId).map((l) => l.id)));
-    return next;
-  });
-  const toggleLabor = (cycleId, laborId) => setSelected((prev) => {
-    const next = new Map(prev);
-    const set = new Set(next.get(cycleId) || []);
-    if (set.has(laborId)) set.delete(laborId);
-    else set.add(laborId);
-    next.set(cycleId, set);
-    return next;
-  });
+  const toggleCycle = (cycleId) => {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(cycleId)) next.delete(cycleId);
+      else next.set(cycleId, new Set(editable.initial.get(cycleId) || laborsOf(cycleId).map((l) => l.id)));
+      return next;
+    });
+    // Un ciclo desmarcado sale entero: ya no hay pendiente que traer.
+    setPulled((prev) => {
+      if (!prev.has(cycleId)) return prev;
+      const next = new Set(prev);
+      next.delete(cycleId);
+      return next;
+    });
+  };
+  const toggleLabor = (cycleId, laborId) => {
+    const out = !!selected.get(cycleId)?.has(laborId);
+    setSelected((prev) => {
+      const next = new Map(prev);
+      const set = new Set(next.get(cycleId) || []);
+      if (set.has(laborId)) set.delete(laborId);
+      else set.add(laborId);
+      next.set(cycleId, set);
+      return next;
+    });
+    // Destildar una labor deja de traer todo lo pendiente del ciclo.
+    if (!out) return;
+    setPulled((prev) => {
+      if (!prev.has(cycleId)) return prev;
+      const next = new Set(prev);
+      next.delete(cycleId);
+      return next;
+    });
+  };
   const toggleWhole = (cycleId, laborId) => setWhole((prev) => {
     const next = new Map(prev);
     const set = new Set(next.get(cycleId) || []);
@@ -75,9 +103,42 @@ export function EditCyclesModal({ onClose, payroll, cycles, faenas, subfaenas, c
     next.set(cycleId, set);
     return next;
   });
+  // "⬇ Traer todo lo pendiente" de un ciclo que la nómina ya paga: marca sus
+  // labores con pendiente y trae enteras las que están solo por días agregados
+  // a mano, así entra todo lo del ciclo sin sacarlo y volver a meterlo.
+  // Apagarlo devuelve el ciclo a las labores que la nómina paga.
+  const togglePull = (cycleId) => {
+    const on = pulled.has(cycleId);
+    setPulled((prev) => {
+      const next = new Set(prev);
+      if (on) next.delete(cycleId);
+      else next.add(cycleId);
+      return next;
+    });
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (on) {
+        next.set(cycleId, new Set(editable.initial.get(cycleId) || []));
+        return next;
+      }
+      const set = new Set(next.get(cycleId) || []);
+      for (const id of pendingLaborsOf(laborsOf(cycleId), editable.stats[cycleId])) set.add(id);
+      next.set(cycleId, set);
+      return next;
+    });
+    setWhole((prev) => {
+      const next = new Map(prev);
+      const hand = editable.handPicked.get(cycleId);
+      if (on || !hand) next.delete(cycleId);
+      else next.set(cycleId, new Set(hand));
+      return next;
+    });
+  };
+
   const undo = () => {
     setSelected(new Map([...editable.initial].map(([id, set]) => [id, new Set(set)])));
     setWhole(new Map());
+    setPulled(new Set());
   };
 
   const cycleNote = (c) => {
@@ -115,6 +176,7 @@ export function EditCyclesModal({ onClose, payroll, cycles, faenas, subfaenas, c
                     {[
                       addition.cyclesIn ? `${addition.cyclesIn} ciclo${addition.cyclesIn === 1 ? "" : "s"}` : "",
                       addition.laborsIn ? `${addition.laborsIn} labor${addition.laborsIn === 1 ? "" : "es"}` : "",
+                      addition.pulledIn ? `todo lo pendiente de ${addition.pulledIn} ciclo${addition.pulledIn === 1 ? "" : "s"}` : "",
                     ].filter(Boolean).join(" y ")}
                     {addition.amount > 0 && (
                       <span className="tabular-nums"> · {fmtCurrency(addition.amount)} pendiente</span>
@@ -201,6 +263,8 @@ export function EditCyclesModal({ onClose, payroll, cycles, faenas, subfaenas, c
           handPicked={editable.handPicked}
           wholeLabors={whole}
           onToggleWhole={toggleWhole}
+          pulledCycles={pulled}
+          onTogglePull={togglePull}
         />
       </div>
     </Modal>
