@@ -45,7 +45,7 @@ En **⚖️ Pesajes**:
 - **+ Nuevo pesaje** los carga a mano: el trabajador, la fecha y el prefijo van una vez, y cada envase es una fila (**+ Otro pesaje** suma otra).
 - **Editar** corrige uno.
 
-Al guardar, TeRRa recalcula la jornada del ciclo de ese día; no hace falta volver a sincronizar.
+Al guardar, TeRRa recalcula la jornada del ciclo de ese día; no hace falta volver a sincronizar. Si el ciclo está cerrado, el pesaje se guarda igual, pero las jornadas no cambian, y el aviso lo dice.
 
 ## Asignar un QR a un trabajador
 <!-- preguntas: asignar un qr; darle un qr a un trabajador; perdió su qr; cambiar el qr de un trabajador; quitar un qr; liberar los qr de la temporada -->
@@ -64,7 +64,7 @@ Al terminar la temporada, **Limpiar todos** libera los QR para volver a usarlos.
 ## Si algo no funciona
 <!-- preguntas: no puedo sincronizar; no aparecen los pesajes de alguien; la jornada quedó en cero; no puedo escribir en la cosecha; la app no reconoce el qr -->
 
-- **🔄 Sincronizar está apagado**: el prefijo está en 🔴. Edítalo y apúntalo al ciclo abierto y a su labor de cosecha.
+- **🔄 Sincronizar está apagado**: el prefijo está en 🔴, por ejemplo porque su ciclo se cerró. Edítalo y apúntalo al ciclo abierto y a su labor de cosecha.
 - **No aparecen los pesajes de alguien en la grilla**: su RUT no tiene ficha en Trabajadores. Créala y vuelve a sincronizar.
 - **Una jornada quedó en $0**: ese día no tiene precio para esa calidad y envase. Ponle el precio en la grilla y vuelve a sincronizar.
 - **No deja escribir en las celdas de la cosecha**: la labor recibe pesajes por QR. Corrige el pesaje en **⚖️ Pesajes**.

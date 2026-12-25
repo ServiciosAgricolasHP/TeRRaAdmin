@@ -75,6 +75,30 @@ Con **✏️ Editando**, cada fila del cobro se puede cambiar: el **detalle de l
 
 ![El aviso para bloquear antes de copiar](help/resumen-del-ciclo/06-bloquear.webp)
 
+## Cobrar con una factura informal
+<!-- preguntas: factura informal del ciclo; cobrar el ciclo sin documento del sii; cobrar el resumen sin factura; cobro informal del ciclo -->
+
+Cuando el cobro no lleva un documento del SII:
+
+1. En **Para cobrar**, toca **🧾 Factura informal**.
+2. El formulario trae la faena, la subfaena, el ciclo, el monto (el total a facturar, sin IVA) y el detalle "Cobro Ciclo N". El cliente sale de la contraparte de la subfaena o de la faena.
+3. Elige la **Empresa** que cobra y toca **Guardar**.
+
+![La factura informal del cobro](help/resumen-del-ciclo/07-factura-informal.webp)
+
+Se cobra después en **Facturación › ⏳ Pendientes** (ver [Cobrar una factura informal](/ayuda/facturacion#cobrar-una-factura-informal)). Si el ciclo ya tiene una, el botón abre esa, con un aviso.
+
+## Las fotos y documentos del ciclo
+<!-- preguntas: ver las hojas de asistencia del ciclo; fotos del ciclo; imprimir las fotos de asistencia; adjuntos del ciclo; dónde veo las fotos que subieron -->
+
+**📎 Adjuntos**, en la barra del resumen, junta las fotos y documentos que se subieron en las anotaciones de los días del ciclo, del día más viejo al más nuevo y con la labor de cada uno. Acá solo se ven: se suben y se quitan en la anotación del día (ver [Guardar la hoja de asistencia de un día](/ayuda/grilla-del-ciclo#guardar-la-hoja-de-asistencia-de-un-dia)).
+
+![Las hojas de asistencia del ciclo](help/resumen-del-ciclo/08-adjuntos.webp)
+
+- Al tocar uno se abre el visor, que pasa por todos seguidos, con la labor y el día.
+- **🖨 Imprimir las fotos** las imprime todas, una por hoja, con su labor, su día y su nombre arriba.
+- No van en lo que se copia, se descarga o se baja en Excel del resumen.
+
 ## Si algo no funciona
 <!-- preguntas: no puedo copiar el resumen; no aparece editar tarifas; el resumen no tiene los cambios de otro ciclo; el cobro no cambia -->
 

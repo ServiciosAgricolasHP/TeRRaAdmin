@@ -72,7 +72,7 @@ El contrato terminado queda con el finiquito pendiente. Los honorarios no tienen
 ## El historial de una persona
 <!-- preguntas: historial de contratos de un trabajador; corregir la fecha de un contrato; eliminar un contrato mal hecho; contrato anterior -->
 
-En la ficha del trabajador (**Editar** en **👷 Trabajadores**, o su nombre en **📄 Contratos**), **Contrato u honorarios** muestra su situación de hoy y todos sus períodos.
+En la ficha del trabajador (**Editar** en **👷 Trabajadores**, o su nombre en **📄 Contratos**), **Contrato u honorarios** muestra su situación de hoy y todos sus períodos. Si la sección está plegada, toca su título para abrirla.
 
 ![El historial en la ficha](help/contratos/08-historial.webp)
 

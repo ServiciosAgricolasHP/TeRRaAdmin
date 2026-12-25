@@ -1,5 +1,6 @@
 // Capturas de la guía "Administración" (src/screens/help/guides/administracion.md):
-// las cuentas, los navegadores de una cuenta y el nombre de uno, las sesiones
+// las cuentas, una cuenta nueva con la contraseña asignada, la contraseña de
+// una cuenta, los navegadores de una cuenta y el nombre de uno, las sesiones
 // de la auditoría y la consola.
 import { seedAdmin } from "../seed.mjs";
 
@@ -11,6 +12,30 @@ export async function run({ page, base, login, shot }) {
   await page.getByText("secretaria@terra.test").first().waitFor({ timeout: 120000 });
   await page.waitForTimeout(1000);
   await shot(page, "01-usuarios", page.locator("main"), { pad: 0, marks: [page.getByRole("button", { name: "+ Nueva cuenta" })] });
+
+  // Una cuenta nueva para una supervisora, con la contraseña asignada.
+  const modal = (title) => page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+  await page.getByRole("button", { name: "+ Nueva cuenta" }).click();
+  const account = modal("Nueva cuenta");
+  await account.locator("input[type=email]").fill("supervisora.norte@terra.test");
+  await account.locator("select").first().selectOption("harvest");
+  await account.getByText("Asignarle una contraseña").click();
+  await account.getByLabel("Contraseña", { exact: true }).fill("lomita-4821");
+  await shot(page, "06-nueva-cuenta", account, { pad: 0, marks: [account.getByText("Asignarle una contraseña").locator("xpath=ancestor::label[1]"), account.getByRole("button", { name: "Generar" })] });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Descartar cambios" }).click();
+  await account.waitFor({ state: "detached" });
+
+  // La contraseña de una cuenta que ya existe.
+  const owner = page.getByText("secretaria@terra.test").first().locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]");
+  await owner.getByRole("button", { name: "Contraseña", exact: true }).click();
+  const password = modal("Contraseña");
+  await password.getByText("Asignarle una contraseña").click();
+  await password.getByLabel("Contraseña", { exact: true }).fill("pradera-7350");
+  await shot(page, "07-contrasena", password, { pad: 0, marks: [password.getByRole("button", { name: "Copiar" }), password.getByRole("button", { name: "Asignar contraseña" })] });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Descartar cambios" }).click();
+  await password.waitFor({ state: "detached" });
 
   // Ponerle nombre a un navegador y verlo en la tarjeta, con el que no se usa
   // hace un mes a la vista.

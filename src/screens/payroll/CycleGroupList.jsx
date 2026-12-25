@@ -10,7 +10,9 @@ import { PAY_SPLIT_HINT } from "./helpers";
 // nómina que se edita ya paga de cada ciclo y labor: esos ciclos se pueden
 // desmarcar y volver a marcar aunque no tengan pendiente. `handPicked` son las
 // labores que están solo por días agregados a mano: cada una lleva "⬇ traer
-// toda" (`onToggleWhole`), y las elegidas van en `wholeLabors`.
+// toda" (`onToggleWhole`), y las elegidas van en `wholeLabors`. Un ciclo de la
+// nómina con pendiente lleva además "⬇ Traer todo lo pendiente"
+// (`onTogglePull`), y los elegidos van en `pulledCycles`.
 export function CycleGroupList({
   visibleGroups,
   emptyCount,
@@ -26,6 +28,8 @@ export function CycleGroupList({
   handPicked = null,
   wholeLabors = null,
   onToggleWhole = null,
+  pulledCycles = null,
+  onTogglePull = null,
 }) {
   // "Todos / ninguno" por faena: solo opera sobre los ciclos que están a la
   // vista, así el botón nunca marca algo que el usuario no ve.
@@ -121,6 +125,7 @@ export function CycleGroupList({
                   const note = cycleNote(c);
                   // Lo que la nómina que se edita ya paga de este ciclo.
                   const part = payrollPart?.get(c.id);
+                  const isPulled = !!pulledCycles?.has(c.id);
                   const inPayrollTitle = `En nómina${taken.openPayrollIds.length === 1 ? "" : "s"} que todavía no se marca${taken.openPayrollIds.length === 1 ? "" : "n"} pagada${taken.openPayrollIds.length === 1 ? "" : "s"}: ${taken.openPayrollIds.map((id) => payrollNameOf(id) || id).join(", ")}`;
                   return (
                     <div
@@ -178,6 +183,28 @@ export function CycleGroupList({
                               <div className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">en esta nómina</div>
                               {hasPending && (
                                 <div className="text-[10px] tabular-nums text-[var(--color-warning)]">+ {fmtCurrency(stat.unpaid)} pendiente</div>
+                              )}
+                              {hasPending && isSelected && onTogglePull && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    onTogglePull(c.id);
+                                  }}
+                                  title={
+                                    isPulled
+                                      ? "Dejar el ciclo como lo paga la nómina"
+                                      : "Traer lo que falta de este ciclo: marca sus labores con pendiente y trae enteras las que están solo por días agregados a mano"
+                                  }
+                                  className={`mt-1 min-h-8 whitespace-nowrap rounded-md border px-2 text-[11px] ${
+                                    isPulled
+                                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                                      : "border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)]"
+                                  }`}
+                                >
+                                  {isPulled ? "✓ entra lo pendiente" : "⬇ Traer todo lo pendiente"}
+                                </button>
                               )}
                             </>
                           ) : hasPending ? (

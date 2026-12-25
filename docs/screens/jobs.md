@@ -22,7 +22,7 @@
 
 - **La faena guarda el dueño** del negocio al que se le presta el servicio (`owner`) y **sus contrapartes**: el RUT y la razón social de cada empresa (`counterparties`). Casi siempre es una, y su razón social es opcional; con más de una, el formulario no guarda sin la razón social de cada una, porque es lo que las distingue. El RUT se revisa con su dígito verificador y se guarda sin puntos. Las reglas, en `utils/jobCounterparties.js`, con tests.
 - **Una subfaena elige una de las contrapartes de su faena** (`counterpartyRut`), cuando la faena tiene más de una: así cada RUT tiene su razón social en un solo lugar. Si la faena deja de tener ese RUT, la subfaena lo muestra sin razón social y su formulario lo dice.
-- **Dónde se ven:** la tarjeta muestra el dueño y, con una contraparte, su razón social y su RUT ("👤 Juan Pérez · Agrícola Los Robles · 76.123.456-0"); con varias, cuántas. En el detalle, cada una va en su línea, y el encabezado de cada subfaena muestra la suya. Cada RUT se copia sin puntos con un clic (`CopyRut`).
+- **Dónde se ven:** la tarjeta muestra el dueño y, con una contraparte, su razón social y su RUT ("👤 Juan Pérez · Agrícola Los Robles · 76.123.456-0"); con varias, cuántas. En el detalle, cada una va en su línea, y el encabezado de cada subfaena muestra la suya. Cada RUT se copia sin puntos con un clic (`CopyRut`). El resumen del ciclo en modo Cobrar muestra en su encabezado la que se le factura (ver "La contraparte que se cobra" en `docs/screens/summaries.md`).
 
 ## Buscar faenas
 

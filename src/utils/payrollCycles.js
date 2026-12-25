@@ -6,6 +6,9 @@ import { isCashBank } from "./banks";
 import { getTratoTierTotals } from "./cosechaCombos";
 import { matchesSearchQuery } from "./textSearch";
 
+const NO_LABORS = [];
+const NO_PULLED = new Set();
+
 // Totales por ciclo activo: { [cycleId]: { unpaid, taken, total, firstDay,
 // lastDay, unpaidBank, unpaidCash, unpaidUnknown, unpaidByLabor,
 // takenByPayroll } }, con `unpaidByLabor[laborId]` = { unpaid, bank, cash,
@@ -99,6 +102,14 @@ export function pendingOfChosenLabors(cycle, stat, selectedLaborsByCycle) {
     out.unknown += pl.unknown;
   }
   return out;
+}
+
+// Las labores del ciclo que tienen producción pendiente, en el orden del
+// ciclo. Es lo que marca "⬇ Traer todo lo pendiente" de un ciclo que la
+// nómina ya paga.
+export function pendingLaborsOf(labors = NO_LABORS, stat = null) {
+  const byLabor = stat?.unpaidByLabor || {};
+  return labors.map((l) => l.id).filter((id) => (byLabor[id]?.unpaid || 0) > 0);
 }
 
 // La lista de ciclos para elegir, por faena: los que se ven con la búsqueda y
@@ -245,15 +256,28 @@ export function cycleEditDiff(initial = new Map(), selected = new Map(), whole =
 
 // Lo que entra al editar los ciclos de una nómina, para el pie del modal y la
 // vista previa: los ciclos nuevos, las labores que se suman a uno que ya
-// estaba, lo pendiente de lo que entra (un estimado: el monto real sale del
-// recálculo) y una línea por ciclo. Una labor que estaba solo por días
-// agregados a mano y entra entera (`whole`) se nombra así.
-export function additionSummaryOf(added = new Map(), { cycles = [], stats = {}, initial = new Map(), whole = new Map() } = {}) {
+// estaba, los ciclos que entran con todo lo pendiente (`pulled`), lo pendiente
+// de lo que entra (un estimado: el monto real sale del recálculo) y una línea
+// por ciclo. Una labor que estaba solo por días agregados a mano y entra
+// entera (`whole`) se nombra así.
+//
+// Un ciclo de `pulled` aporta todo lo pendiente del ciclo y se cuenta una sola
+// vez, aunque además sume labores en `added`.
+export function additionSummaryOf(added = new Map(), { cycles = [], stats = {}, initial = new Map(), whole = new Map(), pulled = NO_PULLED } = {}) {
   let cyclesIn = 0;
   let laborsIn = 0;
+  let pulledIn = 0;
   let amount = 0;
   const lines = [];
+  for (const cid of pulled) {
+    const c = cycles.find((x) => x.id === cid);
+    if (!c) continue;
+    pulledIn += 1;
+    amount += stats[cid]?.unpaid || 0;
+    lines.push(`${c.label || c.id}: todo lo pendiente`);
+  }
   for (const [cid, chosen] of added) {
+    if (pulled.has(cid)) continue;
     const c = cycles.find((x) => x.id === cid);
     if (!c) continue;
     const all = c.labors || [];
@@ -269,7 +293,7 @@ export function additionSummaryOf(added = new Map(), { cycles = [], stats = {}, 
       lines.push(labors.length === all.length ? `${label} (ciclo entero)` : `${label}: ${names}`);
     }
   }
-  return { cyclesIn, laborsIn, amount, lines };
+  return { cyclesIn, laborsIn, pulledIn, amount, lines };
 }
 
 // Ciclos activos agrupados por faena.

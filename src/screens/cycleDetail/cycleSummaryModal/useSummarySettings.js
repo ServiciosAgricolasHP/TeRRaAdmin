@@ -1,10 +1,23 @@
 import { useState, useRef, useEffect, useEffectEvent } from "react";
 import { cycleSummariesService } from "../../../services";
+import { listCycles } from "../../../services/jobLists";
 import { tripsService } from "../../../services/transportsService";
 import { loadJSON, chargeStorageKey, titlesStorageKey, saveJSON } from "./summaryStorage";
 import { DEFAULT_HIDDEN_COLUMNS, toggledColumns } from "../../../utils/summaryTables";
+import { cycleCounterpartyRut, needsPreviousCounterparty, previousCycleId } from "../../../utils/cycleCounterparty";
 import { attempt } from "../../../utils/attempt";
 import { errorText } from "../../../utils/errorText";
+
+// La contraparte que eligió el ciclo anterior de la misma subfaena, o
+// `undefined` si no eligió ninguna. Cuesta el resumen de ese ciclo (una
+// lectura) y la puesta al día de la copia de ciclos.
+async function previousCounterparty(cycle) {
+  const { value: cycles } = await attempt(() => listCycles());
+  const prevId = previousCycleId(cycles || [], cycle);
+  if (!prevId) return undefined;
+  const { value: prev } = await attempt(() => cycleSummariesService.get(prevId));
+  return prev?.cobrar?.counterpartyRut;
+}
 
 // Lo que el resumen guarda, compartido entre usuarios: las tarifas y ajustes
 // del cobro y los títulos, en Firestore con un espejo en localStorage. Carga
@@ -59,7 +72,21 @@ export function useSummarySettings({ cycle, cycleId, faena, open, subfaena, toas
         setTrips(list);
         const localCharge = loadJSON(chargeStorageKey(cycleId), null);
         const localTitles = loadJSON(titlesStorageKey(cycleId), null);
-        const nextCharge = { ...chargeDefaults, ...(remote?.cobrar || localCharge || {}) };
+        const savedCharge = remote?.cobrar || localCharge || {};
+        // La contraparte que cobra el ciclo. El ciclo anterior se lee solo
+        // cuando el ciclo todavía no eligió la suya y la faena tiene más de
+        // una contraparte.
+        const previousSaved = needsPreviousCounterparty(faena, savedCharge.counterpartyRut)
+          ? await previousCounterparty(cycle)
+          : undefined;
+        if (isCancelled()) return;
+        const counterpartyRut = cycleCounterpartyRut({
+          saved: savedCharge.counterpartyRut,
+          previousSaved,
+          job: faena,
+          subjob: subfaena,
+        });
+        const nextCharge = { ...chargeDefaults, ...savedCharge, counterpartyRut };
         const nextTitles = { ...titlesDefaults, ...(remote?.titles || localTitles || {}) };
         setCharge(nextCharge);
         setTitles(nextTitles);
@@ -163,6 +190,17 @@ export function useSummarySettings({ cycle, cycleId, faena, open, subfaena, toas
   const setChargeWithVat = (next) => {
     setCharge((prev) => {
       const n = { ...prev, withIva: !!next };
+      saveJSON(chargeStorageKey(cycle?.id), n);
+      return n;
+    });
+  };
+
+  // La contraparte a la que se le cobra el ciclo: el RUT de una de las
+  // contrapartes de la faena, o "" para que el resumen no la muestre. Queda
+  // guardada en el ciclo y es la que hereda el ciclo siguiente de la subfaena.
+  const setChargeCounterparty = (rut) => {
+    setCharge((prev) => {
+      const n = { ...prev, counterpartyRut: String(rut || "") };
       saveJSON(chargeStorageKey(cycle?.id), n);
       return n;
     });
@@ -360,6 +398,7 @@ export function useSummarySettings({ cycle, cycleId, faena, open, subfaena, toas
     removeChargeLaborExtraRow,
     resetColumns,
     setCharge,
+    setChargeCounterparty,
     setChargeDiscount,
     setChargePendingBalance,
     setChargeWithVat,

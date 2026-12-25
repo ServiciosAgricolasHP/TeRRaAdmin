@@ -56,6 +56,7 @@ export function buildCycleSummaryWorkbook(ExcelJS, {
   charge = {},
   chargeCarriers,
   chargeLabors,
+  counterparty = "",
   dayNotes = [],
   dayPrices,
   grandTotalCharge,
@@ -156,8 +157,10 @@ export function buildCycleSummaryWorkbook(ExcelJS, {
   wsTotal.getCell("B2").value = titles.main || "DETALLE DE JORNADA";
   wsTotal.getCell("B2").font = { bold: true, size: 14 };
   if (titles.subtitle) wsTotal.getCell("B3").value = titles.subtitle;
+  // La contraparte a la que se le cobra, como en el encabezado del resumen.
+  if (counterparty) wsTotal.getCell("B4").value = counterparty;
 
-  const HR = 5;
+  const HR = counterparty ? 6 : 5;
   ["Concepto", "Total"].forEach((h, i) => {
     const c = wsTotal.getCell(`${colLetter(i)}${HR}`);
     c.value = h;

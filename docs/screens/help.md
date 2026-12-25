@@ -13,23 +13,24 @@ Cuando un cambio de interfaz en una de estas pantallas está aprobado, en su fun
 |---|---|---|
 | `primeros-pasos` | el inicio de sesión, el menú, el encabezado y la ayuda | |
 | `glosario` | ninguna: define las palabras de la app (la columna "En pantalla" del Glosario de AGENTS.md), sin capturas. Un término nuevo en pantalla suma su definición | |
-| `faenas-y-ciclos` | Faenas (`/faenas`) | |
-| `grilla-del-ciclo` | la grilla del ciclo (`/cycles/:id`) | |
+| `faenas-y-ciclos` | Faenas (`/faenas`): crear una faena con su dueño y su contraparte, su subfaena y su ciclo, cerrar, reabrir, eliminar y buscar | |
+| `grilla-del-ciclo` | la grilla del ciclo (`/cycles/:id`): anotar, agregar personas y días, la anotación del día con sus archivos y el escáner de fotos, el teléfono, importar la cosecha y limpiar una labor | `seedHarvestImport` |
 | `precios-del-dia` | los precios y el piso de cada tipo de labor, en la grilla del ciclo | `seedLaborTypes` |
-| `resumen-del-ciclo` | el resumen del ciclo (`CycleSummaryModal`): para pagar y para cobrar | `seedDayNote` |
-| `nomina` | Nómina: generar, el historial, el detalle, descargar, imprimir, pagar y el portal de trabajadores | `seedCashWorkers` |
+| `resumen-del-ciclo` | el resumen del ciclo (`CycleSummaryModal`): para pagar y para cobrar, la factura informal y los adjuntos del ciclo | `seedDayNote`, `seedCycleFiles`, `seedCompany` |
+| `nomina` | Nómina: generar y revisar las alertas, el historial, el detalle por pago y por grupo, descargar, imprimir los comprobantes, pagar y el portal de trabajadores | `seedCashWorkers` |
 | `corregir-nomina` | el detalle de una nómina: recalcular, agregar y sacar | `seedCashWorkers`, `seedLaborTypes` |
 | `anticipos-y-bonos` | Anticipos / Bonos (`/advances`) y cómo los aplica Nómina | `seedCashWorkers`, `seedAdvances` |
-| `trabajadores` | Trabajadores (`/workers`): la lista, la ficha, la forma de pago, los datos personales y el resumen | `seedCashWorkers`, `seedWorkerDetails` |
+| `trabajadores` | Trabajadores (`/workers`): la lista, la ficha, la forma de pago, la cuenta del líder, compartir la ficha, los datos personales, el resumen y unir fichas | `seedCashWorkers`, `seedWorkerDetails`, `seedDuplicateWorker`, `seedLeaderAccount` |
 | `contratos` | Las pestañas Contratos (con los empleadores y los mandantes), Honorarios e Imposiciones de Trabajadores, el historial de la ficha y la vista "Por contrato" de la grilla | `seedEmployments` |
+| `fichas-de-ingreso` | La pestaña Ingresos de Trabajadores: la contratación, sus links, revisar, corregir y aplicar las fichas de ingreso, la hoja Datos y cerrar o eliminar | `seedHiringParties`, `seedOnboardingForms` |
 | `transportes` | Transportes (`/transports`): transportistas, vueltas (también las del ciclo), vueltas sin precio y el resumen del transportista | `seedLaborTypes`, `seedTransports` |
 | `pagar-transportes` | Transportes: pago por faena, resúmenes, abonos, quincenas, liquidar un resumen y los balances | `seedLaborTypes`, `seedTransports` |
-| `facturacion` | Facturación (`/facturacion`): las empresas, importar el RCV, los estados de pago y los abonos, los pendientes, las retenciones, los centros de costo y el resumen del año | `seedBilling` |
-| `cheques-y-pagos` | Cheques y pagos (`/cheques-pagos`): los próximos, anotar un cheque o un crédito, el IVA, pagar, aplazar, abonar, ajustar una serie, el informe y los avisos | `seedCommitments` |
+| `facturacion` | Facturación (`/facturacion`): las empresas, importar el RCV y lo que borra, los estados de pago y los abonos, los pendientes y las facturas informales, las retenciones, los centros de costo y el resumen del año | `seedBilling`, `seedBillingPending`, `seedLaborTypes`, `seedInformalInvoices` |
+| `cheques-y-pagos` | Cheques y pagos (`/cheques-pagos`): los próximos, anotar un cheque o un crédito, el IVA, pagar, aplazar, abonar, ajustar una serie, el informe general y el de una contraparte, y los avisos | `seedCommitments` |
 | `cosecha-qr` | Cosecha QR (`/harvest-qr`): los prefijos, sincronizar, los pesajes y los QR de cada persona | `seedLaborTypes`, `seedHarvestQr` |
 | `calendario-y-dashboard` | Calendario (`/calendar`) y Dashboard (`/dashboard`) | `seedLaborTypes`, `seedTransports`, `seedCommitments`, `seedBilling`, `seedPayrollHistory` |
 | `agenda-precios-y-links` | Agenda y Cuentas (`/info-cuentas`), Libro de Precios (`/price-book`) y Links útiles (`/links`) | `seedInfoAndLinks` |
-| `administracion` | Solo admin: Usuarios, Auditoría, la consola, publicar en el portal y los ajustes de admin de otras pantallas | `seedAdmin` |
+| `administracion` | Solo admin: Usuarios (las cuentas nuevas, el rol y las contraseñas), Auditoría, la consola, publicar en el portal y los ajustes de admin de otras pantallas | `seedAdmin` |
 
 ## Cómo se escribe una guía
 

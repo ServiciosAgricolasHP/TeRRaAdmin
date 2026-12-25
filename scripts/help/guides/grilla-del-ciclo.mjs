@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { attendanceSheetPhoto } from "../demoFiles.mjs";
 import { PHONE, login as loginOn, preparePage } from "../lib.mjs";
 import { DEMO_CYCLE, DEMO_WORKERS, HARVEST_CYCLE, demoHarvestFile, seedHarvestImport } from "../seed.mjs";
 
@@ -70,6 +71,14 @@ export async function run({ browser, page, base, login, shot }) {
   const result = picker.getByText("Gloria Herrera Pino").first();
   await result.waitFor();
   await shot(page, "06-agregar-persona", picker, { pad: 0, marks: [result] });
+
+  // La ficha nueva parte con lo buscado, y avisa del nombre parecido.
+  await picker.getByLabel("Buscar por RUT, nombre o apellido").fill("Ana Peres Soto");
+  await picker.getByText("Sin coincidencias.").waitFor();
+  await picker.getByRole("button", { name: "+ Crear nuevo trabajador" }).click();
+  const lookalike = picker.getByText(/Ya hay una ficha con nombre parecido/);
+  await lookalike.waitFor();
+  await shot(page, "06-crear-trabajador", picker, { pad: 0, marks: [lookalike] });
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "detached" });
 
@@ -79,11 +88,38 @@ export async function run({ browser, page, base, login, shot }) {
   await shot(page, "07-agregar-dia", addDay.locator("xpath=.."), { pad: 10, marks: [addDay] });
   await shot(page, "07-quitar-dia", [removeDay, page.getByTitle(/Click para quitar el día/).last()], { pad: 10, marks: [removeDay] });
 
-  // Una nota del día: el modal con el texto escrito, y se guarda.
+  // Una nota del día con la hoja de asistencia: el escáner la limpia (las
+  // esquinas y la hoja lista), se sube y se guarda la nota.
   await page.locator(".ag-header-cell", { hasText: "2026-10-05" }).getByTitle("Agregar anotación del día").click();
   const note = page.getByPlaceholder(/día con lluvia leve/);
   await note.fill("Llovió en la tarde; se trabajó hasta las 15:00.");
   const noteModal = note.locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
+  const sheet = await attendanceSheetPhoto("asistencia-05-10.jpg", {
+    title: "Hoja de asistencia",
+    subtitle: "Fundo Los Aromos · Cuartel Norte · 05-10-2026",
+    rows: ["Ana Pérez Soto", "Bruno Díaz Mella", "Carla Rojas Fuentes", "Diego Muñoz Vera", "Felipe Torres Lagos"]
+      .map((name, i) => [name, i === 2 ? "08:15" : "08:00", "15:00"]),
+  });
+  await noteModal.locator("input[type=file][multiple]").setInputFiles([sheet]);
+  const scan = modal(page, /^✨ Limpiar la foto/);
+  const nextStep = scan.getByRole("button", { name: "Siguiente ▶" });
+  await nextStep.waitFor({ timeout: 60000 });
+  await scan.locator(".animate-pulse").waitFor({ state: "detached", timeout: 60000 });
+  await page.waitForTimeout(800);
+  await shot(page, "08-limpiar-esquinas", scan, { pad: 0, marks: [scan.getByRole("button", { name: "⤢ Toda la foto" }), nextStep] });
+  await nextStep.click();
+  const clean = scan.getByAltText("La hoja limpia");
+  await clean.waitFor({ timeout: 60000 });
+  const useIt = scan.getByRole("button", { name: "Usar esta" });
+  await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await clean.elementHandle(), { timeout: 60000 });
+  await useIt.and(page.locator(":enabled")).waitFor({ timeout: 60000 });
+  await shot(page, "08-limpiar-lista", scan, { pad: 0, marks: [scan.getByRole("button", { name: "✨ Limpia" }), useIt] });
+  await useIt.click();
+  await noteModal.getByRole("button", { name: /^Ver / }).first().waitFor({ timeout: 60000 });
+  await page.waitForFunction((el) => [...el.querySelectorAll("img")].every((img) => img.complete && img.naturalWidth > 0), await noteModal.elementHandle(), { timeout: 60000 });
+  const saved = page.getByText(/^(Adjunto guardado|\d+ adjuntos guardados)$/).first();
+  await saved.waitFor({ timeout: 60000 }).catch(() => {});
+  await saved.waitFor({ state: "hidden", timeout: 30000 }).catch(() => {});
   await shot(page, "08-nota-del-dia", noteModal, { pad: 0 });
   await noteModal.getByRole("button", { name: "Guardar", exact: true }).click();
   await noteModal.waitFor({ state: "detached" });

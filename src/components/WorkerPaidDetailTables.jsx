@@ -16,8 +16,9 @@ import {
 // Detalle pagado en la nómina, con el formato del módulo Trabajadores. Vista
 // "Por ciclo": una tabla por ciclo (faena · subfaena · ciclo de encabezado,
 // filas labor × día); vista "Cronológico": una sola tabla por fecha con los
-// ajustes intercalados. Sin snapshot, o sin jornadas de la persona en él,
-// muestra solo los montos por ciclo.
+// ajustes intercalados y el contexto escrito solo cuando cambia de ciclo. Sin
+// snapshot, o sin jornadas de la persona en él, muestra solo los montos por
+// ciclo.
 export function WorkerPaidDetailTables({ displayRut, item, snapshot, snapshotLoading, cycleDetails, displayCycleLabel, catalogs }) {
   const { busy, copy, copyText } = useCaptureActions();
   // cronologico (default): una sola tabla ordenada por fecha, con los
@@ -114,8 +115,9 @@ export function WorkerPaidDetailTables({ displayRut, item, snapshot, snapshotLoa
         if (r.kind === "work") {
           const det = laborDisplayLabel(r.row.labor, catalogs);
           const monto = fmtCurrency(r.row.amount);
+          const ctx = r.showCycleHeader ? r.cycleHeader || "" : "";
           lines.push(
-            `${fecha.padEnd(7, " ")} | ${det.padEnd(27, " ").slice(0, 27)} | ${(r.cycleHeader || "").padEnd(30, " ").slice(0, 30)} | ${monto}`,
+            `${fecha.padEnd(7, " ")} | ${det.padEnd(27, " ").slice(0, 27)} | ${ctx.padEnd(30, " ").slice(0, 30)} | ${monto}`,
           );
         } else {
           const label = r.kind === "anticipo" ? `${r.typeMeta.icon} ${r.typeMeta.label}` : `${r.typeMeta.icon} ${r.typeMeta.label}`;
@@ -259,7 +261,9 @@ export function WorkerPaidDetailTables({ displayRut, item, snapshot, snapshotLoa
                           <div>{r.row.labor?.name || r.row.laborId}</div>
                           <div style={{ fontSize: 9, color: "#777", marginTop: 1 }}>{laborSubtypeLabel(r.row.labor, catalogs)}</div>
                         </td>
-                        <td style={{ ...WORKER_DETAIL_CELL, fontSize: 10, color: "#555" }}>{r.cycleHeader}</td>
+                        <td style={{ ...WORKER_DETAIL_CELL, fontSize: 10, color: "#555" }}>
+                          {r.showCycleHeader ? r.cycleHeader : ""}
+                        </td>
                         <td style={{ ...WORKER_DETAIL_CELL, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           {formatWorkerDetailProd(r.row, catalogs)}
                         </td>

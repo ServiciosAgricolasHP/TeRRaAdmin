@@ -28,9 +28,12 @@ import {
   seedEmployments,
   seedFortnight,
   seedHarvestQr,
+  seedHiring,
+  seedHiringParties,
   seedInfoAndLinks,
   seedInformalInvoices,
   seedLaborTypes,
+  seedOnboardingForms,
   seedPayrollHistory,
   seedTransports,
   seedWorkerDetails,
@@ -210,12 +213,17 @@ const FLOWS = [
       const detail = page.getByRole("heading", { name: /^\d{4}\p{L}+Semana\d+$/u }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
       await seen(detail.getByText(/Transferencias/)).waitFor(LOAD);
       await page.waitForTimeout(1500);
-      await detail.getByRole("button", { name: /🕘/ }).click();
+      // Las acciones secundarias están en el menú ⋯ del encabezado, que se
+      // dibuja en un portal, fuera del modal.
+      const more = () => detail.getByRole("button", { name: "Más acciones de la nómina" });
+      await more().click();
+      await page.getByRole("menuitem", { name: /Historial/ }).click();
       const history = modal(page, /^🕘 Historial · /);
       await history.waitFor();
       await page.waitForTimeout(800);
       await closeTop(page, history);
-      await detail.getByRole("button", { name: /📎 Adjuntos/ }).click();
+      await more().click();
+      await page.getByRole("menuitem", { name: /Adjuntos/ }).click();
       const files = modal(page, /^Adjuntos · /);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
@@ -266,6 +274,24 @@ const FLOWS = [
       const files = modal(page, /^Adjuntos · Frutícola Cerro Verde/);
       await files.getByText("Todavía no hay adjuntos.").waitFor();
       await closeTop(page, files);
+    },
+  },
+  {
+    // Una ficha de ingreso con sus fotos y la corrección, sin aplicarla.
+    name: "Fichas de ingreso",
+    run: async (page, base) => {
+      await page.goto(`${base}/workers`);
+      await seen(page.getByRole("tab", { name: "📝 Ingresos" })).click(LOAD);
+      await seen(page.getByText("Frutícola Cerro Verde S.A.")).click(LOAD);
+      const hiring = modal(page, /^Frutícola Cerro Verde S\.A\. · /);
+      await seen(hiring.getByRole("button", { name: /^Diego Muñoz Vera/ })).click(LOAD);
+      const review = modal(page, "Diego Muñoz Vera");
+      await review.getByText("Ya tiene ficha en TeRRa").waitFor();
+      await review.locator("img").first().waitFor(LOAD);
+      await review.getByRole("button", { name: "✎ Corregir" }).click();
+      await review.getByLabel("Dirección", { exact: true }).waitFor();
+      await closeTop(page, review);
+      await closeTop(page, hiring);
     },
   },
   {
@@ -329,6 +355,7 @@ await seedDemo();
 for (const seed of [
   seedLaborTypes, seedCashWorkers, seedAdvances, seedTransports, seedFortnight, seedDayNote, seedWorkerDetails, seedEmployments,
   seedBilling, seedInformalInvoices, seedCommitments, seedHarvestQr, seedPayrollHistory, seedInfoAndLinks, seedAdmin,
+  seedHiringParties, seedHiring, seedOnboardingForms,
 ]) {
   await seed();
 }

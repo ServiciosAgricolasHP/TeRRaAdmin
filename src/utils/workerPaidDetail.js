@@ -2,6 +2,7 @@
 // por trabajador: los montos por ciclo, las jornadas agrupadas por ciclo y
 // por (labor, fecha), y la vista cronológica con los ajustes intercalados.
 import { getTratoTiers } from "./cosechaCombos";
+import { summaryCycleName } from "./payrollDetail";
 
 // Respaldo "Por ciclo": montos sin detalle día × labor.
 export function paidByCycleEntriesOf(item, cycleDetails, displayCycleLabel) {
@@ -104,7 +105,14 @@ export function paidCycleSectionsOf(wds, snapshotCycles, cycleDetails) {
       return (a.labor?.name || "").localeCompare(b.labor?.name || "", "es");
     });
     const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
-    const header = [detail?.faenaName, detail?.subfaenaName, cycle?.label || cycleId]
+    // El encabezado no repite la faena y la subfaena: la etiqueta del ciclo ya
+    // las trae como prefijo ("Faena/Subfaena/Ciclo 1"), así que con el detalle
+    // del ciclo a mano se escribe solo su nombre corto. Sin detalle, la
+    // etiqueta entera es el único contexto.
+    const label = cycle?.label || detail?.label || "";
+    const hasContext = !!(detail?.faenaName || detail?.subfaenaName);
+    const cycleName = hasContext ? summaryCycleName({ id: cycleId, label }) : label || cycleId;
+    const header = [detail?.faenaName, detail?.subfaenaName, cycleName]
       .filter(Boolean)
       .join(" · ");
     return { cycleId, header, rows, totalAmount };
@@ -130,5 +138,15 @@ export function paidChronoRowsOf(cycleSections, advanceRows, bonusRows) {
     if (da !== db) return da < db ? -1 : 1;
     return (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9);
   });
+  // El contexto (faena · subfaena · ciclo) se escribe solo cuando cambia
+  // respecto de la jornada anterior: con un ciclo queda una vez, y con varios,
+  // cada vez que la fecha salta de uno a otro. Un ajuste intercalado no corta
+  // la racha, porque no pertenece a un ciclo.
+  let lastHeader = null;
+  for (const r of chronoRows) {
+    if (r.kind !== "work") continue;
+    r.showCycleHeader = r.cycleHeader !== lastHeader;
+    lastHeader = r.cycleHeader;
+  }
   return chronoRows;
 }

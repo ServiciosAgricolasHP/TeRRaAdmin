@@ -41,6 +41,8 @@ export default function RowMenu({ items, trigger = "⋯", triggerLabel = "Más a
     };
     const onKey = (e) => {
       if (e.key !== "Escape") return;
+      // El menú se queda con el Escape: cierra solo él, no la ventana de atrás.
+      e.stopPropagation();
       setPos(null);
       btnRef.current?.focus();
     };

@@ -21,12 +21,29 @@ const FILTERS = [
   ["all", "Todas"],
 ];
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Lo que hace el plan con las fichas de trabajador, con el verbo en singular
+// o plural y sin nombrar lo que no ocurre: "Se crea 1 ficha de trabajador y
+// se ponen al día 2, con 3 contratos."
+function planSummary(created, updated, contracts) {
+  const parts = [];
+  if (created) parts.push(`se ${created === 1 ? "crea" : "crean"} ${plural(created, "ficha")} de trabajador`);
+  if (updated) {
+    const what = created ? `${updated}` : `${plural(updated, "ficha")} de trabajador`;
+    parts.push(`se ${updated === 1 ? "pone" : "ponen"} al día ${what}`);
+  }
+  const text = parts.join(" y ");
+  const withContracts = contracts ? `, con ${plural(contracts, "contrato")}` : ", sin contrato";
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}${withContracts}.`;
+}
+
 // El resumen del plan antes de aplicar varias fichas.
 function planMessage(plan) {
   const created = plan.items.filter((i) => i.newWorker).length;
   const updated = plan.items.length - created;
   const contracts = plan.items.filter((i) => i.employment).length;
-  const lines = [`Se crean ${created} ficha${created === 1 ? "" : "s"} de trabajador y se ponen al día ${updated}, con ${contracts} contrato${contracts === 1 ? "" : "s"}.`];
+  const lines = plan.items.length ? [planSummary(created, updated, contracts)] : [];
   const noContract = plan.items.filter((i) => i.employmentSkip);
   if (noContract.length) lines.push(`Sin contrato (se cruza con otro período): ${noContract.length}. Revísalos en su ficha.`);
   if (plan.skipped.length) lines.push(`Quedan sin aplicar ${plan.skipped.length}: dos fichas traen el mismo RUT. Ábrelas de a una.`);

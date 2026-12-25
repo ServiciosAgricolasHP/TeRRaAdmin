@@ -64,6 +64,74 @@ export function chequePhoto(name, { number, amount, payee, words, place, drawer 
   );
 }
 
+// La foto de una hoja de asistencia sobre una mesa, sacada torcida y con una
+// sombra en el papel: la tabla con el número, el nombre, la entrada, la
+// salida y una firma por fila. Es lo que limpia el escáner de documentos.
+// Con `flat`, la hoja sola, derecha y blanca, como queda después de limpiarla.
+export function attendanceSheetPhoto(name, { title, subtitle, rows, flat = false }) {
+  const W = 1500;
+  const H = 1900;
+  const SW = 1100;
+  const SH = 1500;
+  const cols = [70, 470, 160, 160, 240];
+  const xs = cols.reduce((acc, w) => [...acc, acc[acc.length - 1] + w], [0]);
+  const top = 260;
+  const rowH = 70;
+  const headers = ["Nº", "Nombre", "Entrada", "Salida", "Firma"];
+  const lines = [...rows, ...Array(Math.max(0, 14 - rows.length)).fill(null)];
+  const tableH = (lines.length + 1) * rowH;
+  const cell = (i, x) => xs[i] + x;
+  const body = lines
+    .map((row, r) => {
+      const y = top + (r + 1) * rowH + 46;
+      if (!row) return `<text x="${cell(0, 22)}" y="${y}" font-size="26" fill="#374151">${r + 1}</text>`;
+      const [person, from, to] = row;
+      const wave = 18 + (r % 3) * 6;
+      return `<text x="${cell(0, 22)}" y="${y}" font-size="26" fill="#374151">${r + 1}</text>
+        <text x="${cell(1, 16)}" y="${y}" font-size="30" fill="#1e3a8a" font-style="italic">${xml(person)}</text>
+        <text x="${cell(2, 24)}" y="${y}" font-size="30" fill="#1e3a8a" font-style="italic">${xml(from)}</text>
+        <text x="${cell(3, 24)}" y="${y}" font-size="30" fill="#1e3a8a" font-style="italic">${xml(to)}</text>
+        <path d="M ${cell(4, 30)} ${y - 6} c 20 -${wave} 40 ${wave} 60 0 s 40 -${wave} 60 0 s 30 ${wave / 2} 50 -4" stroke="#1e3a8a" stroke-width="3" fill="none"/>`;
+    })
+    .join("");
+  const grid = [
+    ...Array.from({ length: lines.length + 2 }, (_, i) => `<line x1="0" y1="${top + i * rowH}" x2="${xs[xs.length - 1]}" y2="${top + i * rowH}" stroke="#4b5563" stroke-width="2"/>`),
+    ...xs.map((x) => `<line x1="${x}" y1="${top}" x2="${x}" y2="${top + tableH}" stroke="#4b5563" stroke-width="2"/>`),
+  ].join("");
+  const head = headers.map((h, i) => `<text x="${cell(i, 16)}" y="${top + 46}" font-size="26" fill="#111827" font-weight="bold">${h}</text>`).join("");
+  const page = `<text x="${SW / 2}" y="120" font-size="44" text-anchor="middle" fill="#111827" font-weight="bold">${xml(title)}</text>
+        <text x="${SW / 2}" y="180" font-size="30" text-anchor="middle" fill="#374151">${xml(subtitle)}</text>
+        <g transform="translate(${(SW - xs[xs.length - 1]) / 2} 0)">${grid}${head}${body}</g>`;
+  if (flat) {
+    return jpeg(
+      name,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}" font-family="${FONT}">
+        <rect width="${SW}" height="${SH}" fill="#ffffff"/>
+        ${page}
+      </svg>`,
+    );
+  }
+  return jpeg(
+    name,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="${FONT}">
+      <defs>
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#8a6a4a"/><stop offset="1" stop-color="#5e4530"/>
+        </linearGradient>
+        <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0.6">
+          <stop offset="0" stop-color="#fbfaf6"/><stop offset="0.65" stop-color="#efece4"/><stop offset="1" stop-color="#d6d2c8"/>
+        </linearGradient>
+      </defs>
+      <rect width="${W}" height="${H}" fill="url(#wood)"/>
+      <g transform="translate(${(W - SW) / 2 + 30} ${(H - SH) / 2 - 10}) rotate(-5 ${SW / 2} ${SH / 2}) skewX(2)">
+        <rect x="14" y="18" width="${SW}" height="${SH}" fill="#000" opacity="0.25"/>
+        <rect width="${SW}" height="${SH}" fill="url(#shade)"/>
+        ${page}
+      </g>
+    </svg>`,
+  );
+}
+
 // Un PDF de una página con el título y las líneas en texto (Helvetica, en
 // Latin-1: lleva tildes y eñes).
 export function demoPdf(name, { title, lines }) {

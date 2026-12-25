@@ -8,7 +8,8 @@ export function CycleTitlesEditor({ cycleDetails, cycleTitleOverrides, setCycleT
         <h3 className="text-sm font-semibold">📝 Encabezados de ciclo</h3>
         <button
           onClick={() => setShowTitleEditor(false)}
-          className="text-[var(--color-muted)] hover:text-[var(--color-text)]"
+          aria-label="Cerrar los encabezados"
+          className="flex min-h-8 min-w-8 items-center justify-center rounded text-[var(--color-muted)] hover:text-[var(--color-text)] md:min-h-6 md:min-w-6"
         >
           ✕
         </button>
@@ -38,7 +39,7 @@ export function CycleTitlesEditor({ cycleDetails, cycleTitleOverrides, setCycleT
               {hasOverride && (
                 <button
                   onClick={() => setCycleTitle(c.id, "")}
-                  className="rounded px-1 text-xs text-[var(--color-muted)] hover:text-[var(--color-accent)]"
+                  className="flex min-h-8 min-w-8 items-center justify-center rounded text-xs text-[var(--color-muted)] hover:text-[var(--color-accent)] md:min-h-6 md:min-w-6"
                   title="Restaurar el nombre original"
                 >
                   ↺

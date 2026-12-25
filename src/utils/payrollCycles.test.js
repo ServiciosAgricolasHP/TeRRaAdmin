@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeCyclesByJob, additionSummaryOf, chosenCyclesOf, cycleEditDiff, cycleChecklistOf, cycleStatsOf, editableCyclesOf, exportCyclesOf, laborScopeOf,
-  pendingOfChosenLabors,
+  pendingLaborsOf, pendingOfChosenLabors,
 } from "./payrollCycles";
 
 const cycles = [
@@ -227,7 +227,11 @@ describe("additionSummaryOf", () => {
     { id: "E", label: "Ciclo E", labors: [{ id: "L8", name: "Poda" }, { id: "L9", name: "Amarre" }] },
   ];
   const pl = (unpaid) => ({ unpaid });
-  const stats = { A: { unpaidByLabor: { L2: pl(40) } }, D: { unpaidByLabor: { L7: pl(100) } }, E: { unpaidByLabor: { L8: pl(5), L9: pl(7) } } };
+  const stats = {
+    A: { unpaid: 90, unpaidByLabor: { L2: pl(40) } },
+    D: { unpaid: 100, unpaidByLabor: { L7: pl(100) } },
+    E: { unpaid: 12, unpaidByLabor: { L8: pl(5), L9: pl(7) } },
+  };
   const initial = new Map([["A", new Set(["L1"])]]);
 
   it("cuenta ciclos nuevos y labores sumadas, con lo pendiente de lo que entra", () => {
@@ -235,19 +239,55 @@ describe("additionSummaryOf", () => {
     expect(additionSummaryOf(added, { cycles, stats, initial })).toEqual({
       cyclesIn: 2,
       laborsIn: 1,
+      pulledIn: 0,
       amount: 147,
       lines: ["Ciclo A: Riego", "Ciclo D (ciclo entero)", "Ciclo E: Amarre"],
     });
   });
 
   it("sin nada que entre queda en cero", () => {
-    expect(additionSummaryOf(new Map(), { cycles, stats, initial })).toEqual({ cyclesIn: 0, laborsIn: 0, amount: 0, lines: [] });
+    expect(additionSummaryOf(new Map(), { cycles, stats, initial })).toEqual({ cyclesIn: 0, laborsIn: 0, pulledIn: 0, amount: 0, lines: [] });
+  });
+
+  it("un ciclo traído entero aporta todo lo pendiente del ciclo", () => {
+    expect(additionSummaryOf(new Map(), { cycles, stats, initial, pulled: new Set(["A"]) })).toEqual({
+      cyclesIn: 0,
+      laborsIn: 0,
+      pulledIn: 1,
+      amount: 90,
+      lines: ["Ciclo A: todo lo pendiente"],
+    });
+  });
+
+  it("un ciclo traído entero se cuenta una sola vez, aunque sume labores", () => {
+    const added = new Map([["A", new Set(["L2"])], ["D", new Set(["L7"])]]);
+    expect(additionSummaryOf(added, { cycles, stats, initial, pulled: new Set(["A"]) })).toEqual({
+      cyclesIn: 1,
+      laborsIn: 0,
+      pulledIn: 1,
+      amount: 190,
+      lines: ["Ciclo A: todo lo pendiente", "Ciclo D (ciclo entero)"],
+    });
   });
 
   it("nombra la labor que entra entera después de estar solo por días a mano", () => {
     const added = new Map([["A", new Set(["L2"])]]);
     const whole = new Map([["A", new Set(["L2"])]]);
     expect(additionSummaryOf(added, { cycles, stats, initial: new Map([["A", new Set(["L1", "L2"])]]), whole }).lines).toEqual(["Ciclo A: Riego (toda la labor)"]);
+  });
+});
+
+describe("pendingLaborsOf", () => {
+  const labors = [{ id: "L1" }, { id: "L2" }, { id: "L3" }];
+
+  it("solo las labores con pendiente, en el orden del ciclo", () => {
+    const stat = { unpaidByLabor: { L3: { unpaid: 10 }, L1: { unpaid: 5 }, L2: { unpaid: 0 } } };
+    expect(pendingLaborsOf(labors, stat)).toEqual(["L1", "L3"]);
+  });
+
+  it("sin ciclo o sin pendiente devuelve una lista vacía", () => {
+    expect(pendingLaborsOf(labors, null)).toEqual([]);
+    expect(pendingLaborsOf()).toEqual([]);
   });
 });
 

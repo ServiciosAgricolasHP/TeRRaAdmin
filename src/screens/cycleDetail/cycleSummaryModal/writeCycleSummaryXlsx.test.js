@@ -116,6 +116,15 @@ describe("Excel del resumen: lo mismo que la pantalla", () => {
     expect(perTable.reduce((s, v) => s + v, 0)).toBe(subtotalCharge);
   });
 
+  it("la hoja Total trae la contraparte bajo el subtítulo, como el encabezado del resumen", () => {
+    const counterparty = "Agrícola Los Robles · 76.123.456-0";
+    const wb = buildCycleSummaryWorkbook(ExcelJS, { ...argsFor("charge"), counterparty });
+    const ws = wb.getWorksheet("Total");
+    const lines = [];
+    ws.eachRow((row) => lines.push([shown(row.getCell(2)), shown(row.getCell(3))]));
+    expect(lines.slice(0, 4)).toEqual([["Resumen", ""], ["Octubre", ""], [counterparty, ""], ["Concepto", "Total"]]);
+  });
+
   it("un título con / o repetido igual se exporta: la hoja lo lleva con _, y la celda, tal cual", () => {
     const named = { ...titles, laborNames: { LM: "Poda/Amarre", LX: "poda/amarre", LH: "History" } };
     const wb = buildCycleSummaryWorkbook(ExcelJS, { ...argsFor("pay"), titles: named });

@@ -19,6 +19,14 @@
     384,
     288
   ],
+  "help/administracion/06-nueva-cuenta.webp": [
+    448,
+    684
+  ],
+  "help/administracion/07-contrasena.webp": [
+    448,
+    470
+  ],
   "help/agenda-precios-y-links/01-ficha.webp": [
     1200,
     844
@@ -117,7 +125,7 @@
   ],
   "help/cheques-y-pagos/08-adjuntos.webp": [
     672,
-    468
+    508
   ],
   "help/cheques-y-pagos/09-visor.webp": [
     1152,
@@ -127,13 +135,17 @@
     672,
     648
   ],
+  "help/cheques-y-pagos/11-informe-contraparte.webp": [
+    1152,
+    810
+  ],
   "help/contratos/01-empleadores.webp": [
     448,
     334
   ],
   "help/contratos/02-mandantes.webp": [
     448,
-    334
+    424
   ],
   "help/contratos/03-contratar.webp": [
     672,
@@ -156,12 +168,12 @@
     314
   ],
   "help/contratos/08-historial.webp": [
-    642,
-    186
+    866,
+    202
   ],
   "help/contratos/09-grilla-por-contrato.webp": [
     1168,
-    374
+    316
   ],
   "help/contratos/10-generar-honorarios.webp": [
     896,
@@ -192,7 +204,7 @@
     900
   ],
   "help/corregir-nomina/01-botones.webp": [
-    1126,
+    1254,
     48
   ],
   "help/corregir-nomina/02-recalcular.webp": [
@@ -200,7 +212,7 @@
     222
   ],
   "help/corregir-nomina/03-editar-contenido.webp": [
-    1126,
+    1254,
     48
   ],
   "help/corregir-nomina/04-agregar-persona.webp": [
@@ -216,7 +228,7 @@
     606
   ],
   "help/corregir-nomina/07-sacar-persona.webp": [
-    1116,
+    1244,
     50
   ],
   "help/corregir-nomina/08-confirmar-sacar.webp": [
@@ -224,7 +236,7 @@
     242
   ],
   "help/corregir-nomina/09-sacar-grupo.webp": [
-    1116,
+    1244,
     42
   ],
   "help/corregir-nomina/10-confirmar-grupo.webp": [
@@ -232,7 +244,7 @@
     282
   ],
   "help/corregir-nomina/11-traer-labor.webp": [
-    1118,
+    1246,
     148
   ],
   "help/cosecha-qr/01-prefijo.webp": [
@@ -259,21 +271,29 @@
     1280,
     554
   ],
+  "help/facturacion/02-se-eliminan.webp": [
+    1280,
+    652
+  ],
   "help/facturacion/03-facturas.webp": [
     1200,
     844
   ],
   "help/facturacion/04-nota-de-credito.webp": [
     672,
-    802
+    810
   ],
   "help/facturacion/05-abono.webp": [
     672,
-    780
+    796
   ],
   "help/facturacion/06-pendientes.webp": [
     1200,
     844
+  ],
+  "help/facturacion/07-informales.webp": [
+    1168,
+    302
   ],
   "help/facturacion/07-iva-pendiente.webp": [
     1200,
@@ -288,16 +308,16 @@
     844
   ],
   "help/faenas-y-ciclos/01-nueva-faena.webp": [
-    256,
+    437,
     58
   ],
   "help/faenas-y-ciclos/02-datos-faena.webp": [
     448,
-    364
+    560
   ],
   "help/faenas-y-ciclos/03-faena-sin-subfaenas.webp": [
     1148,
-    226
+    333
   ],
   "help/faenas-y-ciclos/04-primer-ciclo.webp": [
     448,
@@ -323,6 +343,38 @@
     1116,
     65
   ],
+  "help/faenas-y-ciclos/10-buscar.webp": [
+    588,
+    303
+  ],
+  "help/fichas-de-ingreso/01-nueva-contratacion.webp": [
+    672,
+    626
+  ],
+  "help/fichas-de-ingreso/02-nuevo-link.webp": [
+    448,
+    392
+  ],
+  "help/fichas-de-ingreso/03-link.webp": [
+    866,
+    334
+  ],
+  "help/fichas-de-ingreso/04-fichas.webp": [
+    866,
+    294
+  ],
+  "help/fichas-de-ingreso/05-revisar.webp": [
+    896,
+    810
+  ],
+  "help/fichas-de-ingreso/06-corregir.webp": [
+    625,
+    541
+  ],
+  "help/fichas-de-ingreso/07-aplicar.webp": [
+    384,
+    222
+  ],
   "help/grilla-del-ciclo/01-abrir-ciclo.webp": [
     1200,
     844
@@ -347,6 +399,10 @@
     448,
     266
   ],
+  "help/grilla-del-ciclo/06-crear-trabajador.webp": [
+    672,
+    518
+  ],
   "help/grilla-del-ciclo/07-agregar-dia.webp": [
     509,
     54
@@ -355,9 +411,17 @@
     519,
     42
   ],
+  "help/grilla-del-ciclo/08-limpiar-esquinas.webp": [
+    672,
+    708
+  ],
+  "help/grilla-del-ciclo/08-limpiar-lista.webp": [
+    672,
+    732
+  ],
   "help/grilla-del-ciclo/08-nota-del-dia.webp": [
     672,
-    292
+    614
   ],
   "help/grilla-del-ciclo/09-mensual.webp": [
     1160,
@@ -365,7 +429,7 @@
   ],
   "help/grilla-del-ciclo/10-por-grupo.webp": [
     1168,
-    374
+    316
   ],
   "help/grilla-del-ciclo/11-telefono.webp": [
     412,
@@ -399,37 +463,49 @@
     1168,
     668
   ],
-  "help/nomina/04-historial.webp": [
+  "help/nomina/04-revision.webp": [
+    896,
+    636
+  ],
+  "help/nomina/05-historial.webp": [
     1150,
     89
   ],
-  "help/nomina/05-mas-acciones.webp": [
+  "help/nomina/06-mas-acciones.webp": [
     248,
     235
   ],
-  "help/nomina/06-detalle.webp": [
-    1152,
-    810
+  "help/nomina/07-detalle.webp": [
+    1280,
+    852
   ],
-  "help/nomina/07-descargar.webp": [
+  "help/nomina/08-por-grupo.webp": [
+    1250,
+    339
+  ],
+  "help/nomina/09-descargar.webp": [
     248,
-    247
+    412
   ],
-  "help/nomina/08-imprimir.webp": [
+  "help/nomina/10-imprimir.webp": [
     249,
     122
   ],
-  "help/nomina/09-marcar-pagada.webp": [
+  "help/nomina/11-comprobante.webp": [
+    1000,
+    448
+  ],
+  "help/nomina/12-marcar-pagada.webp": [
     448,
     352
   ],
-  "help/nomina/10-cerrar-ciclos.webp": [
+  "help/nomina/13-cerrar-ciclos.webp": [
     672,
     298
   ],
-  "help/nomina/11-adjuntos.webp": [
+  "help/nomina/14-adjuntos.webp": [
     672,
-    468
+    508
   ],
   "help/pagar-transportes/01-pago-por-faena.webp": [
     1200,
@@ -533,7 +609,7 @@
   ],
   "help/precios-del-dia/09-etapas-editar.webp": [
     448,
-    628
+    664
   ],
   "help/precios-del-dia/10-horas-extras.webp": [
     1146,
@@ -595,33 +671,57 @@
     384,
     262
   ],
+  "help/resumen-del-ciclo/07-factura-informal.webp": [
+    672,
+    594
+  ],
+  "help/resumen-del-ciclo/08-adjuntos.webp": [
+    672,
+    360
+  ],
   "help/trabajadores/01-lista.webp": [
     1168,
     324
   ],
   "help/trabajadores/02-nuevo.webp": [
-    672,
+    896,
     810
   ],
   "help/trabajadores/03-forma-de-pago.webp": [
-    642,
-    344
+    866,
+    356
   ],
-  "help/trabajadores/04-datos-personales.webp": [
-    642,
-    375
+  "help/trabajadores/04-lidera-el-grupo.webp": [
+    866,
+    183
   ],
-  "help/trabajadores/05-resumen.webp": [
+  "help/trabajadores/05-cuenta-del-lider.webp": [
+    866,
+    356
+  ],
+  "help/trabajadores/06-cuenta-compartida.webp": [
+    448,
+    332
+  ],
+  "help/trabajadores/07-datos-personales.webp": [
+    866,
+    466
+  ],
+  "help/trabajadores/08-compartir.webp": [
+    448,
+    394
+  ],
+  "help/trabajadores/09-resumen.webp": [
     896,
     564
   ],
-  "help/trabajadores/06-telefono.webp": [
-    412,
-    900
-  ],
-  "help/trabajadores/07-unir-fichas.webp": [
+  "help/trabajadores/10-unir-fichas.webp": [
     672,
     692
+  ],
+  "help/trabajadores/11-telefono.webp": [
+    412,
+    900
   ],
   "help/transportes/01-transportistas.webp": [
     1168,

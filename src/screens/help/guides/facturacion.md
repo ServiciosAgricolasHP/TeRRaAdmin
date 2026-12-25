@@ -13,7 +13,7 @@ Para agregar una, toca **🏢 Empresas** y **+ Nueva empresa**. Escribe el **RUT
 ![Las empresas](help/facturacion/01-empresas.webp)
 
 ## Importar el registro del SII
-<!-- preguntas: cómo importo las facturas; cargar el RCV; subir el csv del SII; importar compras y ventas; actualizar las facturas del mes -->
+<!-- preguntas: cómo importo las facturas; cargar el RCV; subir el csv del SII; importar compras y ventas; actualizar las facturas del mes; se eliminan documentos al importar; volver a importar un mes -->
 
 1. En el portal del SII, baja en CSV el registro de ventas o de compras del mes.
 2. Toca **📥 Importar CSV del SII**, elige la empresa y toca **📥 Elegir archivos...**. Puedes elegir varios a la vez: de ventas y de compras, y de varios meses.
@@ -23,6 +23,10 @@ Para agregar una, toca **🏢 Empresas** y **+ Nueva empresa**. Escribe el **RUT
 ![La vista previa de un archivo de ventas](help/facturacion/02-importar.webp)
 
 **Qué pasa por detrás:** importar un mes que ya estaba lo reemplaza entero. Los documentos que ya no vienen en el archivo se borran, y los que siguen conservan su estado de pago, sus abonos y sus notas. Por eso un mes se puede volver a importar las veces que haga falta.
+
+Antes de confirmar, **Se eliminan** dice cuántos documentos se borran, y la lista muestra cuáles y lo que se les cargó a mano: el estado de pago, los abonos, las notas o el centro de costo. Si alguno tiene algo, **Confirmar** se habilita recién al marcar que se entiende que eso se pierde.
+
+![Un mes importado de nuevo, con una factura que ya no viene](help/facturacion/02-se-eliminan.webp)
 
 ## Ver las facturas y las compras
 <!-- preguntas: ver las facturas del mes; buscar una factura; ver las compras; facturas de un cliente; buscar por folio; facturas de otro mes -->
@@ -62,7 +66,7 @@ Cuando una nota de crédito tiene el mismo cliente y el mismo total que una fact
 
 ![Un abono en el detalle de una factura](help/facturacion/05-abono.webp)
 
-La columna **Abonos** muestra lo pagado y el saldo. Un pago no cambia el estado: cuando la factura quede pagada, márcala **Pagado**. En el mismo detalle se escriben notas internas, en **Notas / glosa (interno)**.
+La columna **Abonos** muestra lo pagado y el saldo. Cuando los pagos cubren el total, la factura queda **Pagado** sola, y quitar uno la devuelve a **No pagado**. Un **Pagado** marcado a mano, una factura cedida y una anulada no cambian. En el mismo detalle se escriben notas internas, en **Notas / glosa (interno)**.
 
 ## Ver lo que falta por cobrar
 <!-- preguntas: facturas pendientes; cuánto nos deben; facturas sin pagar; pendientes de cobro; quién nos debe; iva pendiente por cliente; iva retenido por mes; marcar pagada una factura; pendientes de todas las empresas -->
@@ -79,6 +83,23 @@ El estado de cada factura se cambia en su fila, en la columna **Estado**, igual 
 ![El IVA pendiente de un cliente, mes a mes](help/facturacion/07-iva-pendiente.webp)
 
 Para marcar varias de una vez, **✓ Septiembre pagado**, en el subtotal de un mes del IVA, o **✓ Todo el IVA pagado** y **✓ Todas pagadas**, en el total de un cliente: TeRRa pregunta antes, con cuántas son y cuánto suman. Lo que se ve se copia, se descarga, se imprime o se baja en Excel.
+
+## Cobrar una factura informal
+<!-- preguntas: factura informal; cobrar sin factura; cobro sin documento del sii; cliente sin rut; informales por cobrar; abono a una factura informal -->
+
+Una factura informal es un cobro a un cliente sin un documento del SII, sin IVA. No entra en Facturas, Compras, Retenciones ni el Resumen: vive solo en **⏳ Pendientes**.
+
+1. En **⏳ Pendientes**, toca **＋ Factura informal**. También se crea desde el resumen del ciclo (ver [Cobrar con una factura informal](/ayuda/resumen-del-ciclo#cobrar-con-una-factura-informal)).
+2. Elige la empresa, la fecha, la faena (y, si corresponde, la subfaena y el ciclo), el cliente y el monto. El cliente sale de la contraparte de la faena o de la subfaena; si la faena no tiene, de su dueño.
+3. Toca **Guardar**.
+
+Quedan al final de la pestaña, en **🧾 Informales por cobrar**, por cliente. Su total va en el cuadro **🧾 Informales**, aparte de lo pendiente de las facturas.
+
+![Las facturas informales por cobrar](help/facturacion/07-informales.webp)
+
+- El estado se cambia en su fila (**No pagado**, **Pagado** o **Anulada**), igual que el de una factura.
+- **ℹ** abre el detalle, con los abonos y **✏️ Editar**. Los abonos que cubren el monto la dejan pagada.
+- **Ver pagadas** suma las pagadas y las anuladas.
 
 ## Las retenciones de IVA
 <!-- preguntas: iva retenido; retenciones; facturas solo neto; cuánto iva nos retuvieron -->
@@ -113,7 +134,7 @@ Arriba de la lista, **📋 Copiar**, **📥 PNG**, **🖨 Imprimir** y **📊 XL
 <!-- preguntas: no aparece una factura; se borró una factura al importar; el rut del archivo no coincide; no puedo registrar el pago; no puedo importar -->
 
 - **No aparece una factura**: revisa la empresa y el mes, o búscala, que la búsqueda mira todos los meses. Si es de este mes, puede que el SII todavía no la tuviera al bajar el archivo: vuelve a importarlo.
-- **Una factura desapareció al importar**: ya no venía en el archivo de ese mes, y el mes se reemplaza entero.
+- **Una factura desapareció al importar**: ya no venía en el archivo de ese mes, y el mes se reemplaza entero. La vista previa la mostraba en **Se eliminan**.
 - **La vista previa avisa que el RUT es otro**: el archivo parece de otra empresa. Revisa la empresa elegida antes de confirmar.
 - **No deja registrar un pago**: los pagos de una factura no pueden pasar su total.
 - **📥 Importar CSV del SII está apagado**: primero hay que agregar una empresa.

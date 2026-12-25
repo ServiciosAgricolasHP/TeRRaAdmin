@@ -86,6 +86,18 @@ describe("paidCycleSectionsOf", () => {
     expect([sec.header, sec.rows[0].labor, sec.rows[0].jornadas]).toEqual(["C7", undefined, 1]);
     expect(paidCycleSectionsOf([], snapshotCycles, cycleDetails)).toEqual([]);
   });
+
+  it("no repite la faena ni la subfaena cuando la etiqueta del ciclo ya las trae", () => {
+    const cycles = [{ id: "C1", label: "Fundo Norte/Sector Uno/Ciclo 1", labors }];
+    const [sec] = paidCycleSectionsOf([wd("C1", "LM", "2026-10-01", { amount: 1000 })], cycles, cycleDetails);
+    expect(sec.header).toBe("Fundo Norte · Sector Uno · Ciclo 1");
+  });
+
+  it("sin el detalle del ciclo deja la etiqueta entera, que es el único contexto", () => {
+    const cycles = [{ id: "CX", label: "Fundo Sur/Sector Tres/Ciclo 2", labors }];
+    const [sec] = paidCycleSectionsOf([wd("CX", "LM", "2026-10-01", { amount: 1000 })], cycles, cycleDetails);
+    expect(sec.header).toBe("Fundo Sur/Sector Tres/Ciclo 2");
+  });
 });
 
 describe("paidChronoRowsOf", () => {
@@ -103,6 +115,22 @@ describe("paidChronoRowsOf", () => {
       ["work", "2026-10-03", "Ciclo 2"],
       ["work", "2026-10-05", "Ciclo 1"],
       ["anticipo", "", 11],
+    ]);
+  });
+
+  it("escribe el contexto del ciclo solo cuando cambia respecto de la jornada anterior", () => {
+    const sections = [
+      { header: "Ciclo 1", rows: [{ date: "2026-10-02" }, { date: "2026-10-03" }, { date: "2026-10-06" }] },
+      { header: "Ciclo 2", rows: [{ date: "2026-10-05" }] },
+    ];
+    const rows = paidChronoRowsOf(sections, [{ kind: "anticipo", date: "2026-10-02", amount: 10 }], []);
+    expect(rows.map((r) => [r.kind, r.cycleHeader ?? null, r.showCycleHeader ?? null])).toEqual([
+      ["work", "Ciclo 1", true],
+      ["anticipo", null, null],
+      // El anticipo intercalado no corta la racha del ciclo.
+      ["work", "Ciclo 1", false],
+      ["work", "Ciclo 2", true],
+      ["work", "Ciclo 1", true],
     ]);
   });
 });

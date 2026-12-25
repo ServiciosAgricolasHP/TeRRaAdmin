@@ -15,6 +15,8 @@ import {
 import { importedLaborsDataOf, chargeLaborsOf, chargeCarriersOf, chargeSubtotal } from "../../utils/cycleCharge";
 import { fmtCurrency } from "../../utils/format";
 import { cycleFiles } from "../../utils/cycleAttachments";
+import { counterpartyLine, cycleCounterparty } from "../../utils/cycleCounterparty";
+import { counterpartiesOf } from "../../utils/jobCounterparties";
 import { DEFAULT_HIDDEN_COLUMNS, hiddenColumnsOf } from "../../utils/summaryTables";
 import { ChargeEditor } from "./cycleSummaryModal/ChargeEditor";
 import { ColumnsMenu } from "./cycleSummaryModal/ColumnsMenu";
@@ -77,6 +79,7 @@ export default function CycleSummaryModal({
     removeChargeLaborExtraRow,
     resetColumns,
     setCharge,
+    setChargeCounterparty,
     setChargeDiscount,
     setChargePendingBalance,
     setChargeWithVat,
@@ -141,6 +144,15 @@ export default function CycleSummaryModal({
 
   const carrierById = useMemo(() => new Map(carriers.map((c) => [c.id, c])), [carriers]);
 
+  // La contraparte a la que se le cobra el ciclo (solo en cobrar): la línea
+  // del encabezado con su razón social y su RUT, y las de la faena para
+  // elegirla.
+  const jobCounterparties = useMemo(() => counterpartiesOf(faena), [faena]);
+  const counterparty = useMemo(
+    () => (mode === "charge" ? counterpartyLine(cycleCounterparty(charge.counterpartyRut, faena)) : ""),
+    [charge.counterpartyRut, faena, mode],
+  );
+
   const grandTotalPay = useMemo(() => payTotal(laborsData, transportData), [laborsData, transportData]);
 
   const chargeLabors = useMemo(() => chargeLaborsOf(laborsData, importedLaborsData, charge.labors, catalogs), [laborsData, importedLaborsData, charge.labors, catalogs]);
@@ -197,6 +209,7 @@ export default function CycleSummaryModal({
         charge,
         chargeCarriers,
         chargeLabors,
+        counterparty,
         cycle,
         dayNotes: dayNotesSummary,
         dayPrices,
@@ -383,7 +396,10 @@ export default function CycleSummaryModal({
           titles={titles}
           labors={[...(cycle?.labors || []), ...(charge.importedLabors || []).map((imp) => imp.labor)]}
           carriers={transportData.map((t) => ({ id: t.carrierId, label: carrierById.get(t.carrierId)?.alias || t.carrierId }))}
+          counterparties={mode === "charge" ? jobCounterparties : undefined}
+          counterpartyRut={charge.counterpartyRut || ""}
           onChange={updateTitles}
+          onCounterpartyChange={setChargeCounterparty}
           onLaborNameChange={updateLaborName}
           onCarrierNameChange={updateCarrierName}
         />
@@ -412,6 +428,7 @@ export default function CycleSummaryModal({
           withIva={charge.withIva !== false}
           hiddenColumns={hiddenColumns}
           titles={titles}
+          counterparty={counterparty}
           labors={mode === "charge" ? chargeLabors : laborsData}
           carriers={mode === "charge" ? chargeCarriers : transportData}
           carrierById={carrierById}

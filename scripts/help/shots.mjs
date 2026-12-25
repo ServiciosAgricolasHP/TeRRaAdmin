@@ -30,6 +30,7 @@ import * as harvestQr from "./guides/cosecha-qr.mjs";
 import * as calendarAndDashboard from "./guides/calendario-y-dashboard.mjs";
 import * as infoAndLinks from "./guides/agenda-precios-y-links.mjs";
 import * as admin from "./guides/administracion.mjs";
+import * as onboarding from "./guides/fichas-de-ingreso.mjs";
 
 const SCRIPTS = {
   "primeros-pasos": firstSteps,
@@ -41,6 +42,7 @@ const SCRIPTS = {
   "anticipos-y-bonos": advances,
   trabajadores: workers,
   contratos: employments,
+  "fichas-de-ingreso": onboarding,
   "resumen-del-ciclo": cycleSummary,
   transportes: transports,
   "pagar-transportes": transportPayments,

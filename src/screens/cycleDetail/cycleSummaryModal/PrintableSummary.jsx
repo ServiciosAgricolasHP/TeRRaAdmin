@@ -23,6 +23,7 @@ export const PrintableSummary = forwardRef(function PrintableSummary(
     withIva = true,
     hiddenColumns = NO_HIDDEN_COLUMNS,
     titles,
+    counterparty = "",
     labors,
     carriers,
     carrierById,
@@ -55,6 +56,8 @@ export const PrintableSummary = forwardRef(function PrintableSummary(
         <div style={{ textAlign: "center" }}>
           <div style={{ fontWeight: 700, fontSize: 18, letterSpacing: 1 }}>{titles.main || "DETALLE DE JORNADA"}</div>
           {titles.subtitle && <div style={{ marginTop: 6, fontSize: 14 }}>{titles.subtitle}</div>}
+          {/* La contraparte a la que se le cobra: la razón social y su RUT. */}
+          {counterparty && <div style={{ marginTop: 4, fontSize: 13, color: "#333" }}>{counterparty}</div>}
         </div>
         <div style={{ width: 90 }} />
       </div>

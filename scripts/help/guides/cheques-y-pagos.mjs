@@ -1,9 +1,8 @@
 // Capturas de la guía "Cheques y pagos" (src/screens/help/guides/cheques-y-pagos.md):
 // los próximos vencimientos, un cheque emitido, un crédito en cuotas, un pago
-// con IVA incluido, el menú
-// de un pago vencido, marcarlo pagado con interés, un abono a una deuda
-// personal, los adjuntos de un cheque recibido con su visor y el informe de
-// deudas.
+// con IVA incluido, el menú de un pago vencido, marcarlo pagado con interés,
+// un abono a una deuda personal, los adjuntos de un cheque recibido con su
+// visor y el informe de deudas, general y de una contraparte.
 import { seedCommitments } from "../seed.mjs";
 import { attachFiles } from "../lib.mjs";
 import { chequePhoto, demoPdf } from "../demoFiles.mjs";
@@ -146,7 +145,15 @@ export async function run({ page, base, login, shot }) {
   // El informe de deudas.
   await page.getByRole("button", { name: "📄 Informe de deudas" }).click();
   const report = modal(page, "Informe de deudas");
-  await report.getByText("Banco del Estado").first().waitFor({ timeout: 60000 });
+  await report.locator("td", { hasText: "Banco del Estado" }).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
   await shot(page, "07-informe", report, { pad: 0 });
+
+  // El informe de una contraparte.
+  const party = report.locator("select").filter({ has: page.locator("option", { hasText: "Todas (informe general)" }) });
+  await party.selectOption(await party.locator("option", { hasText: "Mario Fuentes" }).first().getAttribute("value"));
+  await report.getByText("Informe de deudas: Mario Fuentes").waitFor();
+  await report.getByRole("heading", { name: /^Pagos y abonos · / }).waitFor();
+  await page.waitForTimeout(800);
+  await shot(page, "11-informe-contraparte", report, { pad: 0, marks: [party] });
 }

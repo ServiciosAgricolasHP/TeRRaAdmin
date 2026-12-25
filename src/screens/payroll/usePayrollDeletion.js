@@ -5,6 +5,7 @@ import { deleteSnapshot } from "../../services/payrollSnapshots";
 import { deleteAttachmentFiles } from "../../services/attachments";
 import { errorText } from "../../utils/errorText";
 import { payrollWorkdayIdsOf } from "../../utils/payroll";
+import { attempt } from "../../utils/attempt";
 
 // Eliminar una nómina pendiente: suelta sus jornadas, devuelve sus anticipos y
 // bonos y borra su JSON y sus adjuntos antes de borrar el documento. Una nómina publicada en
@@ -44,7 +45,7 @@ export function usePayrollDeletion({ load, setProgress, toast, isPublished }) {
     const hasAttachments = (deleting.attachments || []).length > 0;
     setConfirmDelete(null);
     showProgress({ step: "Iniciando eliminación...", detail: "", percent: 2 });
-    try {
+    const { error: err } = await attempt(async () => {
       // Soltar las jornadas, restaurar los anticipos y borrar el snapshot y
       // los adjuntos corren en paralelo; el doc de la nómina se borra después,
       // para no dejar referencias ni archivos colgando.
@@ -97,7 +98,8 @@ export function usePayrollDeletion({ load, setProgress, toast, isPublished }) {
 
       showProgress({ step: "Eliminando nómina...", detail: "", percent: 95 });
       await payrollsService.remove(id);
-    } catch (err) {
+    });
+    if (err) {
       console.error("Error al eliminar nómina:", err);
       toast.error(`Error al eliminar la nómina: ${errorText(err)}`);
       showProgress(null);
