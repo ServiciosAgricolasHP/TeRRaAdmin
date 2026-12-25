@@ -399,37 +399,49 @@
     1168,
     668
   ],
-  "help/nomina/04-historial.webp": [
+  "help/nomina/04-revision.webp": [
+    896,
+    636
+  ],
+  "help/nomina/05-historial.webp": [
     1150,
     89
   ],
-  "help/nomina/05-mas-acciones.webp": [
+  "help/nomina/06-mas-acciones.webp": [
     248,
     235
   ],
-  "help/nomina/06-detalle.webp": [
-    1152,
-    810
+  "help/nomina/07-detalle.webp": [
+    1280,
+    852
   ],
-  "help/nomina/07-descargar.webp": [
+  "help/nomina/08-por-grupo.webp": [
+    1250,
+    339
+  ],
+  "help/nomina/09-descargar.webp": [
     248,
-    247
+    412
   ],
-  "help/nomina/08-imprimir.webp": [
+  "help/nomina/10-imprimir.webp": [
     249,
     122
   ],
-  "help/nomina/09-marcar-pagada.webp": [
+  "help/nomina/11-comprobante.webp": [
+    1000,
+    448
+  ],
+  "help/nomina/12-marcar-pagada.webp": [
     448,
     352
   ],
-  "help/nomina/10-cerrar-ciclos.webp": [
+  "help/nomina/13-cerrar-ciclos.webp": [
     672,
     298
   ],
-  "help/nomina/11-adjuntos.webp": [
+  "help/nomina/14-adjuntos.webp": [
     672,
-    468
+    508
   ],
   "help/pagar-transportes/01-pago-por-faena.webp": [
     1200,

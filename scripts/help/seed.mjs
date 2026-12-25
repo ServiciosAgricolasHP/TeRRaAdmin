@@ -179,10 +179,11 @@ export async function seedLaborTypes() {
 }
 
 // Para las guías de Nómina: dos personas del Grupo Sur cobran en efectivo, así
-// la nómina tiene transferencias y efectivo.
-export async function seedCashWorkers() {
+// la nómina tiene transferencias y efectivo, y también las de `alsoCash`.
+export async function seedCashWorkers(alsoCash = []) {
   const db = getFirestore("hpdatabase");
-  for (const w of DEMO_WORKERS.filter((x) => ["Diego Muñoz Vera", "Felipe Torres Lagos"].includes(x.name))) {
+  const names = ["Diego Muñoz Vera", "Felipe Torres Lagos", ...alsoCash];
+  for (const w of DEMO_WORKERS.filter((x) => names.includes(x.name))) {
     await db.collection("worker").doc(w.id).update({ bankDetails: [w.rut, "", 0, "EFE"] });
   }
 }
