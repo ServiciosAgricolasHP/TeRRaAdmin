@@ -612,28 +612,44 @@
     324
   ],
   "help/trabajadores/02-nuevo.webp": [
-    672,
+    896,
     810
   ],
   "help/trabajadores/03-forma-de-pago.webp": [
-    642,
-    344
+    866,
+    356
   ],
-  "help/trabajadores/04-datos-personales.webp": [
-    642,
-    375
+  "help/trabajadores/04-lidera-el-grupo.webp": [
+    866,
+    183
   ],
-  "help/trabajadores/05-resumen.webp": [
+  "help/trabajadores/05-cuenta-del-lider.webp": [
+    866,
+    356
+  ],
+  "help/trabajadores/06-cuenta-compartida.webp": [
+    448,
+    332
+  ],
+  "help/trabajadores/07-datos-personales.webp": [
+    866,
+    466
+  ],
+  "help/trabajadores/08-compartir.webp": [
+    448,
+    394
+  ],
+  "help/trabajadores/09-resumen.webp": [
     896,
     564
   ],
-  "help/trabajadores/06-telefono.webp": [
-    412,
-    900
-  ],
-  "help/trabajadores/07-unir-fichas.webp": [
+  "help/trabajadores/10-unir-fichas.webp": [
     672,
     692
+  ],
+  "help/trabajadores/11-telefono.webp": [
+    412,
+    900
   ],
   "help/transportes/01-transportistas.webp": [
     1168,

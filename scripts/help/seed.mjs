@@ -353,6 +353,15 @@ export async function seedWorkerDetails() {
   await db.collection("worker").doc(elena.id).update({ bankDetails: [other, "13456781", 3, "012"] });
 }
 
+// Para la guía de Trabajadores: Ana lidera GRUPO NORTE y Carla cobra en su
+// cuenta.
+export async function seedLeaderAccount() {
+  const db = getFirestore("hpdatabase");
+  const [ana, , carla] = DEMO_WORKERS;
+  await db.collection("worker").doc(ana.id).update({ leadsGroup: "GRUPO NORTE" });
+  await db.collection("worker").doc(carla.id).update({ bankDetails: [ana.rut, String(ana.num), 3, "012"], paymentName: ana.name });
+}
+
 // Para la guía de contratos: dos empleadores y dos mandantes, Ana y Bruno con
 // contrato, Carla y Diego a honorarios (Carla con la dirección que pide la
 // boleta), un día de Ana, Carla y Diego en otra faena (Viña Los Robles), y el
