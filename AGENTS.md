@@ -478,7 +478,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Retención de IVA | `withholding` | |
 | Pendiente de cobro | `receivable` | |
 | Otro impuesto | `otherTax` | |
-| Contraparte (RUT y razón social) | `counterparty` | en una faena, dentro de `faenas` (`counterparties`) y `subfaenas` (`counterpartyRut`) |
+| Contraparte (RUT y razón social) | `counterparty` | en una faena, dentro de `faenas` (`counterparties`), `subfaenas` (`counterpartyRut`) y `cycleSummaries` (`cobrar.counterpartyRut`, la que cobra el ciclo) |
 | Centro de costo | `costCenter` | `costCenters` |
 | Gasto informal | `informalExpense` | `informalExpenses` |
 | Factura informal (un cobro a un cliente sin documento del SII, sin IVA) | `informalInvoice` | `informalInvoices` |
