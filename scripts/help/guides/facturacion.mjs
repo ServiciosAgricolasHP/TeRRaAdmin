@@ -1,11 +1,12 @@
 // Capturas de la guía "Facturación" (src/screens/help/guides/facturacion.md):
-// las empresas, importar un mes de ventas, la lista, una nota de crédito que
-// anula una factura, un abono, los pendientes de las dos empresas, un centro
-// de costo y el resumen del año.
+// las empresas, importar un mes de ventas y volver a importarlo con un
+// documento menos, la lista, una nota de crédito que anula una factura, un
+// abono, los pendientes de las dos empresas, las facturas informales, un
+// centro de costo y el resumen del año.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DEMO_COMPANY, rut, seedBilling, seedBillingPending } from "../seed.mjs";
+import { DEMO_COMPANY, rut, seedBilling, seedBillingPending, seedInformalInvoices, seedLaborTypes } from "../seed.mjs";
 
 const modal = (page, title) =>
   page.getByRole("heading", { name: title }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
@@ -17,8 +18,8 @@ const close = async (dialog) => {
 };
 
 // Un registro de ventas de julio, como lo baja el SII, con el RUT de la
-// empresa en el nombre.
-function salesCsv() {
+// empresa en el nombre. `count` deja solo los primeros.
+function salesCsv(count = 3) {
   const rows = [
     "Nro;Tipo Doc;Tipo Venta;Rut cliente;Razon Social;Folio;Fecha Docto;Monto Exento;Monto Neto;Monto IVA;Monto Total",
     `1;33;Del Giro;${rut(96123450)};Frutícola Cerro Verde S.A.;1150;10/07/2026;0;1800000;342000;2142000`,
@@ -26,13 +27,15 @@ function salesCsv() {
     `3;33;Del Giro;${rut(78345672)};Agrícola San Pedro Ltda.;1152;25/07/2026;0;650000;123500;773500`,
   ];
   const file = path.join(os.tmpdir(), `RCV_VENTA_${DEMO_COMPANY.rut}_202607.csv`);
-  fs.writeFileSync(file, `${rows.join("\n")}\n`, "utf8");
+  fs.writeFileSync(file, `${rows.slice(0, count + 1).join("\n")}\n`, "utf8");
   return file;
 }
 
 export async function run({ page, base, login, shot }) {
   await seedBilling();
   await seedBillingPending();
+  await seedLaborTypes();
+  await seedInformalInvoices();
   await login();
   await page.goto(`${base}/facturacion`);
   await page.getByText("Frutícola Cerro Verde S.A.").first().waitFor({ timeout: 120000 });
@@ -56,6 +59,16 @@ export async function run({ page, base, login, shot }) {
   await confirm.click();
   await preview.waitFor({ state: "detached", timeout: 60000 });
   await page.getByText(/archivo procesado/).first().waitFor({ state: "hidden", timeout: 30000 }).catch(() => {});
+
+  // Julio otra vez, sin la factura 1152: la vista previa dice que se elimina.
+  await page.getByRole("button", { name: "📥 Importar CSV del SII" }).click();
+  await modal(page, "Importar CSV del SII").locator("input[type=file]").setInputFiles(salesCsv(2));
+  const again = modal(page, /^Importar 1 archivo/);
+  const orphans = again.getByText(/^Se eliminan 1 documento/);
+  await orphans.waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, "02-se-eliminan", again, { pad: 0, marks: [orphans.locator("xpath=..")] });
+  await close(again);
 
   // Las facturas de octubre.
   await page.waitForTimeout(1000);
@@ -98,6 +111,13 @@ export async function run({ page, base, login, shot }) {
     marks: [page.locator("tbody select").first(), page.getByRole("button", { name: "✓ Septiembre pagado" })],
   });
   await page.locator("button", { hasText: /^Todos$/ }).first().click();
+
+  // Las facturas informales, al final de Pendientes.
+  const informal = page.getByRole("heading", { name: /🧾 Informales por cobrar/ }).locator("xpath=ancestor::section[1]");
+  await informal.getByText("Cobro Ciclo 1").first().waitFor();
+  await informal.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await page.waitForTimeout(300);
+  await shot(page, "07-informales", informal, { pad: 8, marks: [informal.getByRole("button", { name: /^ℹ/ }).first()] });
   await page.getByRole("button", { name: /📤 Facturas/ }).click();
 
   // Los documentos y el gasto informal de Mantención.

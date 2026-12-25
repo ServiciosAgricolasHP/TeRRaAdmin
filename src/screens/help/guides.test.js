@@ -49,6 +49,8 @@ describe("preguntas típicas", () => {
     ["la persona viene con otro nombre en la cosecha", "grilla-del-ciclo#importar-la-cosecha-de-la-empresa"],
     ["factura informal del ciclo", "resumen-del-ciclo#cobrar-con-una-factura-informal"],
     ["imprimir las fotos de asistencia del ciclo", "resumen-del-ciclo#las-fotos-y-documentos-del-ciclo"],
+    ["cobrar sin factura", "facturacion#cobrar-una-factura-informal"],
+    ["volver a importar un mes", "facturacion#importar-el-registro-del-sii"],
     ["subir la hoja de asistencia del día", "grilla-del-ciclo#guardar-la-hoja-de-asistencia-de-un-dia"],
     ["la foto de la hoja salió chueca", "grilla-del-ciclo#limpiar-la-foto-de-una-hoja"],
     ["me sale nombre parecido al agregar", "grilla-del-ciclo#agregar-a-una-persona-a-la-labor"],
