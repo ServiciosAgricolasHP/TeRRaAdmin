@@ -67,6 +67,7 @@ import { useDetailChecks } from "./payrollDetailModal/useDetailChecks";
 import { PayrollChecksModal } from "./PayrollChecksModal";
 import { ChecksButton } from "./CheckFlag";
 import { LeaderGroupsView } from "./payrollDetailModal/LeaderGroupsView";
+import { MethodGroupsView } from "./payrollDetailModal/MethodGroupsView";
 import { readStored, writeStored } from "../../utils/browserStorage";
 
 const NO_LABORS = [];
@@ -843,76 +844,44 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
           ) : (
             <>
               {filteredBankGroups.length > 0 && (
-                <section>
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">🏦 Banco agrupado por líder ({filteredBank.length}{filteredBank.length !== bank.length ? `/${bank.length}` : ""})</h3>
-                    <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
-                      {fmtCurrency(filteredBank.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {filteredBankGroups.map((g) => {
-                      const sectionKey = `bank_${g.leader}`;
-                      const collapsed = isCollapsed(sectionKey);
-                      return (
-                        <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
-                            <button
-                              type="button"
-                              onClick={() => toggleSection(sectionKey)}
-                              className="flex min-h-8 flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)] md:min-h-0"
-                            >
-                              <span>{collapsed ? "▸" : "▾"}</span>
-                              <span className="font-medium">{g.leader}</span>
-                              <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
-                            </button>
-                            <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
-                            {groupPrintButton(g, `bank:${g.leader}`, "Imprimir el detalle de pago solo para este grupo de transferencias")}
-                            {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
-                          </div>
-                          {!collapsed && workerRows(g.items, "bank")}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                <MethodGroupsView
+                  title="🏦 Banco agrupado por líder"
+                  sectionPrefix="bank"
+                  cols="bank"
+                  groups={filteredBankGroups}
+                  count={filteredBank.length}
+                  allCount={bank.length}
+                  isCollapsed={isCollapsed}
+                  toggleSection={toggleSection}
+                  workerRows={workerRows}
+                  groupActions={(g) => (
+                    <>
+                      {groupPrintButton(g, `bank:${g.leader}`, "Imprimir el detalle de pago solo para este grupo de transferencias")}
+                      {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
+                    </>
+                  )}
+                />
               )}
 
               {filteredCashGroups.length > 0 && (
-                <section>
-                  <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">💵 Efectivo agrupado por líder ({filteredCash.length}{filteredCash.length !== cash.length ? `/${cash.length}` : ""})</h3>
-                    <span className="text-xs font-normal tabular-nums text-[var(--color-muted)]">
-                      {fmtCurrency(filteredCash.reduce((s, x) => s + (Number(x.amount) || 0), 0))}
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {filteredCashGroups.map((g) => {
-                      const sectionKey = `cash_${g.leader}`;
-                      const collapsed = isCollapsed(sectionKey);
-                      return (
-                        <div key={g.leader} className="rounded border border-[var(--color-border)]">
-                          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-sm">
-                            <button
-                              type="button"
-                              onClick={() => toggleSection(sectionKey)}
-                              className="flex min-h-8 flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)] md:min-h-0"
-                            >
-                              <span>{collapsed ? "▸" : "▾"}</span>
-                              <span className="font-medium">{g.leader}</span>
-                              <span className="text-[10px] text-[var(--color-muted)]">· {g.items.length} pers.</span>
-                            </button>
-                            <span className="font-semibold tabular-nums">{fmtCurrency(g.total)}</span>
-                            {cashPaidButton(g.items)}
-                            {groupPrintButton(g, `cash:${g.leader}`, "Imprimir el detalle de pago solo para este grupo (mismo formato que el comprobante en efectivo)")}
-                            {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
-                          </div>
-                          {!collapsed && workerRows(g.items, "cash")}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                <MethodGroupsView
+                  title="💵 Efectivo agrupado por líder"
+                  sectionPrefix="cash"
+                  cols="cash"
+                  groups={filteredCashGroups}
+                  count={filteredCash.length}
+                  allCount={cash.length}
+                  isCollapsed={isCollapsed}
+                  toggleSection={toggleSection}
+                  workerRows={workerRows}
+                  groupActions={(g) => (
+                    <>
+                      {cashPaidButton(g.items)}
+                      {groupPrintButton(g, `cash:${g.leader}`, "Imprimir el detalle de pago solo para este grupo (mismo formato que el comprobante en efectivo)")}
+                      {editMode && <RemoveGroupButton leader={g.leader} busy={editBusy} onRemove={handleRemoveGroup} />}
+                    </>
+                  )}
+                />
               )}
             </>
           )}
