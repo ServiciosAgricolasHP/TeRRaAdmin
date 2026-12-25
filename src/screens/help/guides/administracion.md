@@ -4,29 +4,38 @@ Lo que hace un administrador: las cuentas de quienes usan TeRRa, la auditoría d
 <!-- preguntas: administrador; qué hace un admin; menú admin; pantallas de admin -->
 
 ## Dar acceso a una persona
-<!-- preguntas: crear una cuenta; dar acceso a alguien; nuevo usuario; agregar un usuario; invitar a alguien a terra -->
+<!-- preguntas: crear una cuenta; dar acceso a alguien; nuevo usuario; agregar un usuario; invitar a alguien a terra; cuenta para una supervisora; cuenta sin correo -->
 
 En **👥 Usuarios**:
 
 1. Toca **+ Nueva cuenta**.
-2. Escribe su correo, elige el rol y, si quieres, un alias, el nombre que se ve en la app.
-3. Deja marcado el envío del correo para que elija su contraseña, y toca **Crear cuenta**.
+2. Escribe su correo y, si quieres, un alias, el nombre que se ve en la app.
+3. Elige el rol: **Usuario** ve todo TeRRa menos las pantallas de admin; **Terreno**, para las supervisoras de terreno, usa el escáner de la cosecha y la app de asistencia y, en TeRRa, ve solo Cosecha QR; **Admin** ve todo.
+4. Elige la contraseña y toca **Crear cuenta**:
+   - **Enviarle el correo para elegir su contraseña**, que viene marcado.
+   - **Asignarle una contraseña**, para una cuenta sin correo real, como la de una supervisora: escríbela o toca **Generar**, y entrégasela. Una cuenta admin no puede.
+   - **Ninguna por ahora**: queda con una al azar que nadie conoce, y después se elige con **Contraseña**.
 
 ![Las cuentas](help/administracion/01-usuarios.webp)
+
+![Una cuenta nueva con la contraseña asignada](help/administracion/06-nueva-cuenta.webp)
 
 Si el correo ya tenía una cuenta (de otra app de la empresa), TeRRa lo avisa y pide confirmar antes de darle acceso: quien conozca esa contraseña va a poder entrar.
 
 Sin perfil en Usuarios, una cuenta no entra: ve una pantalla que muestra su correo, para que se lo mande a un admin.
 
-## Hacer admin o suspender a alguien
-<!-- preguntas: hacer admin a alguien; quitar admin; suspender a un usuario; bloquear a un usuario; mandar el correo de contraseña a un usuario; cumpleaños de un usuario -->
+## El rol, la contraseña y la suspensión
+<!-- preguntas: hacer admin a alguien; quitar admin; cambiar el rol; suspender a un usuario; bloquear a un usuario; mandar el correo de contraseña a un usuario; asignar una contraseña; cumpleaños de un usuario -->
 
 En la tarjeta de cada cuenta:
 
-- **Hacer admin** o **Quitar admin**. Un admin ve las pantallas de este grupo y los ajustes de las otras; los datos los ven todos igual.
-- **Suspender** le corta la entrada, y **Reactivar** se la devuelve. Un admin no se suspende: primero se le quita el rol.
-- **Contraseña** le manda el correo para elegir una nueva.
+- **Rol** la cambia entre Usuario, Terreno y Admin, con lo que ve cada uno. Un admin ve las pantallas de este grupo y los ajustes de las otras; los datos los ven todos igual.
+- **Suspender** le corta la entrada, y **Reactivar** se la devuelve. Un admin no se suspende: primero se le cambia el rol.
+- **Contraseña** le manda el correo para elegir una nueva o, en una cuenta que no es admin, le asigna una: escríbela o toca **Generar**, y **Copiar** para entregarla. Al asignarla, las sesiones abiertas de la cuenta, en TeRRa y en el escáner, se cierran como mucho en una hora. TeRRa no la guarda.
+- **Cerrar sesiones**, en una cuenta que usa el escáner, cierra la sesión de sus teléfonos apenas tienen señal, después de subir lo que les queda.
 - **Cumpleaños** y **Saludos** personalizan la pantalla de carga y algunos mensajes de esa persona.
+
+![La contraseña asignada a una cuenta](help/administracion/07-contrasena.webp)
 
 Nadie cambia su propio rol ni suspende su propia cuenta, así siempre queda al menos un admin. Cada tarjeta muestra cuándo se vio a la persona por última vez y su último cambio.
 
@@ -97,5 +106,5 @@ Para sacarla, **🚫 Retirar del portal**, en el mismo encabezado: el portal dej
 <!-- preguntas: una persona no puede entrar; no llega el correo de contraseña; no se publica el portal; no llegan los avisos -->
 
 - **Alguien no puede entrar**: revisa en Usuarios que tenga su cuenta y que no esté suspendida. Si dice "Sin correo todavía", nunca ha entrado.
-- **No le llega el correo para la contraseña**: que revise la carpeta de spam, o mándalo de nuevo con **Contraseña**.
+- **No le llega el correo para la contraseña**: que revise la carpeta de spam, o mándalo de nuevo con **Contraseña**. Si el correo no es real, asígnale una.
 - **Crear una cuenta, publicar el portal o enviar la prueba de avisos no responde**: prueba el **🧪 Ping al backend** en la consola. Si falla, el problema es del servidor, no de la pantalla.
