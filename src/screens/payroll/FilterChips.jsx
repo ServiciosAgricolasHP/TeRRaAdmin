@@ -12,7 +12,7 @@ export function FilterChips({ label, options, active, onToggle }) {
             onClick={() => onToggle(o.id)}
             title={o.title}
             aria-pressed={on}
-            className={`min-h-7 rounded-full border px-2.5 py-0.5 ${
+            className={`min-h-8 rounded-full border px-2.5 py-0.5 md:min-h-7 ${
               on
                 ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-medium text-[var(--color-accent)]"
                 : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-accent)]"
@@ -37,7 +37,7 @@ export function FilterToken({ label, onRemove }) {
         type="button"
         onClick={onRemove}
         aria-label={`Quitar ${label}`}
-        className="rounded-full px-1 leading-none hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-fg)]"
+        className="flex min-h-8 min-w-8 items-center justify-center rounded-full leading-none hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-fg)] md:min-h-5 md:min-w-5"
       >
         ✕
       </button>

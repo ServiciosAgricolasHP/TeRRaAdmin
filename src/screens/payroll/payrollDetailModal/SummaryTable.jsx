@@ -1,5 +1,6 @@
 import { fmtCurrency } from "../../../utils/format";
 import { fmtDayShortEs } from "../helpers";
+import RowMenu from "../../../components/RowMenu";
 import { SummaryViewMenu } from "./SummaryViewMenu";
 
 // La tabla del resumen, con lo que se paga en cada fila (o el bruto, con los
@@ -57,32 +58,17 @@ export function SummaryTable({ payroll, table }) {
             ))}
           </div>
         )}
-        <div className="flex gap-1">
-          <button
-            onClick={handleCopySummaryImage}
-            disabled={summaryBusy === "copy" || !activeSummary}
-            title="Copiar como imagen"
-            className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-          >
-            {summaryBusy === "copy" ? "..." : "📋 Copiar"}
-          </button>
-          <button
-            onClick={handleDownloadSummaryXlsx}
-            disabled={summaryBusy === "xlsx" || !activeSummary}
-            title="Descargar como Excel"
-            className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-          >
-            {summaryBusy === "xlsx" ? "..." : "📥 Descargar"}
-          </button>
-          <button
-            onClick={handlePrintSummary}
-            disabled={!activeSummary}
-            title="Imprimir"
-            className="rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 text-[10px] hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-          >
-            🖨 Imprimir
-          </button>
-        </div>
+        {/* Un solo menú, que dice de qué son: el pie del detalle tiene otro Imprimir y otro Descargar, de la nómina entera. */}
+        <RowMenu
+          items={[
+            { icon: "📋", label: "Copiar como imagen", hint: "La tabla tal como se ve, al portapapeles.", disabled: !activeSummary, onClick: handleCopySummaryImage },
+            { icon: "📥", label: "Descargar en Excel", hint: "Solo esta tabla, con la vista elegida.", disabled: !activeSummary, onClick: handleDownloadSummaryXlsx },
+            { icon: "🖨", label: "Imprimir la tabla", hint: "Una hoja con esta tabla.", disabled: !activeSummary, onClick: handlePrintSummary },
+          ]}
+          trigger={summaryBusy ? "Preparando…" : "📤 Esta tabla ▾"}
+          triggerLabel="Acciones de la tabla del resumen"
+          triggerClassName="min-h-8 whitespace-nowrap rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-xs hover:bg-[var(--color-accent-soft)] md:min-h-7"
+        />
       </div>
 
       {summaryShowLabor && laborSummaryLoading ? (

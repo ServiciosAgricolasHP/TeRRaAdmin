@@ -50,6 +50,18 @@ export function usePayrollPrints({ allGroups, cashGroups, catalogs, cyclesApart,
   const handleCashPdf = () =>
     downloadPdf("cash", async () => downloadCashReceiptsPdf(payroll, cashGroups, cycleTitleOverrides, catalogs, await getPayrollData(), rutOf, allGroups));
 
+  // El gato con la barra mientras se arma lo que se imprime o se descarga:
+  // con una nómina grande toma su tiempo y la pantalla queda quieta. Los pasos
+  // no se pueden medir (el trabajo es una sola pasada), así que la barra late.
+  const printStep =
+    printing ? "Armando los comprobantes de efectivo..." :
+    printingDetail ? "Armando el detalle de pago..." :
+    printingGroupLeader ? "Armando el detalle del grupo..." :
+    pdfBusy === "detail" ? "Armando el PDF del detalle de pago..." :
+    pdfBusy === "cash" ? "Armando el PDF de los comprobantes..." :
+    "";
+  const printProgress = printStep ? { step: printStep, indeterminate: true } : null;
+
   return {
     handleCashPdf,
     handleDetailPdf,
@@ -60,5 +72,6 @@ export function usePayrollPrints({ allGroups, cashGroups, catalogs, cyclesApart,
     printing,
     printingDetail,
     printingGroupLeader,
+    printProgress,
   };
 }

@@ -1,12 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useReadSection } from "../hooks/useReadSection";
+import { isTopModal, pushModal } from "./modalStack";
 
 // Cierre del modal más cercano, con el aviso de cambios sin guardar, y si
 // tiene una acción en curso.
 const ModalCloseContext = createContext(null);
 
-// Modales abiertos, del primero al último. Escape cierra solo el de arriba.
-const openModals = [];
 
 // Botón que cierra el modal que lo contiene pasando por el mismo aviso que el
 // ✕, Escape y el clic afuera. Es el "Cancelar" de los formularios con `dirty`.
@@ -50,17 +49,13 @@ export default function Modal({ open, onClose, title, children, footer, size = "
     if (!open) return;
     const token = {};
     stackToken.current = token;
-    openModals.push(token);
-    return () => {
-      const i = openModals.indexOf(token);
-      if (i >= 0) openModals.splice(i, 1);
-    };
+    return pushModal(token);
   }, [open]);
 
   useEffect(() => {
     if (!open || askDiscard) return;
     const onKey = (e) => {
-      if (e.key !== "Escape" || openModals[openModals.length - 1] !== stackToken.current) return;
+      if (e.key !== "Escape" || !isTopModal(stackToken.current)) return;
       if (busy) return;
       if (dirty) setAskDiscard(true);
       else onClose?.();

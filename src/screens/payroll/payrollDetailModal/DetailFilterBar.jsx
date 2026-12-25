@@ -94,7 +94,7 @@ export function DetailFilterBar({ cycleDetails, displayCycleLabel, filters, item
             )}
           </span>
           {hasActiveFilter && (
-            <button type="button" onClick={clearFilters} className="hover:text-[var(--color-danger)]">
+            <button type="button" onClick={clearFilters} className="min-h-8 px-1 hover:text-[var(--color-danger)] md:min-h-0 md:px-0">
               Limpiar
             </button>
           )}

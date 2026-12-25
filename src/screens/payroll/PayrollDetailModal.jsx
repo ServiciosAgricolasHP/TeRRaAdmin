@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   pendingCashItemsOf,
 } from "../../services/payrollsService";
@@ -16,6 +16,7 @@ import {
 import ConfirmDialog from "../../components/ConfirmDialog";
 import WorkerSummaryModal from "../../components/WorkerSummaryModal";
 import RowMenu from "../../components/RowMenu";
+import { hasOpenModal } from "../../components/modalStack";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { currentRutResolver } from "../../utils/workerRut";
 import {
@@ -71,6 +72,14 @@ import { readStored, writeStored } from "../../utils/browserStorage";
 const NO_LABORS = [];
 const NO_IDS = new Set();
 const NO_WORKDAYS = [];
+
+// Lo que dice el gato con la barra por cada acción de la tabla del resumen
+// (las claves de `useCaptureActions`).
+const SUMMARY_STEPS = {
+  copy: "Copiando la tabla del resumen...",
+  print: "Preparando la impresión...",
+  xlsx: "Armando el Excel del resumen...",
+};
 const GROUPS_VIEW_KEY = "payrollDetailGroupsView";
 
 // El aviso antes de quitar de la nómina anticipos o bonos (`useAdvanceRemoval`).
@@ -378,6 +387,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
     printing,
     printingDetail,
     printingGroupLeader,
+    printProgress,
   } = usePayrollPrints({
     allGroups,
     cashGroups,
@@ -395,14 +405,66 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
 
   const pressedBackdrop = useRef(false);
 
+  // El gato con la barra mientras se saca la tabla del resumen: armar la
+  // imagen de una tabla grande toma su tiempo (`useCaptureActions`).
+  const summaryProgress = table.summaryBusy
+    ? { step: SUMMARY_STEPS[table.summaryBusy] || "Preparando la tabla del resumen...", indeterminate: true }
+    : null;
+
+  // Todo lo que corre en el navegador y se cortaría a medias: mientras alguna
+  // de estas acciones trabaja, el detalle no se cierra por el fondo, el ✕ o
+  // Escape, y recargar la pestaña avisa. El modal tiene overlay propio, así
+  // que lo hace acá en vez de con el `busy` de `Modal`.
+  const busy = !!(
+    recalcBusy || editBusy || payoutBusy || removalBusy || bonusBusy ||
+    pdfBusy || printing || printingDetail || printingGroupLeader || table.summaryBusy
+  );
+
+  // Escape cierra el detalle, como en `Modal`; con un modal hijo abierto lo
+  // cierra él, que escucha en su propia ventana.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape" || busy || hasOpenModal()) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  useEffect(() => {
+    if (!busy) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [busy]);
+
   // Las filas de los trabajadores de un grupo, con las columnas de su forma de
   // pago: tarjetas en el teléfono y una tabla en escritorio. Las usan las dos
   // vistas de los grupos. Las dos tablas dan el mismo ancho a la flecha y al
   // RUT, así en la tarjeta de un grupo el nombre y el monto quedan alineados.
-  const leadCols = (
+  // Cada columna lleva su ancho y solo el nombre toma lo que sobra: sin eso,
+  // en una pantalla ancha las columnas se reparten el espacio por igual y el
+  // monto queda a media pantalla del nombre.
+  const bankCols = (
     <colgroup>
       <col className="w-8" />
       <col className="w-36" />
+      <col />
+      <col className="w-52" />
+      <col className="w-36" />
+      <col className="w-16" />
+      <col className="w-32" />
+    </colgroup>
+  );
+  const cashCols = (
+    <colgroup>
+      <col className="w-8" />
+      <col className="w-36" />
+      <col />
+      <col className="w-32" />
     </colgroup>
   );
   const workerRows = (list, cols) => {
@@ -436,15 +498,15 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
     if (cols === "cash") {
       return (
         <table className="w-full text-sm">
-          {leadCols}
+          {cashCols}
           <tbody>{list.map(rowOf)}</tbody>
         </table>
       );
     }
     return (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm sm:min-w-0">
-          {leadCols}
+        <table className="w-full text-sm">
+          {bankCols}
           <thead className="bg-[var(--color-surface-2)] text-left text-[var(--color-muted)]">
             <tr>
               <th className="px-2 py-1 w-4"></th>
@@ -540,14 +602,14 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
   return (
     // El fondo cierra solo con un clic que empezó y terminó en él: los modales
     // hijos y el avance se dibujan dentro de este árbol, y sus clics suben
-    // hasta acá.
+    // hasta acá. Con una acción en curso no cierra.
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-2 py-3 sm:px-4 sm:py-6"
       onMouseDown={(e) => {
         pressedBackdrop.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
+        if (e.target === e.currentTarget && pressedBackdrop.current && !busy) onClose();
         pressedBackdrop.current = false;
       }}
     >
@@ -590,7 +652,8 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
               />
               <button
                 onClick={onClose}
-                className="flex min-h-8 min-w-8 items-center justify-center rounded text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
+                disabled={busy}
+                className="flex min-h-8 min-w-8 items-center justify-center rounded text-[var(--color-muted)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)] disabled:opacity-50"
                 aria-label="Cerrar"
               >
                 ✕
@@ -648,15 +711,18 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
             <button
               type="button"
               onClick={() => toggleSection("summary")}
-              className="flex w-full items-center justify-between gap-2 text-left"
+              className="flex min-h-8 w-full items-center justify-between gap-2 text-left md:min-h-0"
             >
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <span className="text-[var(--color-muted)]">{isCollapsed("summary") ? "▸" : "▾"}</span>
                 <span>Resumen</span>
               </span>
-              <span className="shrink-0 tabular-nums text-sm font-semibold text-[var(--color-accent)]">
-                {fmtCurrency(payroll.total || 0)}
-              </span>
+              {/* Plegado, el título lleva el total; desplegado ya está en la tarjeta y al pie. */}
+              {isCollapsed("summary") && (
+                <span className="shrink-0 tabular-nums text-sm font-semibold text-[var(--color-accent)]">
+                  {fmtCurrency(payroll.total || 0)}
+                </span>
+              )}
             </button>
             {!isCollapsed("summary") && (
               <>
@@ -794,7 +860,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                             <button
                               type="button"
                               onClick={() => toggleSection(sectionKey)}
-                              className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
+                              className="flex min-h-8 flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)] md:min-h-0"
                             >
                               <span>{collapsed ? "▸" : "▾"}</span>
                               <span className="font-medium">{g.leader}</span>
@@ -830,7 +896,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
                             <button
                               type="button"
                               onClick={() => toggleSection(sectionKey)}
-                              className="flex flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)]"
+                              className="flex min-h-8 flex-1 items-center gap-2 text-left hover:text-[var(--color-accent)] md:min-h-0"
                             >
                               <span>{collapsed ? "▸" : "▾"}</span>
                               <span className="font-medium">{g.leader}</span>
@@ -1004,7 +1070,7 @@ export function PayrollDetailModal({ payroll, cycles, cycleStats = {}, faenas, s
         onCancel={() => setAdvancesToRemove(null)}
         onConfirm={confirmRemoveAdvances}
       />
-      <ProgressOverlay info={recalcProgress || editProgress || bonusProgress || payoutProgress || removalProgress} />
+      <ProgressOverlay info={recalcProgress || editProgress || bonusProgress || payoutProgress || removalProgress || printProgress || summaryProgress} />
       <ConfirmDialog
         open={!!confirmRemove}
         title={confirmRemove?.title || ""}
