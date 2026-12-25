@@ -28,9 +28,12 @@ import {
   seedEmployments,
   seedFortnight,
   seedHarvestQr,
+  seedHiring,
+  seedHiringParties,
   seedInfoAndLinks,
   seedInformalInvoices,
   seedLaborTypes,
+  seedOnboardingForms,
   seedPayrollHistory,
   seedTransports,
   seedWorkerDetails,
@@ -269,6 +272,24 @@ const FLOWS = [
     },
   },
   {
+    // Una ficha de ingreso con sus fotos y la corrección, sin aplicarla.
+    name: "Fichas de ingreso",
+    run: async (page, base) => {
+      await page.goto(`${base}/workers`);
+      await seen(page.getByRole("tab", { name: "📝 Ingresos" })).click(LOAD);
+      await seen(page.getByText("Frutícola Cerro Verde S.A.")).click(LOAD);
+      const hiring = modal(page, /^Frutícola Cerro Verde S\.A\. · /);
+      await seen(hiring.getByRole("button", { name: /^Diego Muñoz Vera/ })).click(LOAD);
+      const review = modal(page, "Diego Muñoz Vera");
+      await review.getByText("Ya tiene ficha en TeRRa").waitFor();
+      await review.locator("img").first().waitFor(LOAD);
+      await review.getByRole("button", { name: "✎ Corregir" }).click();
+      await review.getByLabel("Dirección", { exact: true }).waitFor();
+      await closeTop(page, review);
+      await closeTop(page, hiring);
+    },
+  },
+  {
     name: "Informe de deudas de una contraparte",
     run: async (page, base) => {
       await page.goto(`${base}/cheques-pagos`);
@@ -329,6 +350,7 @@ await seedDemo();
 for (const seed of [
   seedLaborTypes, seedCashWorkers, seedAdvances, seedTransports, seedFortnight, seedDayNote, seedWorkerDetails, seedEmployments,
   seedBilling, seedInformalInvoices, seedCommitments, seedHarvestQr, seedPayrollHistory, seedInfoAndLinks, seedAdmin,
+  seedHiringParties, seedHiring, seedOnboardingForms,
 ]) {
   await seed();
 }
