@@ -2,6 +2,7 @@ import { exportCyclesOf } from "../../utils/payrollCycles";
 import { downloadPayrollXlsx, downloadBankFileXlsx } from "../../utils/payroll";
 import { readSnapshot } from "../../services/payrollSnapshots";
 import { downloadSnapshotJson } from "./downloadSnapshotJson";
+import { attempt } from "../../utils/attempt";
 
 // Copia de los items con el rut vigente, para exportar. Solo para archivos que
 // se leen afuera: dentro de la app los items conservan el rut guardado, que es
@@ -15,13 +16,11 @@ export function usePayrollDownloads({ currentBankFormat, cycles, rutOf, toast })
   // El formato del archivo del banco se relee en cada descarga: sin leerlo no
   // se descarga.
   const bankFormatForDownload = async () => {
-    try {
-      return await currentBankFormat();
-    } catch (err) {
-      console.error(err);
-      toast.error("No se pudo leer el formato del archivo del banco. Revisa la conexión e intenta de nuevo.");
-      return null;
-    }
+    const { value, error: err } = await attempt(() => currentBankFormat());
+    if (!err) return value;
+    console.error(err);
+    toast.error("No se pudo leer el formato del archivo del banco. Revisa la conexión e intenta de nuevo.");
+    return null;
   };
   const onRedownload = async (p) => {
     const format = await bankFormatForDownload();
@@ -40,17 +39,17 @@ export function usePayrollDownloads({ currentBankFormat, cycles, rutOf, toast })
   // Vuelve a bajar el JSON del snapshot de una nómina. Lo lee de
   // payrollSnapshots y, si no está, del campo `snapshot` embebido en la nómina.
   const onDownloadSnapshot = async (p) => {
-    try {
-      const snap = await readSnapshot(p);
-      if (!snap) {
-        toast.warning("Esta nómina no tiene JSON guardado (se creó antes de que existiera).");
-        return;
-      }
-      downloadSnapshotJson(p.name || "Nomina", snap);
-    } catch (err) {
+    const { value: snap, error: err } = await attempt(() => readSnapshot(p));
+    if (err) {
       console.error(err);
       toast.error("No se pudo descargar el JSON.");
+      return;
     }
+    if (!snap) {
+      toast.warning("Esta nómina no tiene JSON guardado (se creó antes de que existiera).");
+      return;
+    }
+    downloadSnapshotJson(p.name || "Nomina", snap);
   };
   return { onDownloadBankFile, onDownloadSnapshot, onRedownload };
 }

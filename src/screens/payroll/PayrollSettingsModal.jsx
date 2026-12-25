@@ -3,6 +3,7 @@ import Modal, { ModalCloseButton } from "../../components/Modal";
 import { useToast } from "../../contexts/ToastContext";
 import { BANK_FORMATS, bankFormatOf } from "../../utils/bankFormats";
 import { hasChanges } from "../../utils/formChanges";
+import { attempt } from "../../utils/attempt";
 
 const btnCls = "rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm";
 const primaryCls =
@@ -20,15 +21,15 @@ export function PayrollSettingsModal({ config, isAdmin, onSave, onClose }) {
 
   const save = async () => {
     setSaving(true);
-    try {
-      await onSave({ bankFormat: format.id });
-      toast.success(`Archivo del banco: ${format.label}`);
-      onClose();
-    } catch (err) {
+    const { error: err } = await attempt(() => onSave({ bankFormat: format.id }));
+    if (err) {
       console.error(err);
       toast.error("No se pudo guardar la configuración.");
       setSaving(false);
+      return;
     }
+    toast.success(`Archivo del banco: ${format.label}`);
+    onClose();
   };
 
   return (

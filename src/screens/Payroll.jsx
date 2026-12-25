@@ -40,6 +40,7 @@ import { usePayrollChecks } from "./payroll/usePayrollChecks";
 import { usePayrollWeight } from "./payroll/usePayrollWeight";
 import ScreenLoader from "../components/ScreenLoader";
 import { useReadSection } from "../hooks/useReadSection";
+import { attempt } from "../utils/attempt";
 
 // El nombre de cada pestaña en el registro de lecturas.
 const TAB_READ_SECTIONS = { create: "Generar", history: "Historial", workers: "Pagos anteriores" };
@@ -254,7 +255,7 @@ export default function Payroll() {
     await payrollsService.update(renaming.id, { name });
     // Renombra también el snapshot (para re-descargas); si la nómina no tiene,
     // el error se ignora.
-    try { await payrollSnapshotsService.update(renaming.id, { name }); } catch { /* snapshot inexistente */ }
+    await attempt(() => payrollSnapshotsService.update(renaming.id, { name }));
     setRenaming(null);
     await load();
     toast.success("Nómina renombrada");
@@ -461,13 +462,9 @@ export default function Payroll() {
           publishedPayrollIds={publishedIds}
           onChanged={async () => {
             // Relee la nómina para refrescar el modal y después recarga la lista.
-            try {
-              const fresh = await payrollsService.getById(detailPayroll.id);
-              if (fresh) setDetailPayroll(fresh);
-              else setDetailPayroll(null);
-            } catch (err) {
-              console.warn("No se pudo refrescar nómina:", err);
-            }
+            const { value: fresh, error: err } = await attempt(() => payrollsService.getById(detailPayroll.id));
+            if (err) console.warn("No se pudo refrescar nómina:", err);
+            else setDetailPayroll(fresh || null);
             await load();
           }}
         />
