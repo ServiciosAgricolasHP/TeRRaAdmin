@@ -379,6 +379,10 @@
     448,
     266
   ],
+  "help/grilla-del-ciclo/06-crear-trabajador.webp": [
+    672,
+    518
+  ],
   "help/grilla-del-ciclo/07-agregar-dia.webp": [
     509,
     54
@@ -387,9 +391,17 @@
     519,
     42
   ],
+  "help/grilla-del-ciclo/08-limpiar-esquinas.webp": [
+    672,
+    708
+  ],
+  "help/grilla-del-ciclo/08-limpiar-lista.webp": [
+    672,
+    732
+  ],
   "help/grilla-del-ciclo/08-nota-del-dia.webp": [
     672,
-    292
+    614
   ],
   "help/grilla-del-ciclo/09-mensual.webp": [
     1160,
@@ -397,7 +409,7 @@
   ],
   "help/grilla-del-ciclo/10-por-grupo.webp": [
     1168,
-    374
+    316
   ],
   "help/grilla-del-ciclo/11-telefono.webp": [
     412,

@@ -65,14 +65,18 @@ Los atajos están siempre a mano: pasa el mouse sobre **⌨ Atajos**, arriba a l
 **Ctrl+Z** deshace la última edición. Un pegado o un borrado de varias celdas se deshace entero de una vez. Lo que cambiaste en otra labor se deshace desde esa labor.
 
 ## Agregar a una persona a la labor
-<!-- preguntas: cómo agrego un trabajador al ciclo; sumar una persona a la grilla; falta alguien en la grilla; la persona no aparece; trabajador sin rut; trabajador nuevo -->
+<!-- preguntas: cómo agrego un trabajador al ciclo; sumar una persona a la grilla; falta alguien en la grilla; la persona no aparece; trabajador sin rut; trabajador nuevo; aviso de nombre parecido -->
 
 1. Toca **+ Trabajador**.
 2. Escribe al menos 3 letras del nombre, el apellido o el RUT, y toca a la persona.
 
 ![Buscar a la persona para agregarla](help/grilla-del-ciclo/06-agregar-persona.webp)
 
-- **Si no existe**, toca **+ Crear nuevo trabajador** para darla de alta ahí mismo.
+- **Si no existe**, toca **+ Crear nuevo trabajador** para darla de alta ahí mismo. La ficha parte con lo que buscaste: el RUT, si escribiste números, o el nombre.
+- **⚠ Nombre parecido** aparece bajo un resultado, o bajo el nombre de una ficha nueva, cuando ya hay otra ficha con un nombre parecido. Revisa el RUT antes de elegir: los días que anotes en la ficha equivocada quedan a nombre de otra persona.
+
+![Una ficha nueva con el aviso de nombre parecido](help/grilla-del-ciclo/06-crear-trabajador.webp)
+
 - **Si todavía no tienes su RUT**, toca **+ Crear trabajador temporal**: queda en la grilla con una **T** y con **Asignar RUT** para completarla cuando llegue el dato, sin perder sus días.
 
 ## Agregar un día al ciclo
@@ -89,9 +93,39 @@ Para quitar un día, toca la **✕** de su fecha, sobre la grilla. Solo se puede
 ## Anotar algo de un día
 <!-- preguntas: cómo anoto que llovió; nota del día; observación de un día; comentario en una fecha -->
 
-Toca la fecha en el encabezado de la grilla (la que tiene **📝**) y escribe la nota. La nota es de la labor en que estás, y se lee al pasar el mouse sobre la fecha; el 📝 se marca en color cuando el día tiene una. Se puede anotar en los días que ya tienen algo anotado en esa labor.
+Toca la fecha en el encabezado de la grilla (la que tiene **📝**), escribe la nota y toca **Guardar**. La nota es de la labor en que estás: las otras labores del mismo día no la ven. Se lee al pasar el mouse sobre la fecha, y el 📝 se marca en color cuando el día tiene una. **◀** y **▶**, junto al título, pasan al día anterior o al siguiente que tenga algo en esa labor.
 
-![Una nota del día](help/grilla-del-ciclo/08-nota-del-dia.webp)
+![Una nota del día, con la hoja de asistencia](help/grilla-del-ciclo/08-nota-del-dia.webp)
+
+Dejar el texto vacío y guardar borra la nota. Con el ciclo cerrado, la nota y sus archivos se ven, pero no se cambian.
+
+## Guardar la hoja de asistencia de un día
+<!-- preguntas: subir la hoja de asistencia; adjuntar la planilla del día; foto de la asistencia; adjuntar una foto a un día; dónde guardo la hoja firmada; ver las fotos de un día -->
+
+En la anotación del día, abajo, se suben fotos y PDF: la hoja de asistencia u otro respaldo de ese día.
+
+1. Toca la fecha en el encabezado de la grilla.
+2. Toca **📎 Elegir archivos**, arrastra los archivos al recuadro o pega una imagen con **Ctrl+V**. En el teléfono, **📷 Sacar foto** abre la cámara.
+3. Con **✨ Limpiar las fotos** marcado, cada foto pasa antes por el escáner (ver "Limpiar la foto de una hoja").
+
+Cada archivo se guarda apenas se sube, sin esperar a **Guardar**, y es de la labor en que estás. La fecha muestra **📎** cuando el día tiene archivos, y el resumen del ciclo los junta todos (ver [Las fotos y documentos del ciclo](/ayuda/resumen-del-ciclo#las-fotos-y-documentos-del-ciclo)). El visor, los archivos que se aceptan y la **✕** para quitar uno funcionan igual que en [Cheques y pagos](/ayuda/cheques-y-pagos#adjuntar-la-foto-de-un-cheque-un-comprobante-o-una-factura).
+
+## Limpiar la foto de una hoja
+<!-- preguntas: limpiar la foto; escanear la hoja; la foto salió chueca; enderezar la foto; dejar la hoja en blanco; la foto tiene sombra; foto torcida de la asistencia; subir la foto sin limpiar -->
+
+**✨ Limpiar las fotos** deja la foto de una hoja como si se hubiera escaneado: recortada, derecha y con el papel en blanco. En la anotación del día viene marcado; al subir archivos en Cheques y pagos, Nómina o Transportes, se marca a mano. La foto se limpia en el navegador, sin enviarla a otro lado. Cada foto pasa por dos pasos, una a la vez:
+
+1. **Las esquinas.** TeRRa busca la hoja y marca sus cuatro esquinas. Si no calzan, arrástralas hasta las esquinas de la hoja; **⤢ Toda la foto** las lleva a los bordes de la foto. Toca **Siguiente ▶**.
+
+![Las esquinas de la hoja](help/grilla-del-ciclo/08-limpiar-esquinas.webp)
+
+2. **La hoja lista.** Elige el filtro: **✨ Limpia** (el fondo blanco parejo, aunque la foto tenga sombras), **Blanco y negro** o **Sin filtro**. **📐 Enderezar las líneas** deja derechas las filas y las columnas de una tabla, aunque la foto se haya sacado en ángulo o la hoja esté curvada. Toca **Usar esta**.
+
+![La hoja limpia, lista para subir](help/grilla-del-ciclo/08-limpiar-lista.webp)
+
+- **Mantener original** sube la foto como venía, en cualquiera de los dos pasos, y **◀ Esquinas** vuelve al primero.
+- La **✕** no sube esa foto y sigue con la siguiente.
+- Los PDF se suben sin pasar por el escáner.
 
 ## Sueldo mensual: solo asistencia
 <!-- preguntas: sueldo mensual; cómo marco la asistencia; trabajador mensual; no le pago por día; para qué sirve la M; contratado con sueldo -->
@@ -117,7 +151,7 @@ Sus días entran a la nómina en $0: quedan pagados con ella y, si tiene un bono
 ## En el teléfono
 <!-- preguntas: cómo anoto desde el celular; la grilla en el teléfono; usar la grilla en el teléfono -->
 
-En el teléfono, la grilla pasa a ser una lista de personas con su total del ciclo, con un buscador arriba. Toca a una para abrir su ficha del ciclo, con una tarjeta por día; cada campo se guarda al salir de él. **🗂 Ver grilla completa** muestra la grilla de escritorio, y **📋 Ver por trabajador** vuelve a la lista.
+En el teléfono, la grilla pasa a ser una lista de personas con su total del ciclo, con un buscador arriba. Toca a una para abrir su ficha del ciclo, con una tarjeta por día; cada campo se guarda al salir de él. **🗂 Ver grilla completa** muestra la grilla de escritorio, y **📋 Ver por trabajador** vuelve a la lista. **📝 Anotación de un día…** abre la nota y los archivos de un día, con 📝 o 📎 en los que ya tienen algo.
 
 ![La lista de personas en el teléfono](help/grilla-del-ciclo/11-telefono.webp)
 
