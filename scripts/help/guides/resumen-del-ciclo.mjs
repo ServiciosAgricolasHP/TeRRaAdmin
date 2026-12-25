@@ -1,8 +1,9 @@
 // Capturas de la guía "El resumen del ciclo"
 // (src/screens/help/guides/resumen-del-ciclo.md): el botón, el resumen para
-// pagar, las tarifas para cobrar, un día agregado a mano, el total con IVA y
-// el aviso para bloquear antes de copiar.
-import { DEMO_CYCLE, seedDayNote } from "../seed.mjs";
+// pagar, las tarifas para cobrar, un día agregado a mano, el total con IVA,
+// el aviso para bloquear antes de copiar, la factura informal del cobro y las
+// hojas de asistencia del ciclo (`seedCycleFiles`).
+import { DEMO_CYCLE, seedCompany, seedCycleFiles, seedDayNote } from "../seed.mjs";
 
 // El modal abierto con ese título.
 const modal = (page, title) =>
@@ -10,6 +11,8 @@ const modal = (page, title) =>
 
 export async function run({ page, base, login, shot }) {
   await seedDayNote();
+  await seedCycleFiles();
+  await seedCompany();
   await login();
   await page.goto(`${base}/cycles/${DEMO_CYCLE}`);
   await page.getByText("Ana Pérez Soto").first().waitFor({ timeout: 120000 });
@@ -33,7 +36,7 @@ export async function run({ page, base, login, shot }) {
   // El panel de tarifas se abre solo al editar.
   const ratesToggle = summary.getByRole("button", { name: /Editar tarifas cobro/ });
   const editor = summary.getByText("Tarifas para cobrar (compartidas con el equipo)").locator("xpath=..");
-  const rate = editor.locator("tbody input[type=number]").first();
+  const rate = editor.locator("tbody input[inputmode]").first();
   await rate.fill("35000");
   await page.waitForTimeout(800);
   await shot(page, "03-tarifas", [charge.locator("xpath=../.."), editor], { pad: 6, marks: [editing, rate] });
@@ -45,8 +48,8 @@ export async function run({ page, base, login, shot }) {
   const table = addRow.locator("xpath=ancestor::table[1]");
   const extra = table.locator("tr", { has: page.locator("input[type=date]") }).last();
   await extra.locator("input[type=date]").fill("2026-10-10");
-  await extra.locator("input[type=text]").fill("Riego nocturno");
-  await extra.locator("input[type=number]").first().fill("6");
+  await extra.locator("input[type=text]:not([inputmode])").fill("Riego nocturno");
+  await extra.locator("input[inputmode]").first().fill("6");
   await page.waitForTimeout(800);
   await shot(page, "04-ajustar", table, { pad: 8, marks: [addRow] });
 
@@ -66,4 +69,22 @@ export async function run({ page, base, login, shot }) {
   await ask.waitFor();
   await shot(page, "06-bloquear", ask, { pad: 0 });
   await ask.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await ask.waitFor({ state: "detached" });
+
+  // La factura informal del cobro, con la empresa por elegir.
+  await summary.getByRole("button", { name: "🧾 Factura informal" }).click();
+  const invoice = modal(page, "🧾 Nueva factura informal");
+  await invoice.waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  await shot(page, "07-factura-informal", invoice, { pad: 0, marks: [invoice.locator("select").first()] });
+  await page.keyboard.press("Escape");
+  await invoice.waitFor({ state: "detached" });
+
+  // Las hojas de asistencia del ciclo.
+  await summary.getByRole("button", { name: /^📎 Adjuntos \(/ }).click();
+  const files = modal(page, /^📎 Adjuntos — /);
+  await files.getByRole("button", { name: /^Ver / }).first().waitFor({ timeout: 60000 });
+  await page.waitForFunction((el) => [...el.querySelectorAll("img")].every((img) => img.complete && img.naturalWidth > 0), await files.elementHandle(), { timeout: 60000 });
+  await shot(page, "08-adjuntos", files, { pad: 0, marks: [files.getByRole("button", { name: /🖨 Imprimir las fotos/ })] });
+  await page.keyboard.press("Escape");
 }

@@ -339,6 +339,40 @@ export async function seedDayNote() {
   });
 }
 
+// Para la factura informal del resumen del ciclo: la empresa que cobra.
+export async function seedCompany() {
+  const { id, ...company } = DEMO_COMPANY;
+  await getFirestore("hpdatabase").collection("companies").doc(id).set({ ...company, enabled: true });
+}
+
+// Para la guía del resumen del ciclo: la hoja de asistencia de los dos
+// primeros días de la labor Principal, ya limpia, en Storage y en el ciclo.
+export async function seedCycleFiles() {
+  if (!process.env.FIREBASE_STORAGE_EMULATOR_HOST) throw new Error("Las fotos de demo se suben solo al emulador de Storage (falta FIREBASE_STORAGE_EMULATOR_HOST).");
+  const { attendanceSheetPhoto } = await import("./demoFiles.mjs");
+  const db = getFirestore("hpdatabase");
+  const bucket = getStorage().bucket(`${DEMO_PROJECT}.appspot.com`);
+  const people = DEMO_WORKERS.filter((w) => !w.notInCycle && !w.monthly);
+  const attachments = [];
+  for (const [i, date] of DEMO_DAYS.slice(0, 2).entries()) {
+    const day = date.split("-").reverse().join("-");
+    const file = await attendanceSheetPhoto(`asistencia-${day}.jpg`, {
+      title: "Hoja de asistencia",
+      subtitle: `Fundo Los Aromos · Cuartel Norte · ${day}`,
+      rows: people.map((w, r) => [w.name, r === i + 1 ? "08:15" : "08:00", "15:00"]),
+      flat: true,
+    });
+    const id = `demoFile${i + 1}`;
+    const path = `cycles/${DEMO_CYCLE}/${id}-${file.name}`;
+    await bucket.file(path).save(file.buffer, { contentType: file.mimeType, resumable: false });
+    attachments.push({
+      id, name: file.name, path, contentType: file.mimeType, size: file.buffer.length,
+      uploadedAt: `${date}T18:30:00.000Z`, uploadedBy: "demo", uploadedByName: "Patricia Soto", laborId: "L1", date,
+    });
+  }
+  await db.collection("cycles").doc(DEMO_CYCLE).update({ attachments });
+}
+
 // Para la guía de Trabajadores: los datos personales de Ana, Bruno cobra en la
 // cuenta de otra persona con su nombre anotado y Elena en la de otra sin él.
 export async function seedWorkerDetails() {
