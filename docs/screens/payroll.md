@@ -281,6 +281,16 @@ Una nómina pendiente puede **pagarle** a una persona un anticipo que ya existe 
 - **En el teléfono la tabla abre plegada**, con "La tabla del resumen · Así sale el Excel" para desplegarla: no entra a lo ancho y las tarjetas de totales, que quedan a la vista, dicen lo mismo. El buscador del resumen va con ella, porque es lo que filtra.
 - La vista elegida vale también para el 📥 Excel, la impresión de la tabla y los resúmenes del Detalle de pago impreso (`net` en `subfaenaSummaryOf`, `computeLaborSummary` y `printPaymentDetails`). En bruto, el título lo dice ("por subfaena (bruto)").
 
+## Detalle de pago de una persona
+
+Cada fila de trabajador se despliega (▸/▾) y muestra lo que esa nómina le paga, con el formato del módulo Trabajadores (`WorkerPaidDetailTables`, `components/`, porque también lo usa "Pagos anteriores"). Arriba, el bruto, los anticipos, los bonos y el neto; abajo, las jornadas.
+
+- **Dos vistas:** **Cronológico**, la que abre, es una sola tabla por fecha con los anticipos y bonos intercalados en la suya (los que no la tienen van al final); **Por ciclo** es una tabla por ciclo, con subtotal, y un bloque final de ajustes.
+- **El contexto (faena · subfaena · ciclo) se escribe solo cuando cambia** respecto de la jornada anterior: con un ciclo queda una vez y con varios, cada vez que la fecha salta de uno a otro. Un anticipo o un bono intercalado no corta la racha. Así cada fila mide una línea, que es lo que la hace legible en el teléfono.
+- **El contexto tampoco se repite dentro de sí mismo:** la etiqueta de un ciclo ya trae la faena y la subfaena de prefijo ("Faena/Subfaena/Ciclo 1"), así que con el detalle del ciclo a mano se escribe solo su nombre corto (`summaryCycleName`, el mismo de la tabla del resumen). Un ciclo que la nómina ya no tiene conserva su etiqueta entera, que es su único contexto.
+- **📋 Texto** y **📋 Imagen** copian lo que se ve, con el mismo contexto y las mismas filas.
+- El cálculo (los montos por ciclo, las jornadas por ciclo y por labor y fecha, y las filas cronológicas) vive en `utils/workerPaidDetail.js`, con tests.
+
 ## Historial de la nómina
 
 **🕘 Historial**, en el menú ⋯ del encabezado del detalle, abre `PayrollHistoryModal`: cada cambio guardado de la nómina, del más nuevo al más viejo, con cuándo, quién (`userName` del registro o, en los anteriores, el nombre que dejó en la nómina o su correo) y qué hizo, en palabras.
