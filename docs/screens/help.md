@@ -22,6 +22,7 @@ Cuando un cambio de interfaz en una de estas pantallas está aprobado, en su fun
 | `anticipos-y-bonos` | Anticipos / Bonos (`/advances`) y cómo los aplica Nómina | `seedCashWorkers`, `seedAdvances` |
 | `trabajadores` | Trabajadores (`/workers`): la lista, la ficha, la forma de pago, la cuenta del líder, compartir la ficha, los datos personales, el resumen y unir fichas | `seedCashWorkers`, `seedWorkerDetails`, `seedDuplicateWorker`, `seedLeaderAccount` |
 | `contratos` | Las pestañas Contratos (con los empleadores y los mandantes), Honorarios e Imposiciones de Trabajadores, el historial de la ficha y la vista "Por contrato" de la grilla | `seedEmployments` |
+| `fichas-de-ingreso` | La pestaña Ingresos de Trabajadores: la contratación, sus links, revisar, corregir y aplicar las fichas de ingreso, la hoja Datos y cerrar o eliminar | `seedHiringParties`, `seedOnboardingForms` |
 | `transportes` | Transportes (`/transports`): transportistas, vueltas (también las del ciclo), vueltas sin precio y el resumen del transportista | `seedLaborTypes`, `seedTransports` |
 | `pagar-transportes` | Transportes: pago por faena, resúmenes, abonos, quincenas, liquidar un resumen y los balances | `seedLaborTypes`, `seedTransports` |
 | `facturacion` | Facturación (`/facturacion`): las empresas, importar el RCV, los estados de pago y los abonos, los pendientes, las retenciones, los centros de costo y el resumen del año | `seedBilling` |

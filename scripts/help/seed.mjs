@@ -8,6 +8,7 @@ const require = createRequire(new URL("../../functions/package.json", import.met
 const { initializeApp, getApps } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { getStorage } = require("firebase-admin/storage");
 
 export const DEMO_PROJECT = "demo-terra-test";
 export const DEMO_USER = { email: "demo@terra.test", password: "demo1234", alias: "Demo" };
@@ -414,6 +415,89 @@ export async function seedEmployments() {
       cycleId: "C3", laborId: "L1", workerRut: w.rut, workerId: w.id, date: "2026-10-08", payrollId: null, amount: 35000, qty: 1,
     });
   }
+}
+
+// Para la guía de fichas de ingreso: los empleadores y los mandantes, con la
+// dirección y la comuna que pide el contrato.
+export async function seedHiringParties() {
+  const db = getFirestore("hpdatabase");
+  for (const e of DEMO_EMPLOYERS) {
+    await db.collection("employers").doc(e.id).set({ name: e.name, rut: e.rut, enabled: true, createdAt: new Date("2026-08-01") });
+  }
+  const addresses = { M1: ["Camino Los Olivos 1500", "Rengo"], M2: ["Avenida del Valle 820", "San Fernando"] };
+  for (const m of DEMO_PRINCIPALS) {
+    const [address, commune] = addresses[m.id];
+    await db.collection("principals").doc(m.id).set({ name: m.name, rut: m.rut, address, commune, enabled: true, createdAt: new Date("2026-08-01") });
+  }
+}
+
+// Una contratación de Agrícola Los Aromos para Frutícola Cerro Verde, con el
+// link de una supervisora, como las crea la pantalla.
+export async function seedHiring() {
+  const db = getFirestore("hpdatabase");
+  const at = new Date("2026-10-09T08:00:00-03:00");
+  await db.collection("hirings").doc("H1").set({
+    employerId: "E1", principalId: "M1", signDate: "2026-10-12", startDate: "2026-10-13", endDate: "2027-01-31",
+    jobTitle: "Cosechero de cerezas", workType: "Cosecha de temporada", expectedCount: 20, status: "open", notes: "",
+    createdAt: at, updatedAt: at,
+  });
+  await db.collection("onboardingLinks").doc("demoLinkToken").set({
+    hiringId: "H1", supervisorName: "Patricia Soto", maxUses: 22, usedCount: 0, expiresOn: "2026-10-20", revoked: false, createdAt: at, updatedAt: at,
+  });
+}
+
+// Las fichas de ingreso que llegan por el primer link: una persona nueva, un
+// menor de edad y Diego Muñoz, que ya tiene ficha, con otra dirección y su
+// teléfono. Las fotos del carnet son una tarjeta gris que dice de qué lado es.
+export const DEMO_ONBOARDING = [
+  {
+    rut: rut(22456783), name: "Marcela Fuentes Rojas", sex: "female", nationality: "Chilena", birthDate: "1994-06-21", maritalStatus: "married",
+    address: "Las Acacias 77", commune: "Rengo", email: "marcela.fuentes@correo.test", phone: "+56 9 5555 0101",
+    pensionFund: "Habitat", healthInsurance: "Fonasa", bankDetails: [rut(22456783), "22456783", 3, "012"], paymentName: "",
+  },
+  {
+    rut: rut(23567894), name: "Tomás Vergara Lillo", sex: "male", nationality: "Chilena", birthDate: "2009-11-02", maritalStatus: "single",
+    address: "Pasaje El Roble 12", commune: "Malloa", email: "", phone: "+56 9 5555 0102",
+    pensionFund: "", healthInsurance: "Fonasa", bankDetails: [rut(23567894), "23567894", 3, "012"], paymentName: "",
+  },
+  {
+    rut: DEMO_WORKERS[3].rut, name: "Diego Muñoz Vera", sex: "male", nationality: "Chilena", birthDate: "1988-02-14", maritalStatus: "single",
+    address: "Los Maitenes 340", commune: "Requínoa", email: "", phone: "+56 9 5555 0103",
+    pensionFund: "Modelo", healthInsurance: "Fonasa", bankDetails: [DEMO_WORKERS[3].rut, "18567894", 3, "012"], paymentName: "",
+  },
+];
+
+function idCardSvg(name, side) {
+  const xml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" font-family="Arial, Helvetica, sans-serif">
+    <rect width="640" height="400" fill="#d1d5db"/>
+    <rect x="30" y="30" width="580" height="340" rx="24" fill="#f3f4f6" stroke="#9ca3af" stroke-width="3"/>
+    <text x="320" y="150" font-size="34" text-anchor="middle" fill="#374151" font-weight="bold">Carnet de demo</text>
+    <text x="320" y="210" font-size="30" text-anchor="middle" fill="#4b5563">${side}</text>
+    <text x="320" y="280" font-size="26" text-anchor="middle" fill="#6b7280">${xml(name)}</text>
+  </svg>`;
+}
+
+export async function seedOnboardingForms() {
+  if (!process.env.FIREBASE_STORAGE_EMULATOR_HOST) throw new Error("Las fotos de demo se suben solo al emulador de Storage (falta FIREBASE_STORAGE_EMULATOR_HOST).");
+  const sharp = (await import("sharp")).default;
+  const db = getFirestore("hpdatabase");
+  const bucket = getStorage().bucket(`${DEMO_PROJECT}.appspot.com`);
+  const [link] = (await db.collection("onboardingLinks").get()).docs;
+  const { hiringId } = link.data();
+  for (const [i, person] of DEMO_ONBOARDING.entries()) {
+    const ref = db.collection("onboardingForms").doc();
+    const at = Timestamp.fromDate(new Date(`2026-10-09T${String(8 + i).padStart(2, "0")}:20:00-03:00`));
+    const idPhotos = {};
+    for (const [side, label] of [["front", "Frente"], ["back", "Reverso"]]) {
+      const path = `onboardingForms/${ref.id}/${side}`;
+      const jpeg = await sharp(Buffer.from(idCardSvg(person.name, label))).jpeg({ quality: 85 }).toBuffer();
+      await bucket.file(path).save(jpeg, { contentType: "image/jpeg", resumable: false });
+      idPhotos[side] = path;
+    }
+    await ref.set({ ...person, linkId: link.id, hiringId, idPhotos, consentAt: at, editKeyHash: "demo", status: "pending", submittedAt: at, updatedAt: at });
+  }
+  await link.ref.update({ usedCount: DEMO_ONBOARDING.length, updatedAt: FieldValue.serverTimestamp() });
 }
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, "/")}`) {

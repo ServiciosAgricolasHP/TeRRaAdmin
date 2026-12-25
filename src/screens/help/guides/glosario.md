@@ -136,6 +136,15 @@ Ver [Cosecha QR](/ayuda/cosecha-qr).
 
 Ver [Contratos, honorarios e imposiciones](/ayuda/contratos).
 
+## Contratación y ficha de ingreso
+<!-- preguntas: qué es una contratación; qué es una ficha de ingreso; qué es el link de la ficha de ingreso; diferencia entre ficha de ingreso y ficha del trabajador -->
+
+- **Contratación**: un grupo que entra a trabajar con una de nuestras empresas para una contraparte, con las fechas, la labor y cuántas personas se esperan.
+- **Link de la ficha de ingreso**: la dirección que se le entrega a un supervisor para que su grupo llene sus fichas desde el teléfono, con sus cupos y hasta cuándo sirve.
+- **Ficha de ingreso**: lo que escribió una persona desde el link, con las fotos de su carnet. No cambia nada hasta que la oficina la revisa y la aplica a la ficha del trabajador.
+
+Ver [Fichas de ingreso](/ayuda/fichas-de-ingreso).
+
 ## Factura, IVA y centro de costo
 <!-- preguntas: qué es el rcv; qué es una nota de crédito; qué es una retención de iva; qué es un centro de costo; qué es un gasto informal; qué es pendiente de cobro; qué es una empresa en facturación -->
 

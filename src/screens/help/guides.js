@@ -8,6 +8,7 @@ import payrollFixes from "./guides/corregir-nomina.md?raw";
 import advances from "./guides/anticipos-y-bonos.md?raw";
 import workers from "./guides/trabajadores.md?raw";
 import employments from "./guides/contratos.md?raw";
+import onboarding from "./guides/fichas-de-ingreso.md?raw";
 import cycleSummary from "./guides/resumen-del-ciclo.md?raw";
 import transports from "./guides/transportes.md?raw";
 import transportPayments from "./guides/pagar-transportes.md?raw";
@@ -33,6 +34,7 @@ export const GUIDES = [
   { id: "anticipos-y-bonos", icon: "🪙", source: advances },
   { id: "trabajadores", icon: "👷", source: workers },
   { id: "contratos", icon: "📄", source: employments },
+  { id: "fichas-de-ingreso", icon: "📝", source: onboarding },
   { id: "transportes", icon: "🚐", source: transports },
   { id: "pagar-transportes", icon: "💸", source: transportPayments },
   { id: "facturacion", icon: "🧾", source: billing },
