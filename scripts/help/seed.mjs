@@ -253,6 +253,7 @@ export const DEMO_CARRIERS = [
   {
     id: "K1", alias: "Ríos", name: "Transportes Ríos Ltda.", type: "contracted", defaultRate: 25000,
     vehicles: [{ alias: "Bus 1", plate: "KXTR12", capacity: "40" }, { alias: "Bus 2", plate: "LBPT34", capacity: "40" }],
+    bank: { holderRut: "76987650-3", holderName: "Transportes Ríos Ltda.", bankCode: "037", accountType: 0, accountNumber: "61234509", email: "pagos@transportesrios.cl" },
   },
   { id: "K2", alias: "Furgón Norte", name: "Furgones del Norte", type: "contracted", defaultRate: 18000, vehicles: [{ alias: "Van", plate: "JJKL56", capacity: "12" }] },
   { id: "K3", alias: "Camioneta del Fundo", name: "Vehículos del fundo", type: "own", defaultRate: 0, vehicles: [{ alias: "Hilux" }] },

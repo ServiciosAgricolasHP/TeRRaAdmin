@@ -263,6 +263,23 @@ const FLOWS = [
     },
   },
   {
+    name: "Nómina de transporte",
+    run: async (page, base) => {
+      await page.goto(`${base}/transports`);
+      await seen(page.getByText("Transportes Ríos Ltda.")).waitFor(LOAD);
+      await page.getByRole("button", { name: "Nóminas", exact: true }).click();
+      await seen(page.getByRole("button", { name: "+ Nueva nómina" })).click(LOAD);
+      const draft = modal(page, "Nueva nómina de transporte");
+      // Con "Todo lo pendiente" propone pagarle su deuda entera a cada
+      // transportista, con su forma de pago.
+      await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor(LOAD);
+      // La fila se despliega para ver de qué resúmenes sale esa deuda.
+      await draft.getByRole("button", { name: /▸ Ríos/ }).click();
+      await seen(draft.getByRole("button", { name: /▾ Ríos/ })).waitFor();
+      await closeTop(page, draft);
+    },
+  },
+  {
     name: "Adjuntos de Cheques y pagos",
     run: async (page, base) => {
       await page.goto(`${base}/cheques-pagos`);
