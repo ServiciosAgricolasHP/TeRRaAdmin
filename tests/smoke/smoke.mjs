@@ -281,10 +281,17 @@ const FLOWS = [
       await draft.getByRole("button", { name: "🏦 Transferencia" }).first().click();
       await seen(draft.getByText(/No tiene cuenta para transferirle/)).waitFor();
       await draft.getByRole("button", { name: "Guardar nómina" }).and(page.locator("[disabled]")).waitFor();
-      // Con la forma de pago cambiada, cerrar avisa que hay cambios sin guardar.
+      // Cerrar con la forma de pago cambiada avisa que hay cambios sin guardar.
       await page.keyboard.press("Escape");
-      await seen(page.getByRole("button", { name: "Descartar cambios" })).click();
+      await seen(page.getByRole("button", { name: "Seguir editando" })).click();
+      // De vuelta en cheque, la revisión se apaga y la nómina se guarda.
+      await draft.getByRole("button", { name: "🧾 Cheque" }).first().click();
+      await draft.getByRole("textbox", { name: "Nombre" }).fill("Nómina de prueba");
+      await seen(draft.getByRole("button", { name: "Guardar nómina" })).click();
       await draft.waitFor({ state: "detached" });
+      // Guardada, la nómina aparece con su botón para bajar la hoja del banco.
+      await seen(page.getByText("Nómina de Prueba").first()).waitFor(LOAD);
+      await seen(page.getByRole("button", { name: "🏦" }).first()).waitFor();
     },
   },
   {

@@ -10,6 +10,7 @@ import { dmyOf } from "../../utils/dates";
 import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
 import { CarrierPayrollCreateModal } from "./CarrierPayrollCreateModal";
+import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFile";
 
 // ============================================================
 // PESTAÑA NÓMINAS
@@ -37,6 +38,7 @@ export function CarrierPayrollsTab() {
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -64,6 +66,13 @@ export function CarrierPayrollsTab() {
   // Lo que todavía se le debe a los transportistas, para que la pestaña diga si
   // hay algo que pagar antes de abrir la nómina.
   const openCount = useMemo(() => payments.filter((p) => p.status !== "paid").length, [payments]);
+
+  const downloadBankFile = async (payroll) => {
+    setDownloading(payroll.id);
+    const { error: err } = await attempt(() => downloadCarrierBankFile(payroll));
+    setDownloading("");
+    if (err) toast.error(errorText(err));
+  };
 
   const remove = async () => {
     if (!toDelete) return;
@@ -129,6 +138,15 @@ export function CarrierPayrollsTab() {
                   </div>
                   <div className="font-semibold tabular-nums">{fmtCurrency(p.total)}</div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => downloadBankFile(p)}
+                  disabled={downloading === p.id}
+                  title="Bajar la hoja del banco"
+                  className="min-h-8 min-w-8 text-[var(--color-muted)] hover:text-[var(--color-accent)] disabled:opacity-50"
+                >
+                  {downloading === p.id ? "…" : "🏦"}
+                </button>
                 {!isPaid && (
                   <button
                     type="button"
