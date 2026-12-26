@@ -1,0 +1,229 @@
+import { useState } from "react";
+import Modal, { ModalCloseButton } from "../../components/Modal";
+import { CarrierPayrollRows } from "./carrierPayrolls/CarrierPayrollRows";
+import { useCarrierPayrollDraft } from "./carrierPayrolls/useCarrierPayrollDraft";
+import { compareFortnightPeriod } from "./fortnights";
+import { attempt } from "../../utils/attempt";
+import { dmyOf } from "../../utils/dates";
+import { errorText } from "../../utils/errorText";
+import { fmtCurrency } from "../../utils/format";
+import { hasChanges } from "../../utils/formChanges";
+
+// Generar una nómina de transporte: se elige de dónde salen los transportistas
+// (una quincena, un rango de fechas o todo lo pendiente) y la vista previa
+// propone pagarle a cada uno toda su deuda, con el desglose de los resúmenes
+// que la forman.
+
+const NONE = [];
+const SOURCES = [
+  { kind: "fortnights", label: "Por quincena" },
+  { kind: "range", label: "Por fechas" },
+  { kind: "all", label: "Todo lo pendiente" },
+];
+
+export function CarrierPayrollCreateModal({ carriers = NONE, payments = NONE, fortnights = NONE, onClose, onCreate }) {
+  const draft = useCarrierPayrollDraft({ payments, carriers });
+  const { source, setSource, rows, totals, period, overpaid } = draft;
+  const [name, setName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // Las quincenas que todavía tienen algo pendiente, de la más nueva a la más
+  // vieja: son las que se pueden pagar.
+  const openFortnights = fortnights.filter((f) => f.status !== "paid").sort(compareFortnightPeriod);
+
+  // Lo editado sobre las filas también es trabajo sin guardar, no solo lo que
+  // se escribió arriba.
+  const dirty = !busy && (draft.touched || hasChanges({ name: "", notes: "" }, { name, notes }));
+  const canSave = !busy && rows.length > 0 && totals.total > 0 && overpaid.length === 0 && name.trim().length > 0;
+
+  const toggleFortnight = (id) =>
+    setSource((prev) => {
+      const ids = new Set(prev.fortnightIds);
+      if (ids.has(id)) ids.delete(id);
+      else ids.add(id);
+      return { ...prev, kind: "fortnights", fortnightIds: [...ids] };
+    });
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    const { error: err } = await attempt(() =>
+      onCreate({
+        name,
+        notes,
+        periodFrom: period.periodFrom,
+        periodTo: period.periodTo,
+        fortnightIds: source.kind === "fortnights" ? source.fortnightIds : [],
+        rows,
+      }),
+    );
+    setBusy(false);
+    if (err) setError(errorText(err));
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Nueva nómina de transporte"
+      size="2xl"
+      dirty={dirty}
+      busy={busy}
+      section="Nueva nómina de transporte"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm">
+            <span className="text-[var(--color-muted)]">
+              {totals.carrierCount} transportista{totals.carrierCount === 1 ? "" : "s"} ·{" "}
+            </span>
+            <span className="font-semibold tabular-nums">{fmtCurrency(totals.total)}</span>
+            {totals.chequeTotal > 0 && (
+              <span className="text-[var(--color-muted)]">
+                {" "}
+                (🏦 {fmtCurrency(totals.bankTotal)} · 🧾 {fmtCurrency(totals.chequeTotal)})
+              </span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <ModalCloseButton className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
+              Cancelar
+            </ModalCloseButton>
+            <button
+              type="button"
+              onClick={save}
+              disabled={!canSave}
+              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] disabled:opacity-50"
+            >
+              {busy ? "Guardando…" : "Guardar nómina"}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {SOURCES.map((s) => (
+            <button
+              key={s.kind}
+              type="button"
+              onClick={() => setSource({ kind: s.kind, fortnightIds: [], from: "", to: "" })}
+              className={`min-h-8 rounded-md border px-3 py-1.5 text-sm ${
+                source.kind === s.kind
+                  ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-medium text-[var(--color-accent)]"
+                  : "border-[var(--color-border)] text-[var(--color-muted)]"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {source.kind === "fortnights" && (
+          <div className="flex flex-wrap gap-1">
+            {openFortnights.length === 0 ? (
+              <span className="text-sm text-[var(--color-muted)]">No hay quincenas con algo pendiente.</span>
+            ) : (
+              openFortnights.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => toggleFortnight(f.id)}
+                  className={`min-h-8 rounded-full border px-3 py-1 text-xs ${
+                    source.fortnightIds.includes(f.id)
+                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                      : "border-[var(--color-border)] text-[var(--color-muted)]"
+                  }`}
+                >
+                  {f.name}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
+        {source.kind === "range" && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label className="flex items-center gap-1">
+              Desde
+              <input
+                type="date"
+                value={source.from}
+                onChange={(e) => setSource((prev) => ({ ...prev, from: e.target.value }))}
+                className="min-h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              hasta
+              <input
+                type="date"
+                value={source.to}
+                onChange={(e) => setSource((prev) => ({ ...prev, to: e.target.value }))}
+                className="min-h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1"
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="grid gap-2 md:grid-cols-[2fr_1fr]">
+          <label className="text-sm">
+            <span className="text-[var(--color-muted)]">Nombre</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nómina de transporte 16-31 de diciembre"
+              className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5"
+            />
+          </label>
+          <div className="text-sm">
+            <span className="text-[var(--color-muted)]">Período que cubre</span>
+            <div className="mt-1 py-1.5 text-sm tabular-nums">
+              {period.periodFrom || period.periodTo
+                ? `${dmyOf(period.periodFrom) || "?"} → ${dmyOf(period.periodTo) || "?"}`
+                : "—"}
+            </div>
+          </div>
+        </div>
+
+        <CarrierPayrollRows
+          rows={rows}
+          onAmount={draft.setAmount}
+          onMethod={draft.setMethod}
+          onRemove={draft.removeRow}
+        />
+
+        {draft.removedCount > 0 && (
+          <button
+            type="button"
+            onClick={draft.restoreAll}
+            className="min-h-8 text-xs text-[var(--color-accent)] hover:underline"
+          >
+            ↩ Volver a traer {draft.removedCount} transportista{draft.removedCount === 1 ? "" : "s"}
+          </button>
+        )}
+
+        <label className="block text-sm">
+          <span className="text-[var(--color-muted)]">Notas</span>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5"
+          />
+        </label>
+
+        {overpaid.length > 0 && (
+          <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
+            {overpaid.map((r) => r.alias).join(", ")}: el monto pasa lo que se debe. La nómina no puede pagar de más.
+          </div>
+        )}
+        {error && (
+          <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
+            {error}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

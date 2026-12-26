@@ -100,6 +100,21 @@ export function draftRowsOf({ payments = NONE, carriers = NONE, source = {} } = 
     .sort((a, b) => a.alias.localeCompare(b.alias));
 }
 
+// El período que cubre la nómina: del comienzo más antiguo al fin más nuevo de
+// los resúmenes que paga. Es referencial, como el de las quincenas.
+export function periodOfRows(rows = NONE) {
+  const days = [];
+  for (const row of rows) {
+    for (const s of row.summaries || NONE) {
+      if (s.periodFrom) days.push(s.periodFrom);
+      if (s.periodTo) days.push(s.periodTo);
+    }
+  }
+  if (days.length === 0) return { periodFrom: null, periodTo: null };
+  days.sort();
+  return { periodFrom: days[0], periodTo: days[days.length - 1] };
+}
+
 // El total de la nómina y lo que va por cada forma de pago, desde las filas que
 // quedaron elegidas y con los montos ya editados.
 export function rowsTotals(rows = NONE) {

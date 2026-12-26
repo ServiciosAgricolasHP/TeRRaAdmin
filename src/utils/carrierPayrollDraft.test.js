@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { draftRowsOf, openSummariesByCarrier, rowsTotals, sourceSummariesOf } from "./carrierPayrollDraft";
+import { draftRowsOf, openSummariesByCarrier, periodOfRows, rowsTotals, sourceSummariesOf } from "./carrierPayrollDraft";
 
 const pay = (id, carrierId, total, { from = "", to = "", status = "pending", abonos, fortnightId = null } = {}) => ({
   id,
@@ -129,5 +129,23 @@ describe("rowsTotals", () => {
 
   it("un monto escrito a mano se lee como número y nunca resta", () => {
     expect(rowsTotals([{ amount: "150000", method: "bank" }, { amount: -5, method: "bank" }]).total).toBe(150_000);
+  });
+});
+
+describe("periodOfRows", () => {
+  it("va del comienzo más antiguo al fin más nuevo de los resúmenes que paga", () => {
+    const rows = [
+      { summaries: [{ periodFrom: "2026-11-01", periodTo: "2026-11-15" }] },
+      { summaries: [{ periodFrom: "2026-10-20", periodTo: "2026-12-02" }] },
+    ];
+    expect(periodOfRows(rows)).toEqual({ periodFrom: "2026-10-20", periodTo: "2026-12-02" });
+  });
+
+  it("sin fechas queda sin período", () => {
+    expect(periodOfRows([{ summaries: [{ periodFrom: null, periodTo: null }] }])).toEqual({
+      periodFrom: null,
+      periodTo: null,
+    });
+    expect(periodOfRows()).toEqual({ periodFrom: null, periodTo: null });
   });
 });

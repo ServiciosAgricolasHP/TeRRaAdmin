@@ -86,12 +86,15 @@ function normalizeItem(item) {
   };
 }
 
-// Revisa una fila antes de guardarla. El monto en cero no se paga, y una fila
-// de transferencia sin cuenta no puede entrar al archivo del banco: quien no
-// tiene datos bancarios se paga con cheque.
+// Revisa una fila antes de guardarla. El monto en cero no se paga y nunca pasa
+// de lo que se debe, y una fila de transferencia sin cuenta no puede entrar al
+// archivo del banco: quien no tiene datos bancarios se paga con cheque.
 function assertItem(item) {
   if (!item.carrierId) throw new Error("Falta el transportista de una fila");
   if (item.amount <= 0) throw new Error(`El monto de ${item.carrierName || "una fila"} tiene que ser mayor a 0`);
+  if (item.amount > item.pending) {
+    throw new Error(`${item.carrierName || "Un transportista"}: no se puede pagar más de lo que se debe`);
+  }
   if (item.method === "bank" && !(item.bank.accountNumber && item.bank.bankCode && item.bank.holderRut)) {
     throw new Error(`${item.carrierName || "Un transportista"} no tiene datos bancarios: págale con cheque o complétalos en su ficha`);
   }

@@ -452,7 +452,7 @@ Un pago a varios transportistas: lo que se transfiere o se paga con cheque, y so
 - `carrierId` (ref→`carriers`), `carrierName`: el nombre al generar
 - `method`: `"bank"` (transferencia, entra al archivo del banco) o `"cheque"` (no entra y se marca pagada por su cuenta, como el efectivo de una nómina de trabajadores)
 - `bank`: solo en `method: "bank"`. `{ holderRut, holderName, bankCode, accountType, accountNumber, email }`, copia de `carriers.bank` al generar, porque el archivo del banco se arma con eso y la ficha puede cambiar después
-- `cheque`: solo en `method: "cheque"`. `{ bankCode, chequeNumber, dueDate }`, solo registro: la nómina no escribe nada en `commitments`
+- `cheque`: solo en `method: "cheque"`. `{ bankCode, chequeNumber, dueDate }`, que se anotan al marcar la fila pagada, que es cuando se escribe el cheque. Son solo registro: la nómina no escribe nada en `commitments`
 - `pending`: lo que el transportista debía al generar (`carrierDebtOf`, `utils/carrierPayment.js`)
 - `amount`: lo que se le paga, mayor a 0 y nunca más que `pending`
 - `paidAt`, `paidBy`: cuándo se pagó esa fila. Las de transferencia se sellan juntas al salir las transferencias; las de cheque, una a una
