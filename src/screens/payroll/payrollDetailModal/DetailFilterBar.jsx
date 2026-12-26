@@ -41,8 +41,12 @@ function SegmentedGroup({ label, options, value, onChange, className = "" }) {
 // Los filtros de los trabajadores, sobre las listas de banco y efectivo: la
 // búsqueda por RUT, nombre o líder, el medio de pago y, en un panel, Grupo y
 // Ciclo; lo que esté activo se ve igual, como etiquetas que se quitan con ✕.
-// Al lado, cómo se agrupan las listas (`groupsView`). Queda pegada arriba
-// mientras se recorren las listas.
+// Al lado, cómo se agrupan las listas (`groupsView`).
+//
+// Queda pegada al ras del encabezado del detalle mientras se recorren las
+// listas: su `top` sube lo que el cuerpo tiene de relleno (12 px, y 16 px
+// desde `sm`), porque el navegador la detiene donde empieza el contenido y por
+// ese relleno se vería pasar la lista.
 //
 // En el teléfono la barra es una sola fila —la búsqueda y "Filtros"— y el
 // medio de pago y la agrupación van dentro del panel: con todo a la vista, la
@@ -51,7 +55,7 @@ export function DetailFilterBar({ cycleDetails, displayCycleLabel, filters, item
   const isMobile = useIsMobile();
   const { activeCycleFilter, activeLeaderFilter, allLeaders, clearFilters, filteredItems, hasActiveFilter, moreFilterCount, paymentMethod, search, setCycleFilter, setLeaderFilter, setPaymentMethod, setSearch, setShowFilters, showFilters, toggleSetItem } = filters;
   return (
-    <div className="sticky top-0 z-10 -mx-3 border-y border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 sm:-mx-5 sm:px-5 sm:py-2.5">
+    <div className="sticky -top-3 z-10 -mx-3 border-y border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 sm:-top-4 sm:-mx-5 sm:px-5 sm:py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[8rem] flex-1 sm:min-w-[220px]">
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--color-muted)]">🔍</span>
