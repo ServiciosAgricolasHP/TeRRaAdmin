@@ -1,0 +1,113 @@
+// La vista previa de una nómina de transporte: a quién propone pagarle el
+// origen elegido (una quincena, un rango de fechas o todo lo pendiente) y, por
+// cada transportista, su deuda con el desglose de los resúmenes que la forman.
+//
+// El origen elige a quién se le paga; cuánto se le paga lo decide su deuda
+// entera, que puede venir de resúmenes más antiguos que los del origen. Así la
+// plata, que se reparte del resumen más antiguo al más nuevo
+// (`carrierPayment.js`), nunca aterriza en un resumen que la fila no nombra.
+
+import { carrierDebtOf, openSummariesOf } from "./carrierPayment";
+import { paymentSplit } from "./transportPayments";
+
+const NONE = [];
+
+// Los resúmenes abiertos de cada transportista, del más antiguo al más nuevo.
+export function openSummariesByCarrier(payments = NONE) {
+  const byCarrier = new Map();
+  for (const p of payments) {
+    if (!p?.carrierId) continue;
+    if (!byCarrier.has(p.carrierId)) byCarrier.set(p.carrierId, []);
+    byCarrier.get(p.carrierId).push(p);
+  }
+  for (const [id, list] of byCarrier) byCarrier.set(id, openSummariesOf(list));
+  return byCarrier;
+}
+
+// Si el período de un resumen toca el rango. Uno sin período entra siempre:
+// no se puede dejar fuera por una fecha que no tiene.
+function touchesRange(p, from, to) {
+  const start = p.periodFrom || p.periodTo || "";
+  const end = p.periodTo || p.periodFrom || "";
+  if (!start || !end) return true;
+  if (from && end < from) return false;
+  if (to && start > to) return false;
+  return true;
+}
+
+// Los resúmenes abiertos que el origen pone sobre la mesa.
+export function sourceSummariesOf(payments = NONE, source = {}) {
+  const open = payments.filter((p) => p?.status !== "paid");
+  if (source.kind === "fortnights") {
+    const ids = new Set(source.fortnightIds || NONE);
+    return open.filter((p) => p.payrollId && ids.has(p.payrollId));
+  }
+  if (source.kind === "range") {
+    return open.filter((p) => touchesRange(p, source.from || "", source.to || ""));
+  }
+  return open;
+}
+
+// La fila que propone la nómina para un transportista: cuánto debe, con qué
+// resúmenes se forma esa deuda y cómo se le paga.
+//
+// La forma de pago nace en transferencia y, sin datos bancarios, en cheque: así
+// nadie queda fuera de la nómina por no tener cuenta. Cada resumen del
+// desglose dice si venía del origen (`inSource`) y si sus abonos ya lo cubren
+// (`settled`), que es un resumen al que la nómina no le paga nada: lo que le
+// falta es la marca de pagado, que se pone desde el resumen.
+export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
+  const open = openSummariesOf(summaries);
+  const debt = carrierDebtOf(open);
+  return {
+    carrierId: carrier.id,
+    alias: carrier.alias || carrier.name || "",
+    carrierName: carrier.name || carrier.alias || "",
+    method: carrier.bank?.accountNumber ? "bank" : "cheque",
+    bank: carrier.bank || null,
+    debt,
+    amount: debt,
+    summaries: open.map((p) => {
+      const { pending, paid, total } = paymentSplit(p);
+      return {
+        id: p.id,
+        periodFrom: p.periodFrom || null,
+        periodTo: p.periodTo || null,
+        fortnightId: p.payrollId || null,
+        total,
+        paid,
+        pending,
+        settled: pending === 0,
+        inSource: sourceIds.has(p.id),
+      };
+    }),
+  };
+}
+
+// Las filas que propone el origen, por alias del transportista.
+//
+// Queda fuera quien no debe nada: son los resúmenes en $0 de los transportistas
+// propios, que se registran para tener la vuelta anotada y no se cobran.
+export function draftRowsOf({ payments = NONE, carriers = NONE, source = {} } = {}) {
+  const fromSource = sourceSummariesOf(payments, source);
+  const sourceIds = new Set(fromSource.map((p) => p.id));
+  const carrierIds = new Set(fromSource.map((p) => p.carrierId));
+  const byCarrier = openSummariesByCarrier(payments);
+  return carriers
+    .filter((c) => carrierIds.has(c.id))
+    .map((c) => draftRowOf(c, byCarrier.get(c.id) || NONE, sourceIds))
+    .filter((row) => row.debt > 0)
+    .sort((a, b) => a.alias.localeCompare(b.alias));
+}
+
+// El total de la nómina y lo que va por cada forma de pago, desde las filas que
+// quedaron elegidas y con los montos ya editados.
+export function rowsTotals(rows = NONE) {
+  const sum = (list) => list.reduce((s, r) => s + Math.max(0, Math.round(Number(r.amount) || 0)), 0);
+  return {
+    total: sum(rows),
+    bankTotal: sum(rows.filter((r) => r.method === "bank")),
+    chequeTotal: sum(rows.filter((r) => r.method === "cheque")),
+    carrierCount: rows.length,
+  };
+}
