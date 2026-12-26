@@ -8,7 +8,7 @@ import { fmtCurrency } from "../../utils/format";
 import { PaymentDetailModal } from "./PaymentDetailModal";
 import { PrintableFortnightTable } from "./PrintableFortnightTable";
 import { PrintableSummary } from "./PrintableSummary";
-import { paymentSplit } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 
 // El detalle de una quincena: sus resúmenes, con lo pagado y lo pendiente, y
 // sus acciones. `highlightCarrierId` destaca los resúmenes de un transportista

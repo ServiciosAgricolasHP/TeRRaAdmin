@@ -1,7 +1,7 @@
 import { forwardRef } from "react";
 import { fmtCurrency } from "../../utils/format";
 import { cellH, cell } from "./printStyles";
-import { paymentSplit } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 
 export const PrintableFortnightTable = forwardRef(function PrintableFortnightTable(
   { fortnight, items, carriersById },

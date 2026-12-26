@@ -3,7 +3,8 @@ import { useCaptureActions } from "../../hooks/useCaptureActions";
 import { fmtCurrency } from "../../utils/format";
 import { CarrierSummaryModal } from "./CarrierSummaryModal";
 import { cellH, cell } from "./printStyles";
-import { paymentSplit, compareFortnightPeriod, compactDate } from "./fortnights";
+import { compareFortnightPeriod, compactDate } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 
 // Columnas fijas del balance de quincenas: el transportista y el total quedan
 // quietos al desplazar el pivot. Se anclan al contenedor con `overflowX` que

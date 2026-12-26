@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { fmtCurrency } from "../../utils/format";
 import { UnifiedSummaryModal } from "./UnifiedSummaryModal";
-import { paymentSplit } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 
 export function PaymentSection({ title, payments, carrierById, fortnightById, faenaById, subfaenaById, cycleById, onView, empty, dim = false, carriers = [], onChanged }) {
   // Resúmenes agrupados por transportista. Cada grupo se puede colapsar y
