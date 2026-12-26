@@ -427,6 +427,37 @@ Agrupa N `transportPayments` de **varios** transportistas para pagar en bloque. 
 
 > **Cascada de pago**: marcar la quincena pagada marca cada resumen y cada vuelta de cada resumen. Marcar un item suelto marca solo ese resumen y sus vueltas — la quincena sigue `pending` hasta que se marque explícitamente. Revertir hace la cascada inversa.
 
+### `carrierPayrolls` (nóminas de transporte)
+Un pago a varios transportistas: lo que se transfiere o se paga con cheque, y sobre qué resúmenes aterriza. La quincena agrupa lo que se debe de un período; la nómina, lo que se paga y cuándo.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` (docId) | string | autoId |
+| `name` | string | obligatorio; se guarda como título (`toTitleName`) |
+| `periodFrom`, `periodTo` | string (YYYY-MM-DD) \| null | referencial, como en las quincenas |
+| `format` | string | el formato del archivo del banco configurado al generarla (`payrollConfig/main.bankFormat`, el mismo de las nóminas de trabajadores). Es solo un registro: las descargas usan el formato configurado al descargar |
+| `items` | `CarrierPayrollItem[]` | una fila por transportista |
+| `total`, `bankTotal`, `chequeTotal` | number | **denormalizados** = Σ `items[].amount`, en total y por forma de pago. Los calcula el servicio desde las filas |
+| `carrierCount` | number | cuántas filas |
+| `fortnightIds` | ref→`transportPayrolls`[] | de qué quincenas salió; referencial, una nómina puede pagar resúmenes de varias o de ninguna |
+| `status` | `"pending"` \| `"paid"` | `paid` cuando todas sus filas están pagadas |
+| `bankPaidAt`, `bankPaidBy` | string (ISO)? / string? | salieron las transferencias y los cheques siguen sin entregarse, como en una nómina de trabajadores |
+| `paidAt`, `paidBy` | string (ISO)? / string? | |
+| `notes` | string? | (`unshout`) |
+| `attachments` | `[{ id, name, path, contentType, size, uploadedAt, uploadedBy, uploadedByName }]`? | la cartola o el comprobante, igual que en `commitments`: el archivo en Cloud Storage, en `path` (`carrierPayrolls/{id}/{attachmentId}-{name}`), y acá su ficha |
+| `createdAt`, `createdBy` | ts, string? | |
+| `updatedAt`, `updatedBy` | ts, string? | toda escritura los pone. La copia del navegador se pone al día con él (`listCarrierPayrolls`) |
+| `updatedByName` | string? | quién hizo la última escritura: su alias o, sin alias, su correo (`signerName`) |
+
+`CarrierPayrollItem` (embebido):
+- `carrierId` (ref→`carriers`), `carrierName`: el nombre al generar
+- `method`: `"bank"` (transferencia, entra al archivo del banco) o `"cheque"` (no entra y se marca pagada por su cuenta, como el efectivo de una nómina de trabajadores)
+- `bank`: solo en `method: "bank"`. `{ holderRut, holderName, bankCode, accountType, accountNumber, email }`, copia de `carriers.bank` al generar, porque el archivo del banco se arma con eso y la ficha puede cambiar después
+- `cheque`: solo en `method: "cheque"`. `{ bankCode, chequeNumber, dueDate }`, solo registro: la nómina no escribe nada en `commitments`
+- `pending`: lo que el transportista debía al generar (`carrierDebtOf`, `utils/carrierPayment.js`)
+- `amount`: lo que se le paga, mayor a 0 y nunca más que `pending`
+- `paidAt`, `paidBy`: cuándo se pagó esa fila. Las de transferencia se sellan juntas al salir las transferencias; las de cheque, una a una
+- `applications`: `[{ paymentId, amount, kind }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente). Se llena al pagar la fila y es lo que permite revertirla. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo
+
 ### `companies`
 Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el usuario elige cuál opera y se persiste en `localStorage`.
 | Campo | Tipo | Notas |
@@ -1064,6 +1095,8 @@ erDiagram
     CARRIERS ||--o{ TRANSPORT_PAYMENTS : "cobra"
     TRANSPORT_PAYMENTS ||--o{ TRANSPORTS : "agrupa (paymentId)"
     TRANSPORT_PAYROLLS ||--o{ TRANSPORT_PAYMENTS : "agrupa (payrollId)"
+    CARRIERS ||--o{ CARRIER_PAYROLLS : "cobra"
+    CARRIER_PAYROLLS ||--o{ TRANSPORT_PAYMENTS : "paga (items[].applications)"
     COMPANIES ||--o{ DTE_DOCUMENTS : "tiene (companyId)"
     COST_CENTERS ||--o{ INFORMAL_EXPENSES : "agrupa (costCenterId)"
     COMPANIES ||--o{ INFORMAL_INVOICES : "cobra (companyId)"
@@ -1169,6 +1202,14 @@ erDiagram
         string id PK
         string name
         array  paymentIds
+        number total "denormalizado"
+        string status
+    }
+    CARRIER_PAYROLLS {
+        string id PK
+        string name
+        array  items "una fila por transportista"
+        array  fortnightIds FK
         number total "denormalizado"
         string status
     }
