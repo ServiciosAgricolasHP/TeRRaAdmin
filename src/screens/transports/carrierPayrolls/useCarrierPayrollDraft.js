@@ -48,9 +48,6 @@ export function useCarrierPayrollDraft({ payments, carriers }) {
   );
 
   const totals = useMemo(() => rowsTotals(rows), [rows]);
-  // Lo que impide guardar: una fila que paga más de lo que se debe, o ninguna
-  // fila con monto.
-  const overpaid = useMemo(() => rows.filter((r) => r.over), [rows]);
   const period = useMemo(() => periodOfRows(rows), [rows]);
 
   const editRow = (carrierId, patch) =>
@@ -72,7 +69,6 @@ export function useCarrierPayrollDraft({ payments, carriers }) {
     rows,
     totals,
     period,
-    overpaid,
     // Hay trabajo sin guardar: un monto editado, una forma de pago cambiada o
     // un transportista sacado.
     touched: Object.keys(edits).length > 0 || excluded.size > 0,

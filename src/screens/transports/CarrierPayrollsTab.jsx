@@ -4,7 +4,7 @@ import ScreenLoader from "../../components/ScreenLoader";
 import { useCarriers } from "../../contexts/CarriersContext";
 import { useToast } from "../../contexts/ToastContext";
 import { createCarrierPayroll, deleteCarrierPayroll, listCarrierPayrolls } from "../../services/carrierPayrollsService";
-import { fortnightsService, paymentsService } from "../../services/transportsService";
+import { fortnightsService, paymentsService, tripsService } from "../../services/transportsService";
 import { attempt } from "../../utils/attempt";
 import { dmyOf } from "../../utils/dates";
 import { errorText } from "../../utils/errorText";
@@ -31,6 +31,8 @@ export function CarrierPayrollsTab() {
   const [payrolls, setPayrolls] = useState([]);
   const [payments, setPayments] = useState([]);
   const [fortnights, setFortnights] = useState([]);
+  // Las vueltas pendientes: de ahí sale el aviso de las que van sin precio.
+  const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState(null);
@@ -39,14 +41,16 @@ export function CarrierPayrollsTab() {
   const load = async () => {
     setLoading(true);
     const { error: err } = await attempt(async () => {
-      const [np, py, fo] = await Promise.all([
+      const [np, py, fo, tr] = await Promise.all([
         listCarrierPayrolls(),
         paymentsService.listAll(),
         fortnightsService.listAll(),
+        tripsService.listPending(),
       ]);
       setPayrolls(np);
       setPayments(py);
       setFortnights(fo);
+      setTrips(tr);
     });
     setLoading(false);
     if (err) toast.error(errorText(err));
@@ -146,6 +150,8 @@ export function CarrierPayrollsTab() {
           carriers={carriers}
           payments={payments}
           fortnights={fortnights}
+          payrolls={payrolls}
+          trips={trips}
           onClose={() => setCreating(false)}
           onCreate={async ({ name, notes, periodFrom, periodTo, fortnightIds, rows }) => {
             await createCarrierPayroll({

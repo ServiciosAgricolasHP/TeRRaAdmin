@@ -276,7 +276,15 @@ const FLOWS = [
       // La fila se despliega para ver de qué resúmenes sale esa deuda.
       await draft.getByRole("button", { name: /▸ Ríos/ }).click();
       await seen(draft.getByRole("button", { name: /▾ Ríos/ })).waitFor();
-      await closeTop(page, draft);
+      // Furgón Norte no tiene datos bancarios y va primero (por alias):
+      // pasarlo a transferencia enciende la revisión roja, que no deja guardar.
+      await draft.getByRole("button", { name: "🏦 Transferencia" }).first().click();
+      await seen(draft.getByText(/No tiene cuenta para transferirle/)).waitFor();
+      await draft.getByRole("button", { name: "Guardar nómina" }).and(page.locator("[disabled]")).waitFor();
+      // Con la forma de pago cambiada, cerrar avisa que hay cambios sin guardar.
+      await page.keyboard.press("Escape");
+      await seen(page.getByRole("button", { name: "Descartar cambios" })).click();
+      await draft.waitFor({ state: "detached" });
     },
   },
   {

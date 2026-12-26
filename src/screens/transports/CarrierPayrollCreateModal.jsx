@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "../../components/Modal";
+import { CarrierPayrollChecks } from "./carrierPayrolls/CarrierPayrollChecks";
 import { CarrierPayrollRows } from "./carrierPayrolls/CarrierPayrollRows";
 import { useCarrierPayrollDraft } from "./carrierPayrolls/useCarrierPayrollDraft";
 import { compareFortnightPeriod } from "./fortnights";
 import { attempt } from "../../utils/attempt";
+import { blockingOf, carrierPayrollChecks } from "../../utils/carrierPayrollChecks";
 import { dmyOf } from "../../utils/dates";
 import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
@@ -21,9 +23,17 @@ const SOURCES = [
   { kind: "all", label: "Todo lo pendiente" },
 ];
 
-export function CarrierPayrollCreateModal({ carriers = NONE, payments = NONE, fortnights = NONE, onClose, onCreate }) {
+export function CarrierPayrollCreateModal({
+  carriers = NONE,
+  payments = NONE,
+  fortnights = NONE,
+  payrolls = NONE,
+  trips = NONE,
+  onClose,
+  onCreate,
+}) {
   const draft = useCarrierPayrollDraft({ payments, carriers });
-  const { source, setSource, rows, totals, period, overpaid } = draft;
+  const { source, setSource, rows, totals, period } = draft;
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +46,12 @@ export function CarrierPayrollCreateModal({ carriers = NONE, payments = NONE, fo
   // Lo editado sobre las filas también es trabajo sin guardar, no solo lo que
   // se escribió arriba.
   const dirty = !busy && (draft.touched || hasChanges({ name: "", notes: "" }, { name, notes }));
-  const canSave = !busy && rows.length > 0 && totals.total > 0 && overpaid.length === 0 && name.trim().length > 0;
+  const checks = useMemo(
+    () => carrierPayrollChecks({ rows, payrolls, payments, trips }),
+    [rows, payrolls, payments, trips],
+  );
+  const blocking = blockingOf(checks);
+  const canSave = !busy && rows.length > 0 && totals.total > 0 && blocking.length === 0 && name.trim().length > 0;
 
   const toggleFortnight = (id) =>
     setSource((prev) => {
@@ -186,6 +201,8 @@ export function CarrierPayrollCreateModal({ carriers = NONE, payments = NONE, fo
           </div>
         </div>
 
+        <CarrierPayrollChecks checks={checks} />
+
         <CarrierPayrollRows
           rows={rows}
           onAmount={draft.setAmount}
@@ -213,11 +230,6 @@ export function CarrierPayrollCreateModal({ carriers = NONE, payments = NONE, fo
           />
         </label>
 
-        {overpaid.length > 0 && (
-          <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
-            {overpaid.map((r) => r.alias).join(", ")}: el monto pasa lo que se debe. La nómina no puede pagar de más.
-          </div>
-        )}
         {error && (
           <div className="rounded-md bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
             {error}
