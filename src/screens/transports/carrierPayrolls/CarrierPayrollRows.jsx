@@ -89,7 +89,7 @@ export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onTogglePa
           )}
         </li>
       ))}
-      {(row.paymentIds || NONE).length > 0 && (
+      {row.allPicked === false && (
         <li>
           <button
             type="button"
@@ -175,28 +175,28 @@ export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onTogglePa
     <table className="w-full text-sm">
       <thead>
         <tr className="border-b border-[var(--color-border)] text-left text-xs text-[var(--color-muted)]">
-          <th className="py-2 font-medium">Transportista</th>
-          <th className="py-2 text-right font-medium">Debe</th>
-          <th className="py-2 font-medium">Forma de pago</th>
-          <th className="py-2 text-right font-medium">Se le paga</th>
+          <th className="py-2 pr-3 font-medium">Transportista</th>
+          <th className="py-2 pr-4 text-right font-medium">Debe</th>
+          <th className="py-2 pr-3 font-medium">Forma de pago</th>
+          <th className="py-2 pr-3 text-right font-medium">Se le paga</th>
           <th className="py-2" />
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.carrierId} className="border-b border-[var(--color-border)] align-top">
-            <td className="py-2">
+            <td className="py-2 pr-3">
               <button type="button" onClick={() => toggle(row.carrierId)} className="min-h-8 text-left">
                 {expanded.has(row.carrierId) ? "▾" : "▸"} <span className="font-medium">{row.alias}</span>
                 <span className="ml-2 text-xs text-[var(--color-muted)]">{summaryCount(row)}</span>
               </button>
               {expanded.has(row.carrierId) && <div className="mt-1">{breakdown(row)}</div>}
             </td>
-            <td className="py-2 text-right tabular-nums text-[var(--color-muted)] whitespace-nowrap">
+            <td className="py-2 pr-4 text-right tabular-nums text-[var(--color-muted)] whitespace-nowrap">
               {fmtCurrency(row.debt)}
             </td>
-            <td className="py-2">{methodButtons(row)}</td>
-            <td className="py-2 text-right whitespace-nowrap">{amountField(row)}</td>
+            <td className="py-2 pr-3">{methodButtons(row)}</td>
+            <td className="py-2 pr-3 text-right whitespace-nowrap">{amountField(row)}</td>
             <td className="py-2 text-right">
               <button
                 type="button"

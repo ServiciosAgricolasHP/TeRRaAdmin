@@ -129,7 +129,9 @@ export function draftRowsOf({ payments = NONE, carriers = NONE, source = {} } = 
 // saltar el campo; con uno así la nómina no se guarda.
 //
 // `paymentIds` nombra los resúmenes que paga cuando se sacó alguno; vacío
-// significa toda su deuda, que es como se guarda la fila.
+// significa toda su deuda, que es como se guarda la fila. `allPicked` dice si
+// quedaron todos, porque una fila a la que le sacaron todos también los nombra
+// vacíos y esa no se puede guardar: no paga nada.
 export function editedRow(row, edit = NO_EDIT) {
   const excluded = new Set(edit.excludedPaymentIds || NONE);
   const summaries = row.summaries || NONE;
@@ -138,6 +140,7 @@ export function editedRow(row, edit = NO_EDIT) {
   const amount = edit.amount === undefined ? payable : Math.max(0, edit.amount);
   const { applications } = splitPayment(amount, picked);
   const appliedOf = new Map(applications.map((a) => [a.paymentId, a.amount]));
+  const allPicked = picked.length === summaries.length;
   return {
     ...row,
     method: edit.method || row.method,
@@ -145,7 +148,8 @@ export function editedRow(row, edit = NO_EDIT) {
     amount,
     payable,
     over: amount > payable,
-    paymentIds: picked.length === summaries.length ? [] : picked.map((s) => s.id),
+    allPicked,
+    paymentIds: allPicked ? [] : picked.map((s) => s.id),
     summaries: summaries.map((s) => ({ ...s, picked: !excluded.has(s.id), applied: appliedOf.get(s.id) || 0 })),
   };
 }

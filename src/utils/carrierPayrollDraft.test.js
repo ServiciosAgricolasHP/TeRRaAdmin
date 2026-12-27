@@ -169,6 +169,7 @@ describe("editedRow", () => {
     expect(got.amount).toBe(500_000);
     expect(got.payable).toBe(500_000);
     expect(got.paymentIds).toEqual([]);
+    expect(got.allPicked).toBe(true);
     expect(got.summaries.map((s) => [s.picked, s.applied])).toEqual([
       [true, 200_000],
       [true, 300_000],
@@ -180,6 +181,7 @@ describe("editedRow", () => {
     expect(got.amount).toBe(300_000);
     expect(got.payable).toBe(300_000);
     expect(got.paymentIds).toEqual(["nuevo"]);
+    expect(got.allPicked).toBe(false);
     expect(got.summaries.map((s) => [s.picked, s.applied])).toEqual([
       [false, 0],
       [true, 300_000],
@@ -195,6 +197,13 @@ describe("editedRow", () => {
   it("un monto mayor a lo que suman los tildados queda marcado", () => {
     expect(editedRow(base, { excludedPaymentIds: ["nuevo"], amount: 300_000 }).over).toBe(true);
     expect(editedRow(base, { amount: 500_001 }).over).toBe(true);
+  });
+
+  it("una fila sin ningún resumen tildado no paga nada y lo dice", () => {
+    const got = editedRow(base, { excludedPaymentIds: ["viejo", "nuevo"] });
+    expect(got.amount).toBe(0);
+    expect(got.payable).toBe(0);
+    expect(got.allPicked).toBe(false);
   });
 
   it("deja pasar la forma de pago y el cheque editados", () => {

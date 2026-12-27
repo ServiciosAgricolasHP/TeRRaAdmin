@@ -36,6 +36,17 @@ function missingAccount(ctx) {
     }));
 }
 
+// Una fila a la que le destildaron todos sus resúmenes no paga nada.
+function noPicked(ctx) {
+  return ctx.rows
+    .filter((r) => (r.summaries || NONE).length > 0 && pickedOf(r).length === 0)
+    .map((r) => ({
+      carrierId: r.carrierId,
+      alias: r.alias,
+      detail: "No le quedó ningún resumen tildado: elige al menos uno o sácalo de la nómina.",
+    }));
+}
+
 // La nómina paga deuda, así que no puede pagar más de la que hay.
 function overPaid(ctx) {
   return ctx.rows
@@ -135,6 +146,12 @@ export const CARRIER_PAYROLL_CHECKS = [
     severity: SEVERITY.red,
     title: "Sin datos bancarios",
     run: missingAccount,
+  },
+  {
+    id: "noPicked",
+    severity: SEVERITY.red,
+    title: "Sin resúmenes elegidos",
+    run: noPicked,
   },
   {
     id: "overPaid",

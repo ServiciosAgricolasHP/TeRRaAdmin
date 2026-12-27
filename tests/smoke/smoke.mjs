@@ -263,6 +263,26 @@ const FLOWS = [
     },
   },
   {
+    name: "Resumen de transporte en una quincena",
+    run: async (page, base) => {
+      await page.goto(`${base}/transports`);
+      await seen(page.getByText("Transportes Ríos Ltda.")).waitFor(LOAD);
+      await page.getByRole("button", { name: "Resúmenes", exact: true }).click();
+      // Un resumen que está en una quincena se paga igual desde su detalle, y
+      // el aviso dice dónde está; eliminarlo pide sacarlo antes de la quincena.
+      const card = page
+        .getByRole("button", { name: /Ríos — Transportes Ríos Ltda/ })
+        .filter({ hasText: "Quincena 1-15 de Octubre" })
+        .first();
+      await seen(card).click(LOAD);
+      const detail = modal(page, "Resumen — Ríos");
+      await seen(detail.getByText(/Este resumen está en la quincena/)).waitFor(LOAD);
+      await seen(detail.getByRole("button", { name: "💰 Marcar pagado" })).waitFor();
+      await detail.getByRole("button", { name: "Cerrar", exact: true }).first().click();
+      await detail.waitFor({ state: "detached" });
+    },
+  },
+  {
     name: "Nómina de transporte",
     run: async (page, base) => {
       await page.goto(`${base}/transports`);
@@ -273,9 +293,15 @@ const FLOWS = [
       // Con "Todo lo pendiente" propone pagarle su deuda entera a cada
       // transportista, con su forma de pago.
       await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor(LOAD);
-      // La fila se despliega para ver de qué resúmenes sale esa deuda.
+      // La fila se despliega para ver de qué resúmenes sale esa deuda, y ahí
+      // mismo se elige cuáles paga: destildar el único de Ríos la deja en $0 y
+      // el ↩ la devuelve entera.
       await draft.getByRole("button", { name: /▸ Ríos/ }).click();
       await seen(draft.getByRole("button", { name: /▾ Ríos/ })).waitFor();
+      await draft.getByRole("button", { name: /☑/ }).first().click();
+      await seen(draft.getByText(/No le quedó ningún resumen tildado/)).waitFor();
+      await seen(draft.getByRole("button", { name: "↩ Volver a tildarlos todos" })).click();
+      await seen(draft.getByRole("button", { name: /☑/ }).first()).waitFor();
       // Furgón Norte no tiene datos bancarios y va primero (por alias):
       // pasarlo a transferencia enciende la revisión roja, que no deja guardar.
       await draft.getByRole("button", { name: "🏦 Transferencia" }).first().click();

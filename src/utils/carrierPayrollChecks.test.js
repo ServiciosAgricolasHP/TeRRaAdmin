@@ -38,6 +38,13 @@ describe("carrierPayrollChecks", () => {
     expect(checks[0].items[0].detail).toContain("$150.000");
   });
 
+  it("marca en rojo una fila sin ningún resumen tildado", () => {
+    const summaries = [{ id: "p1", pending: 100_000, picked: false }];
+    const checks = found([row("c1", "Ríos", { summaries, payable: 0, amount: 0 })]);
+    expect(idsOf(checks)).toEqual(["noPicked"]);
+    expect(blockingOf(checks)).toHaveLength(1);
+  });
+
   it("avisa cuando la fila deja fuera un resumen más antiguo que los que paga", () => {
     const summaries = [
       { id: "viejo", pending: 80_000, picked: false },
