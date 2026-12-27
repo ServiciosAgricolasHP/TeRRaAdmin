@@ -24,6 +24,7 @@ import * as employments from "./guides/contratos.mjs";
 import * as cycleSummary from "./guides/resumen-del-ciclo.mjs";
 import * as transports from "./guides/transportes.mjs";
 import * as transportPayments from "./guides/pagar-transportes.mjs";
+import * as carrierPayrolls from "./guides/nomina-de-transporte.mjs";
 import * as billing from "./guides/facturacion.mjs";
 import * as commitments from "./guides/cheques-y-pagos.mjs";
 import * as harvestQr from "./guides/cosecha-qr.mjs";
@@ -46,6 +47,7 @@ const SCRIPTS = {
   "resumen-del-ciclo": cycleSummary,
   transportes: transports,
   "pagar-transportes": transportPayments,
+  "nomina-de-transporte": carrierPayrolls,
   facturacion: billing,
   "cheques-y-pagos": commitments,
   "cosecha-qr": harvestQr,

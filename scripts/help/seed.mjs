@@ -309,6 +309,21 @@ export async function seedFortnight() {
   });
 }
 
+// Para la guía "Nómina de transporte": un resumen suelto de Ríos, de su vuelta
+// al parronal, más nuevo que el que tiene en la quincena. Así su fila de la
+// nómina paga dos resúmenes y se puede dejar uno fuera. Va después de
+// `seedFortnight`.
+export async function seedLooseSummary() {
+  const db = getFirestore("hpdatabase");
+  const at = new Date("2026-10-11T12:00:00-03:00");
+  const day = DEMO_DAYS[1];
+  await db.collection("transportPayments").doc("P3").set({
+    carrierId: "K1", tripIds: ["T8"], total: 25000, periodFrom: day, periodTo: day, groupBy: "day",
+    abonos: [], payrollId: null, status: "pending", notes: "", createdAt: at, updatedAt: at,
+  });
+  await db.collection("transports").doc("T8").update({ paymentId: "P3", updatedAt: at });
+}
+
 // Para la guía "Pagar a los transportistas": vueltas anotadas después de armar
 // la quincena. Una de Furgón Norte, que ya tiene su resumen en la quincena, y
 // otra de un transportista que no tiene ninguno. Llevan la hora de verdad en

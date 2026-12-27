@@ -12,6 +12,7 @@ import onboarding from "./guides/fichas-de-ingreso.md?raw";
 import cycleSummary from "./guides/resumen-del-ciclo.md?raw";
 import transports from "./guides/transportes.md?raw";
 import transportPayments from "./guides/pagar-transportes.md?raw";
+import carrierPayrolls from "./guides/nomina-de-transporte.md?raw";
 import billing from "./guides/facturacion.md?raw";
 import commitments from "./guides/cheques-y-pagos.md?raw";
 import harvestQr from "./guides/cosecha-qr.md?raw";
@@ -37,6 +38,7 @@ export const GUIDES = [
   { id: "fichas-de-ingreso", icon: "📝", source: onboarding },
   { id: "transportes", icon: "🚐", source: transports },
   { id: "pagar-transportes", icon: "💸", source: transportPayments },
+  { id: "nomina-de-transporte", icon: "🏦", source: carrierPayrolls },
   { id: "facturacion", icon: "🧾", source: billing },
   { id: "cheques-y-pagos", icon: "📆", source: commitments },
   { id: "cosecha-qr", icon: "📷", source: harvestQr },

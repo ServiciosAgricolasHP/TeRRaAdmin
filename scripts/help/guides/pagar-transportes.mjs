@@ -2,7 +2,8 @@
 // (src/screens/help/guides/pagar-transportes.md): el pago por faena, los
 // resúmenes, pagar uno suelto, un abono, una quincena nueva, su detalle, la confirmación del
 // pago, la de liquidar el resumen con el abono, el resumen liquidado, el balance de quincenas
-// sumar las vueltas anotadas después: a un resumen de la quincena y, en un resumen nuevo, a
+// el aviso del resumen que está en una quincena, sumar las vueltas anotadas después: a un
+// resumen de la quincena y, en un resumen nuevo, a
 // la quincena; y los adjuntos del abono y del resumen, y los archivos del transportista.
 import { seedLaborTypes, seedLateTrips, seedTransports } from "../seed.mjs";
 import { attachFiles } from "../lib.mjs";
@@ -127,6 +128,21 @@ export async function run({ page, base, login, shot }) {
   await page.waitForTimeout(1000);
   const balance = page.getByText(/Balance de quincenas/).first().locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
   await shot(page, "10-balance", balance, { pad: 6 });
+  // El resumen de Ríos, ya dentro de la quincena: desde su detalle se paga
+  // solo a él, y el aviso de arriba dice de qué quincena es.
+  await tab(page, "Resúmenes");
+  await page.getByRole("button", { name: /📅/ }).filter({ hasText: "$150.000" }).first().click();
+  const inFortnight = modal(page, /^Resumen — /);
+  await inFortnight.getByText(/Este resumen está en/).waitFor({ timeout: 60000 });
+  await page.waitForTimeout(500);
+  await shot(page, "17-resumen-en-quincena", inFortnight, {
+    pad: 0,
+    marks: [inFortnight.getByText(/Este resumen está en/), inFortnight.getByRole("button", { name: /Marcar pagado/ })],
+  });
+  await inFortnight.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await inFortnight.waitFor({ state: "detached" });
+
+  await tab(page, "Quincenas");
   await page.getByText("Quincena 1-15 de Octubre").last().click();
   const fortnight = modal(page, /Quincena 1-15 de Octubre/);
   await fortnight.getByText("TOTAL").first().waitFor({ timeout: 60000 });

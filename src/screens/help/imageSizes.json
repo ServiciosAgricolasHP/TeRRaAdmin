@@ -451,6 +451,38 @@
     384,
     370
   ],
+  "help/nomina-de-transporte/01-nominas.webp": [
+    1172,
+    116
+  ],
+  "help/nomina-de-transporte/02-origen.webp": [
+    1152,
+    548
+  ],
+  "help/nomina-de-transporte/03-desglose.webp": [
+    1122,
+    217
+  ],
+  "help/nomina-de-transporte/04-elegir.webp": [
+    1152,
+    770
+  ],
+  "help/nomina-de-transporte/05-detalle.webp": [
+    1152,
+    328
+  ],
+  "help/nomina-de-transporte/06-pagar.webp": [
+    384,
+    202
+  ],
+  "help/nomina-de-transporte/07-cheque.webp": [
+    384,
+    362
+  ],
+  "help/nomina-de-transporte/08-pagada.webp": [
+    1152,
+    374
+  ],
   "help/nomina/01-elegir-ciclos.webp": [
     1164,
     174
@@ -565,11 +597,15 @@
   ],
   "help/pagar-transportes/15-adjuntos-resumen.webp": [
     672,
-    468
+    508
   ],
   "help/pagar-transportes/16-archivos-transportista.webp": [
     672,
     318
+  ],
+  "help/pagar-transportes/17-resumen-en-quincena.webp": [
+    896,
+    776
   ],
   "help/precios-del-dia/01-nueva-labor.webp": [
     448,
