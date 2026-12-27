@@ -195,9 +195,9 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
           >
             📎 Adjuntos{(payroll.attachments || NONE).length > 0 && ` (${payroll.attachments.length})`}
           </button>
-          <span className="flex-1" />
+          <span className="hidden flex-1 md:block" />
           <button type="button" onClick={() => copy(printRef.current)} disabled={busy} className={TOOL_BTN} title="Copiar la imagen">
-            {capturing === "copy" ? "…" : "📋"}
+            {capturing === "copy" ? "Copiando…" : "📋 Copiar imagen"}
           </button>
           <button
             type="button"
@@ -206,7 +206,7 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
             className={TOOL_BTN}
             title="Bajar el PNG"
           >
-            {capturing === "download" ? "…" : "📥"}
+            {capturing === "download" ? "Descargando…" : "📥 PNG"}
           </button>
           <button
             type="button"
@@ -224,7 +224,7 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
             className={TOOL_BTN}
             title="Imprimir"
           >
-            {capturing === "print" ? "…" : "🖨"}
+            {capturing === "print" ? "Imprimiendo…" : "🖨 Imprimir"}
           </button>
         </div>
 

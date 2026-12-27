@@ -114,27 +114,27 @@ export function PaidRowsList({ rows = NONE, summariesById, busyCarrierId = "", o
     <table className="w-full text-sm">
       <thead>
         <tr className="border-b border-[var(--color-border)] text-left text-xs text-[var(--color-muted)]">
-          <th className="py-1 font-medium">Transportista</th>
-          <th className="py-1 font-medium">Cómo se le paga</th>
-          <th className="py-1 text-right font-medium">Se le paga</th>
-          <th className="py-1 font-medium">Estado</th>
+          <th className="py-1 pr-3 font-medium">Transportista</th>
+          <th className="py-1 pr-3 font-medium">Cómo se le paga</th>
+          <th className="py-1 pr-3 text-right font-medium whitespace-nowrap">Se le paga</th>
+          <th className="py-1 pr-3 font-medium">Estado</th>
           <th className="py-1" />
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.carrierId} className="border-b border-[var(--color-border)] align-top">
-            <td className="py-1.5">
+            <td className="py-1.5 pr-3">
               <div className="font-medium">{row.carrierName}</div>
               {applications(row)}
             </td>
-            <td className="py-1.5">
+            <td className="py-1.5 pr-3">
               <MethodText row={row} />
             </td>
-            <td className="py-1.5 text-right font-semibold tabular-nums whitespace-nowrap">
+            <td className="py-1.5 pr-4 text-right font-semibold tabular-nums whitespace-nowrap">
               {fmtCurrency(row.amount)}
             </td>
-            <td className="py-1.5 whitespace-nowrap">
+            <td className="py-1.5 pr-3 whitespace-nowrap">
               <RowState row={row} />
             </td>
             <td className="py-1.5 text-right">{actions(row)}</td>
