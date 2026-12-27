@@ -35,7 +35,9 @@ function touchesRange(p, from, to) {
   return true;
 }
 
-// Los resúmenes abiertos que el origen pone sobre la mesa.
+// Los resúmenes abiertos que el origen pone sobre la mesa. Todo lo pendiente
+// los trae todos, menos los de las quincenas que se dejaron fuera y, si se
+// dejaron fuera los sueltos, los que no están en ninguna.
 export function sourceSummariesOf(payments = NONE, source = {}) {
   const open = payments.filter((p) => p?.status !== "paid");
   if (source.kind === "fortnights") {
@@ -45,7 +47,19 @@ export function sourceSummariesOf(payments = NONE, source = {}) {
   if (source.kind === "range") {
     return open.filter((p) => touchesRange(p, source.from || "", source.to || ""));
   }
-  return open;
+  const excluded = new Set(source.excludedFortnightIds || NONE);
+  return open.filter((p) => (p.payrollId ? !excluded.has(p.payrollId) : !source.excludeLoose));
+}
+
+// Los grupos que forman lo pendiente: las quincenas que aparecen en él y si
+// además hay resúmenes sueltos. Son los que se pueden dejar fuera de todo lo
+// pendiente.
+export function pendingGroupsOf(payments = NONE) {
+  const open = payments.filter((p) => p?.status !== "paid");
+  return {
+    fortnightIds: [...new Set(open.filter((p) => p.payrollId).map((p) => p.payrollId))],
+    hasLoose: open.some((p) => !p.payrollId),
+  };
 }
 
 // La fila que propone la nómina para un transportista: cuánto debe, con qué

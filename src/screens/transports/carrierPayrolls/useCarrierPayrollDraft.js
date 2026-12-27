@@ -9,7 +9,7 @@ import { draftRowsOf, periodOfRows, rowsTotals } from "../../../utils/carrierPay
 
 const NO_IDS = new Set();
 const NO_EDITS = {};
-const ALL = { kind: "all", fortnightIds: [], from: "", to: "" };
+const ALL = { kind: "all", fortnightIds: [], from: "", to: "", excludedFortnightIds: [], excludeLoose: false };
 
 export function useCarrierPayrollDraft({ payments, carriers }) {
   const [source, setSource] = useState(ALL);

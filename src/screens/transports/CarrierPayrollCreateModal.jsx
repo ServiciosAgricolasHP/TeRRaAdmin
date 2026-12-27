@@ -6,6 +6,7 @@ import { useCarrierPayrollDraft } from "./carrierPayrolls/useCarrierPayrollDraft
 import { compareFortnightPeriod } from "./fortnights";
 import { attempt } from "../../utils/attempt";
 import { blockingOf, carrierPayrollChecks } from "../../utils/carrierPayrollChecks";
+import { pendingGroupsOf } from "../../utils/carrierPayrollDraft";
 import { dmyOf } from "../../utils/dates";
 import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
@@ -43,6 +44,18 @@ export function CarrierPayrollCreateModal({
   // vieja: son las que se pueden pagar.
   const openFortnights = fortnights.filter((f) => f.status !== "paid").sort(compareFortnightPeriod);
 
+  // Los grupos que forman lo pendiente, de la quincena más nueva a la más
+  // vieja y los sueltos al final: cada uno se puede dejar fuera.
+  const groups = useMemo(() => pendingGroupsOf(payments), [payments]);
+  const groupChips = useMemo(() => {
+    const named = groups.fortnightIds
+      .map((id) => fortnights.find((f) => f.id === id))
+      .filter(Boolean)
+      .sort(compareFortnightPeriod)
+      .map((f) => ({ key: f.id, label: f.name, loose: false }));
+    return groups.hasLoose ? [...named, { key: "loose", label: "Resúmenes sueltos", loose: true }] : named;
+  }, [groups, fortnights]);
+
   // Lo editado sobre las filas también es trabajo sin guardar, no solo lo que
   // se escribió arriba.
   const dirty = !busy && (draft.touched || hasChanges({ name: "", notes: "" }, { name, notes }));
@@ -59,6 +72,17 @@ export function CarrierPayrollCreateModal({
       if (ids.has(id)) ids.delete(id);
       else ids.add(id);
       return { ...prev, kind: "fortnights", fortnightIds: [...ids] };
+    });
+
+  // Todo lo pendiente entra entero y se le sacan grupos: una quincena o los
+  // resúmenes sueltos.
+  const toggleGroup = (group) =>
+    setSource((prev) => {
+      if (group.loose) return { ...prev, excludeLoose: !prev.excludeLoose };
+      const ids = new Set(prev.excludedFortnightIds || NONE);
+      if (ids.has(group.key)) ids.delete(group.key);
+      else ids.add(group.key);
+      return { ...prev, excludedFortnightIds: [...ids] };
     });
 
   const save = async () => {
@@ -123,7 +147,9 @@ export function CarrierPayrollCreateModal({
             <button
               key={s.kind}
               type="button"
-              onClick={() => setSource({ kind: s.kind, fortnightIds: [], from: "", to: "" })}
+              onClick={() =>
+                setSource({ kind: s.kind, fortnightIds: [], from: "", to: "", excludedFortnightIds: [], excludeLoose: false })
+              }
               className={`min-h-8 rounded-md border px-3 py-1.5 text-sm ${
                 source.kind === s.kind
                   ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] font-medium text-[var(--color-accent)]"
@@ -136,7 +162,8 @@ export function CarrierPayrollCreateModal({
         </div>
 
         {source.kind === "fortnights" && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs text-[var(--color-muted)]">Elige las quincenas que entran:</span>
             {openFortnights.length === 0 ? (
               <span className="text-sm text-[var(--color-muted)]">No hay quincenas con algo pendiente.</span>
             ) : (
@@ -155,6 +182,32 @@ export function CarrierPayrollCreateModal({
                 </button>
               ))
             )}
+          </div>
+        )}
+
+        {source.kind === "all" && groupChips.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs text-[var(--color-muted)]">Entra todo; toca lo que no quieres pagar:</span>
+            {groupChips.map((group) => {
+              const inside = group.loose
+                ? !source.excludeLoose
+                : !(source.excludedFortnightIds || NONE).includes(group.key);
+              return (
+                <button
+                  key={group.key}
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  className={`min-h-8 rounded-full border px-3 py-1 text-xs ${
+                    inside
+                      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                      : "border-[var(--color-border)] text-[var(--color-muted)] line-through"
+                  }`}
+                >
+                  {inside ? "✓ " : ""}
+                  {group.label}
+                </button>
+              );
+            })}
           </div>
         )}
 

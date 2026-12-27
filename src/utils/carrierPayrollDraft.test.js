@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { draftRowsOf, openSummariesByCarrier, periodOfRows, rowsTotals, sourceSummariesOf } from "./carrierPayrollDraft";
+import {
+  draftRowsOf,
+  openSummariesByCarrier,
+  pendingGroupsOf,
+  periodOfRows,
+  rowsTotals,
+  sourceSummariesOf,
+} from "./carrierPayrollDraft";
 
 const pay = (id, carrierId, total, { from = "", to = "", status = "pending", abonos, fortnightId = null } = {}) => ({
   id,
@@ -57,6 +64,37 @@ describe("sourceSummariesOf", () => {
   it("todo lo pendiente trae los abiertos y nunca un resumen pagado", () => {
     const got = sourceSummariesOf(list, { kind: "all" });
     expect(got.map((p) => p.id)).toEqual(["q1", "q2", "suelto"]);
+  });
+
+  it("todo lo pendiente deja fuera las quincenas que se sacaron", () => {
+    const got = sourceSummariesOf(list, { kind: "all", excludedFortnightIds: ["f1"] });
+    expect(got.map((p) => p.id)).toEqual(["q2", "suelto"]);
+  });
+
+  it("todo lo pendiente deja fuera los sueltos cuando se sacan", () => {
+    const got = sourceSummariesOf(list, { kind: "all", excludeLoose: true });
+    expect(got.map((p) => p.id)).toEqual(["q1", "q2"]);
+  });
+});
+
+describe("pendingGroupsOf", () => {
+  it("nombra las quincenas de lo pendiente y dice si hay sueltos", () => {
+    const list = [
+      pay("q1", "c1", 100, { fortnightId: "f1" }),
+      pay("q1b", "c2", 100, { fortnightId: "f1" }),
+      pay("q2", "c1", 100, { fortnightId: "f2" }),
+      pay("suelto", "c2", 100),
+      pay("pagado", "c3", 100, { status: "paid", fortnightId: "f3" }),
+    ];
+    expect(pendingGroupsOf(list)).toEqual({ fortnightIds: ["f1", "f2"], hasLoose: true });
+  });
+
+  it("sin resúmenes sueltos lo dice, y sin datos no se cae", () => {
+    expect(pendingGroupsOf([pay("q1", "c1", 100, { fortnightId: "f1" })])).toEqual({
+      fortnightIds: ["f1"],
+      hasLoose: false,
+    });
+    expect(pendingGroupsOf()).toEqual({ fortnightIds: [], hasLoose: false });
   });
 });
 
