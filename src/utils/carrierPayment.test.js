@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { applyCarrierPayment, carrierDebtOf, compareOldestFirst, openSummariesOf } from "./carrierPayment";
+import {
+  applyCarrierPayment,
+  carrierDebtOf,
+  carrierPayrollProgress,
+  compareOldestFirst,
+  openSummariesOf,
+} from "./carrierPayment";
 
 // Un resumen como lo entrega la copia del navegador: `createdAt` queda como
 // `{ seconds, nanoseconds }` al pasar por IndexedDB.
@@ -128,5 +134,44 @@ describe("applyCarrierPayment", () => {
       applications: [{ paymentId: "chico", amount: 2500, kind: "abono" }],
       leftover: 0,
     });
+  });
+});
+
+describe("carrierPayrollProgress", () => {
+  const row = (carrierId, method, amount, paidAt = null) => ({ carrierId, method, amount, paidAt });
+
+  it("sin filas pagadas, la nómina está entera pendiente", () => {
+    const p = carrierPayrollProgress([row("a", "bank", 100_000), row("b", "cheque", 50_000)]);
+    expect(p).toMatchObject({ paidCount: 0, paidTotal: 0, pendingCount: 2, pendingTotal: 150_000, allPaid: false, bankPaid: false });
+    expect(p.bankPending.map((it) => it.carrierId)).toEqual(["a"]);
+    expect(p.chequePending.map((it) => it.carrierId)).toEqual(["b"]);
+  });
+
+  it("con las transferencias pagadas y un cheque sin entregar, la nómina sigue pendiente", () => {
+    const p = carrierPayrollProgress([
+      row("a", "bank", 100_000, "2026-12-26T12:00:00.000Z"),
+      row("b", "cheque", 50_000),
+    ]);
+    expect(p).toMatchObject({ paidCount: 1, paidTotal: 100_000, pendingCount: 1, pendingTotal: 50_000, allPaid: false, bankPaid: true });
+    expect(p.bankPending).toEqual([]);
+    expect(p.chequePending).toHaveLength(1);
+  });
+
+  it("con todas las filas pagadas, la nómina está pagada", () => {
+    const p = carrierPayrollProgress([
+      row("a", "bank", 100_000, "2026-12-26T12:00:00.000Z"),
+      row("b", "cheque", 50_000, "2026-12-27T12:00:00.000Z"),
+    ]);
+    expect(p).toMatchObject({ paidCount: 2, pendingCount: 0, pendingTotal: 0, allPaid: true, bankPaid: true });
+  });
+
+  it("una nómina de puros cheques no tiene transferencias que pagar", () => {
+    const p = carrierPayrollProgress([row("b", "cheque", 50_000)]);
+    expect(p.bankPaid).toBe(false);
+    expect(p.bankPending).toEqual([]);
+  });
+
+  it("sin filas no hay nada pagado ni pendiente", () => {
+    expect(carrierPayrollProgress()).toMatchObject({ paidCount: 0, pendingCount: 0, allPaid: false, bankPaid: false });
   });
 });

@@ -62,3 +62,24 @@ export function applyCarrierPayment(amount, payments = NONE) {
   }
   return { applications, leftover: left };
 }
+
+// Cómo va el pago de una nómina, derivado siempre de sus filas: cuántas se
+// pagaron, cuánto queda y qué falta entregar. Las de transferencia salen todas
+// juntas; las de cheque se marcan entregadas una a una.
+export function carrierPayrollProgress(items = NONE) {
+  const rows = items.filter(Boolean);
+  const paid = rows.filter((it) => it.paidAt);
+  const bank = rows.filter((it) => it.method === "bank");
+  const sum = (list) => list.reduce((s, it) => s + (Math.round(Number(it.amount)) || 0), 0);
+  const bankPending = bank.filter((it) => !it.paidAt);
+  return {
+    paidCount: paid.length,
+    paidTotal: sum(paid),
+    pendingCount: rows.length - paid.length,
+    pendingTotal: sum(rows.filter((it) => !it.paidAt)),
+    allPaid: rows.length > 0 && paid.length === rows.length,
+    bankPending,
+    bankPaid: bank.length > 0 && bankPending.length === 0,
+    chequePending: rows.filter((it) => it.method === "cheque" && !it.paidAt),
+  };
+}

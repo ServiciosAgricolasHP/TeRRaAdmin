@@ -292,6 +292,14 @@ const FLOWS = [
       // Guardada, la nómina aparece con su botón para bajar la hoja del banco.
       await seen(page.getByText("Nómina de Prueba").first()).waitFor(LOAD);
       await seen(page.getByRole("button", { name: "🏦" }).first()).waitFor();
+      // Su detalle muestra las filas y desde ahí se pagan las transferencias.
+      await page.getByText("Nómina de Prueba").first().click();
+      const detail = modal(page, "Nómina de Prueba");
+      await seen(detail.getByText("Transportes Ríos Ltda.").first()).waitFor(LOAD);
+      await seen(detail.getByRole("button", { name: "Pagar las transferencias" })).waitFor();
+      await seen(detail.getByRole("button", { name: "Entregado" }).first()).waitFor();
+      await detail.getByRole("button", { name: "Cerrar" }).click();
+      await detail.waitFor({ state: "detached" });
     },
   },
   {

@@ -9,7 +9,9 @@ import { attempt } from "../../utils/attempt";
 import { dmyOf } from "../../utils/dates";
 import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
+import { carrierPayrollProgress } from "../../utils/carrierPayment";
 import { CarrierPayrollCreateModal } from "./CarrierPayrollCreateModal";
+import { CarrierPayrollDetailModal } from "./CarrierPayrollDetailModal";
 import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFile";
 
 // ============================================================
@@ -25,6 +27,17 @@ import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFi
 const periodText = (p) =>
   p.periodFrom || p.periodTo ? `${dmyOf(p.periodFrom) || "?"} → ${dmyOf(p.periodTo) || "?"}` : "—";
 
+// El estado que muestra la lista sale de las filas: una nómina con las
+// transferencias afuera y un cheque sin entregar no está pagada ni intacta.
+// Una nómina que ya pagó alguna fila no se elimina: su plata está en los
+// resúmenes. Primero se deshacen esos pagos.
+function stateLabel(payroll) {
+  const { allPaid, paidCount } = carrierPayrollProgress(payroll.items);
+  if (allPaid) return { text: "Pagada", tone: "success", canDelete: false };
+  if (paidCount > 0) return { text: "A medias", tone: "warning", canDelete: false };
+  return { text: "Pendiente", tone: "warning", canDelete: true };
+}
+
 export function CarrierPayrollsTab() {
   const toast = useToast();
   const { carriers } = useCarriers();
@@ -39,6 +52,7 @@ export function CarrierPayrollsTab() {
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState("");
+  const [detailId, setDetailId] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -66,6 +80,8 @@ export function CarrierPayrollsTab() {
   // Lo que todavía se le debe a los transportistas, para que la pestaña diga si
   // hay algo que pagar antes de abrir la nómina.
   const openCount = useMemo(() => payments.filter((p) => p.status !== "paid").length, [payments]);
+
+  const detail = useMemo(() => payrolls.find((p) => p.id === detailId) || null, [payrolls, detailId]);
 
   const downloadBankFile = async (payroll) => {
     setDownloading(payroll.id);
@@ -112,7 +128,7 @@ export function CarrierPayrollsTab() {
       ) : (
         <div className="space-y-2">
           {payrolls.map((p) => {
-            const isPaid = p.status === "paid";
+            const state = stateLabel(p);
             return (
               <div
                 key={p.id}
@@ -120,17 +136,22 @@ export function CarrierPayrollsTab() {
               >
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                    isPaid
+                    state.tone === "success"
                       ? "bg-[var(--color-success-soft)] text-[var(--color-success)]"
                       : "bg-[var(--color-warning-soft)] text-[var(--color-warning)]"
                   }`}
                 >
-                  {isPaid ? "Pagada" : "Pendiente"}
+                  {state.text}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{p.name}</div>
+                <button
+                  type="button"
+                  onClick={() => setDetailId(p.id)}
+                  className="min-w-0 flex-1 text-left"
+                  title="Ver el detalle y pagar"
+                >
+                  <div className="truncate font-medium hover:text-[var(--color-accent)]">{p.name}</div>
                   <div className="text-xs text-[var(--color-muted)]">{periodText(p)}</div>
-                </div>
+                </button>
                 <div className="text-right text-xs">
                   <div className="text-[var(--color-muted)]">
                     {p.carrierCount} transportista{p.carrierCount === 1 ? "" : "s"}
@@ -147,7 +168,7 @@ export function CarrierPayrollsTab() {
                 >
                   {downloading === p.id ? "…" : "🏦"}
                 </button>
-                {!isPaid && (
+                {state.canDelete && (
                   <button
                     type="button"
                     onClick={() => setToDelete(p)}
@@ -191,6 +212,15 @@ export function CarrierPayrollsTab() {
             toast.success("Nómina guardada");
             await load();
           }}
+        />
+      )}
+
+      {detail && (
+        <CarrierPayrollDetailModal
+          payroll={detail}
+          payments={payments}
+          onClose={() => setDetailId("")}
+          onChanged={load}
         />
       )}
 

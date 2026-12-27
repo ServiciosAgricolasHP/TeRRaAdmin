@@ -1,0 +1,226 @@
+import { useMemo, useState } from "react";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import Modal, { ModalCloseButton } from "../../components/Modal";
+import { useToast } from "../../contexts/ToastContext";
+import {
+  payBankRows,
+  payChequeRow,
+  revertCarrierPayrollRow,
+} from "../../services/carrierPayrollsService";
+import { attempt } from "../../utils/attempt";
+import { carrierPayrollProgress } from "../../utils/carrierPayment";
+import { dmyOf } from "../../utils/dates";
+import { errorText } from "../../utils/errorText";
+import { fmtCurrency } from "../../utils/format";
+import { ChequeDeliverModal } from "./carrierPayrolls/ChequeDeliverModal";
+import { PaidRowsList } from "./carrierPayrolls/PaidRowsList";
+import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFile";
+
+// El detalle de una nómina de transporte: sus filas, de dónde sale la hoja del
+// banco y cómo se paga.
+//
+// El pago va en dos tiempos, como el efectivo de una nómina de trabajadores:
+// las transferencias salen todas juntas y cada cheque se marca entregado por su
+// cuenta. La nómina queda pagada cuando no falta ninguna fila.
+
+const NONE = [];
+
+const periodText = (p) =>
+  p.periodFrom || p.periodTo ? `${dmyOf(p.periodFrom) || "?"} → ${dmyOf(p.periodTo) || "?"}` : "—";
+
+export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, onChanged }) {
+  const toast = useToast();
+  const [paying, setPaying] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [askPay, setAskPay] = useState(false);
+  const [deliver, setDeliver] = useState(null);
+  const [toRevert, setToRevert] = useState(null);
+  const [busyCarrierId, setBusyCarrierId] = useState("");
+  const [downloading, setDownloading] = useState(false);
+
+  const rows = payroll.items || NONE;
+  const state = useMemo(() => carrierPayrollProgress(rows), [rows]);
+  const summariesById = useMemo(
+    () => Object.fromEntries(payments.map((p) => [p.id, p])),
+    [payments],
+  );
+
+  const busy = paying || !!busyCarrierId || downloading;
+
+  const download = async () => {
+    setDownloading(true);
+    const { error: err } = await attempt(() => downloadCarrierBankFile(payroll));
+    setDownloading(false);
+    if (err) toast.error(errorText(err));
+  };
+
+  const payBank = async () => {
+    const total = state.bankPending.length;
+    setPaying(true);
+    setProgress({ label: "Pagando las transferencias", done: 0, total });
+    let done = 0;
+    const { error: err } = await attempt(() =>
+      payBankRows(payroll.id, {
+        onRowPaid: () => {
+          done += 1;
+          setProgress({ label: "Pagando las transferencias", done, total });
+        },
+      }),
+    );
+    setPaying(false);
+    setProgress(null);
+    setAskPay(false);
+    if (err) {
+      toast.error(errorText(err));
+      // Lo que alcanzó a pagarse quedó guardado: la pantalla se pone al día.
+      await onChanged();
+      return;
+    }
+    toast.success(total === 1 ? "Transferencia pagada" : `${total} transferencias pagadas`);
+    await onChanged();
+  };
+
+  const confirmDeliver = async (cheque) => {
+    const row = deliver;
+    setBusyCarrierId(row.carrierId);
+    const { error: err } = await attempt(() => payChequeRow(payroll.id, row.carrierId, cheque));
+    setBusyCarrierId("");
+    if (err) {
+      toast.error(errorText(err));
+      return;
+    }
+    setDeliver(null);
+    toast.success(`Cheque de ${row.carrierName} entregado`);
+    await onChanged();
+  };
+
+  const confirmRevert = async () => {
+    const row = toRevert;
+    if (!row) return;
+    setBusyCarrierId(row.carrierId);
+    const { error: err } = await attempt(() => revertCarrierPayrollRow(payroll.id, row.carrierId));
+    setBusyCarrierId("");
+    setToRevert(null);
+    if (err) {
+      toast.error(errorText(err));
+      return;
+    }
+    toast.success(`Pago de ${row.carrierName} deshecho`);
+    await onChanged();
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={payroll.name}
+      size="2xl"
+      busy={busy}
+      section="Detalle de nómina de transporte"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm text-[var(--color-muted)]">
+            {state.pendingCount === 0
+              ? `Pagada entera · ${fmtCurrency(payroll.total)}`
+              : `Falta pagar ${fmtCurrency(state.pendingTotal)} de ${fmtCurrency(payroll.total)}`}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ModalCloseButton className="min-h-8 rounded-md border border-[var(--color-border)] px-3 text-sm">
+              Cerrar
+            </ModalCloseButton>
+            {payroll.bankTotal > 0 && (
+              <button
+                type="button"
+                onClick={download}
+                disabled={busy}
+                className="min-h-8 rounded-md border border-[var(--color-border)] px-3 text-sm hover:border-[var(--color-accent)] disabled:opacity-50"
+              >
+                {downloading ? "Bajando…" : "🏦 Hoja del banco"}
+              </button>
+            )}
+            {state.bankPending.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setAskPay(true)}
+                disabled={busy}
+                className="min-h-8 rounded-md bg-[var(--color-accent)] px-3 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+              >
+                Pagar las transferencias
+              </button>
+            )}
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
+          <span>Período: {periodText(payroll)}</span>
+          <span>
+            {rows.length} transportista{rows.length === 1 ? "" : "s"}
+          </span>
+          {payroll.bankTotal > 0 && <span>🏦 {fmtCurrency(payroll.bankTotal)}</span>}
+          {payroll.chequeTotal > 0 && <span>🧾 {fmtCurrency(payroll.chequeTotal)}</span>}
+          {payroll.bankPaidAt && <span className="text-[var(--color-success)]">Transferencias pagadas</span>}
+        </div>
+
+        {payroll.notes && (
+          <div className="rounded-md bg-[var(--color-surface-2)] px-2 py-1.5 text-sm">{payroll.notes}</div>
+        )}
+
+        {state.chequePending.length > 0 && state.bankPending.length === 0 && (
+          <div className="rounded-md bg-[var(--color-warning-soft)] px-2 py-1.5 text-sm text-[var(--color-warning)]">
+            Falta entregar {state.chequePending.length} cheque{state.chequePending.length === 1 ? "" : "s"}. La nómina
+            queda pendiente hasta que estén todos.
+          </div>
+        )}
+
+        <PaidRowsList
+          rows={rows}
+          summariesById={summariesById}
+          busyCarrierId={busyCarrierId}
+          onDeliver={setDeliver}
+          onRevert={setToRevert}
+        />
+      </div>
+
+      <ConfirmDialog
+        open={askPay}
+        title="Pagar las transferencias"
+        message={`Se reparte ${fmtCurrency(
+          state.bankPending.reduce((s, it) => s + it.amount, 0),
+        )} entre ${state.bankPending.length} transportista${
+          state.bankPending.length === 1 ? "" : "s"
+        }, sobre sus resúmenes del más antiguo al más nuevo. Baja la hoja del banco antes, si no lo has hecho.`}
+        confirmLabel="Pagar"
+        busy={paying}
+        progress={progress}
+        onConfirm={payBank}
+        onCancel={() => setAskPay(false)}
+      />
+
+      {deliver && (
+        <ChequeDeliverModal
+          row={deliver}
+          busy={busyCarrierId === deliver.carrierId}
+          onClose={() => setDeliver(null)}
+          onConfirm={confirmDeliver}
+        />
+      )}
+
+      <ConfirmDialog
+        open={!!toRevert}
+        title="Deshacer el pago de la fila"
+        message={
+          toRevert
+            ? `Se sacan los abonos que esta nómina escribió para ${toRevert.carrierName} y vuelven a quedar pendientes los resúmenes que cerró.`
+            : ""
+        }
+        confirmLabel="Deshacer"
+        danger
+        busy={busyCarrierId === toRevert?.carrierId}
+        onConfirm={confirmRevert}
+        onCancel={() => setToRevert(null)}
+      />
+    </Modal>
+  );
+}

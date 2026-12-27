@@ -402,7 +402,7 @@ Resumen de pago a un transportista (lote de `transports`).
 | `tripIds` | ref→`transports`[] | |
 | `total` | number | **denormalizado** = Σ `amount` de las vueltas vivas. Lo mantiene el servicio (`recalcPaymentTotal`), no las pantallas — ver "Totales denormalizados" abajo |
 | `attachments` | `[{ id, name, path, contentType, size, uploadedAt, uploadedBy, uploadedByName, abonoId? }]`? | adjuntos del resumen, igual que en `commitments`: el archivo en Cloud Storage, en `path` (`transportPayments/{paymentId}/{id}-{name}`), y acá su ficha. `abonoId` = el abono que respalda; `null` o ausente = del resumen (quitar un abono deja sus archivos con `abonoId: null`). Se escribe también con el resumen pagado. Eliminar el resumen borra sus archivos |
-| `abonos` | `[{ id, amount, date, notes, createdAt, createdBy, updatedAt?, updatedBy? }]` | pagos parciales antes de marcar el resumen 100% pagado. El pendiente se calcula en cliente (`total − Σ abonos`); **no** descuenta de `total`. `updatedAt`/`updatedBy` aparecen cuando un abono se corrige (`updateAbono`), que conserva su `id` y su `createdAt` |
+| `abonos` | `[{ id, amount, date, notes, carrierPayrollId, createdAt, createdBy, updatedAt?, updatedBy? }]` | pagos parciales antes de marcar el resumen 100% pagado. `carrierPayrollId` es la nómina de transporte que lo escribió, o `null` si se cargó a mano; revertir esa nómina saca solo los suyos. El pendiente se calcula en cliente (`total − Σ abonos`); **no** descuenta de `total`. `updatedAt`/`updatedBy` aparecen cuando un abono se corrige (`updateAbono`), que conserva su `id` y su `createdAt` |
 | `payrollId` | ref→`transportPayrolls` \| null | null = resumen "suelto", disponible para entrar a una quincena |
 | `status` | `"pending"` \| `"paid"` | `paid` congela el doc: no se recalcula ni se edita, salvo sus `attachments` |
 | `paidAt`, `paidBy` | ts?, string? | |
@@ -456,7 +456,9 @@ Un pago a varios transportistas: lo que se transfiere o se paga con cheque, y so
 - `pending`: lo que el transportista debía al generar (`carrierDebtOf`, `utils/carrierPayment.js`)
 - `amount`: lo que se le paga, mayor a 0 y nunca más que `pending`
 - `paidAt`, `paidBy`: cuándo se pagó esa fila. Las de transferencia se sellan juntas al salir las transferencias; las de cheque, una a una
-- `applications`: `[{ paymentId, amount, kind }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente). Se llena al pagar la fila y es lo que permite revertirla. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo
+- `applications`: `[{ paymentId, amount, kind, abonoId }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente) y el id del abono que escribió en él. Se llena al pagar la fila y es lo que permite revertirla: deshacerla reabre los resúmenes que cerró y saca esos abonos, no los que se cargaron a mano. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo
+
+> **Pagar una fila escribe en los resúmenes del transportista**: un abono por cada uno que alcanza, y la marca de pagado en los que cubre enteros, con la cascada a sus vueltas. El abono va antes que la marca, porque un resumen pagado está congelado. Una fila solo se paga si el transportista todavía debe lo que dice: si entre generar y pagar su deuda bajó, la fila no se paga y lo dice.
 
 ### `companies`
 Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el usuario elige cuál opera y se persiste en `localStorage`.

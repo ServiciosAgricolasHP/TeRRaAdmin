@@ -1,6 +1,10 @@
 import { createAdditiveService } from "./firestoreBase";
 import { createSyncedList } from "./syncedList";
 import { signerName } from "./signer";
+import { newAbonoId, paymentsService } from "./transportsService";
+import { auth } from "../firebase";
+import { applyCarrierPayment, carrierPayrollProgress } from "../utils/carrierPayment";
+import { fmtCurrency } from "../utils/format";
 import { newestFirst } from "../utils/syncedList";
 import { toTitleName, unshout } from "../utils/textCase";
 
@@ -129,6 +133,9 @@ export async function createCarrierPayroll({
   const rows = items.map(normalizeItem);
   if (rows.length === 0) throw new Error("La nómina necesita al menos un transportista");
   for (const row of rows) assertItem(row);
+  if (new Set(rows.map((r) => r.carrierId)).size !== rows.length) {
+    throw new Error("Un transportista aparece dos veces: la nómina lleva una sola fila por transportista");
+  }
   return carrierPayrollsService.create({
     name: title,
     periodFrom: periodFrom || null,
@@ -156,4 +163,135 @@ export async function deleteCarrierPayroll(id) {
     throw new Error("La nómina ya pagó: revierte el pago antes de eliminarla");
   }
   await carrierPayrollsService.remove(id);
+}
+
+const uid = () => auth.currentUser?.uid || null;
+const nowIso = () => new Date().toISOString();
+
+// La fila del transportista dentro de la nómina. Hay una sola por
+// transportista: el reparto lee sus resúmenes, y dos filas abonarían dos veces
+// sobre los mismos.
+const rowOf = (items, carrierId) => (items || []).find((it) => it.carrierId === carrierId);
+
+const withRow = (items, carrierId, patch) =>
+  items.map((it) => (it.carrierId === carrierId ? { ...it, ...patch } : it));
+
+// El estado de la nómina sale de sus filas: pagada cuando están todas, y con la
+// marca de las transferencias cuando salieron todas las de banco. Las marcas no
+// se vuelven a escribir si ya están, y se borran si una fila vuelve atrás.
+function statePatch(items, before) {
+  const { allPaid, bankPaid } = carrierPayrollProgress(items);
+  const patch = { status: allPaid ? "paid" : "pending" };
+  if (bankPaid !== !!before.bankPaidAt) {
+    patch.bankPaidAt = bankPaid ? nowIso() : null;
+    patch.bankPaidBy = bankPaid ? uid() : null;
+  }
+  if (allPaid !== !!before.paidAt) {
+    patch.paidAt = allPaid ? nowIso() : null;
+    patch.paidBy = allPaid ? uid() : null;
+  }
+  return patch;
+}
+
+// Reparte el monto de una fila sobre los resúmenes abiertos del transportista:
+// escribe un abono en cada uno y marca pagados los que el pago cubre enteros.
+// El abono va antes que la marca, porque un resumen pagado está congelado, y
+// lleva el id de la nómina y el suyo propio para que revertir saque exactamente
+// esos y no los que se cargaron a mano.
+//
+// Devuelve las aplicaciones con el id de cada abono, que es lo que se guarda en
+// la fila.
+async function applyRowPayment(payroll, row) {
+  const summaries = await paymentsService.listByCarrier(row.carrierId);
+  const { applications, leftover } = applyCarrierPayment(row.amount, summaries);
+  if (leftover > 0) {
+    throw new Error(
+      `A ${row.carrierName || "este transportista"} le sobran ${fmtCurrency(leftover)}: ya no debe lo que la nómina le paga. Revisa sus resúmenes.`,
+    );
+  }
+  const applied = [];
+  for (const app of applications) {
+    const abonoId = newAbonoId();
+    await paymentsService.addAbono(app.paymentId, {
+      id: abonoId,
+      amount: app.amount,
+      notes: `Nómina de transporte: ${payroll.name}`,
+      carrierPayrollId: payroll.id,
+    });
+    // Cierra el resumen que el pago cubrió entero, junto con sus vueltas.
+    if (app.kind === "settle") await paymentsService.markPaid(app.paymentId);
+    applied.push({ ...app, abonoId });
+  }
+  return applied;
+}
+
+// Guarda la fila recién pagada antes de seguir con la próxima: la plata ya se
+// movió en los resúmenes, y un corte a mitad no puede dejarla sin registro.
+async function saveRowPaid(payroll, items, carrierId, patch) {
+  const next = withRow(items, carrierId, patch);
+  await carrierPayrollsService.update(payroll.id, {
+    items: next,
+    ...statePatch(next, payroll),
+    updatedByName: signerName(),
+  });
+  return next;
+}
+
+// Paga las transferencias que falten, una fila a la vez. `onRowPaid` recibe
+// cada fila apenas su plata se movió, para el avance en pantalla.
+export async function payBankRows(payrollId, { onRowPaid } = {}) {
+  const payroll = await carrierPayrollsService.getById(payrollId);
+  if (!payroll) throw new Error("Nómina no encontrada");
+  const pending = carrierPayrollProgress(payroll.items).bankPending;
+  if (pending.length === 0) throw new Error("Esta nómina no tiene transferencias pendientes");
+  let items = payroll.items;
+  for (const row of pending) {
+    const applications = await applyRowPayment(payroll, row);
+    items = await saveRowPaid(payroll, items, row.carrierId, { paidAt: nowIso(), paidBy: uid(), applications });
+    onRowPaid?.(row);
+  }
+  return items;
+}
+
+// Marca entregado el cheque de una fila, con el banco, el número y la fecha que
+// quedan como registro.
+export async function payChequeRow(payrollId, carrierId, cheque = {}) {
+  const payroll = await carrierPayrollsService.getById(payrollId);
+  if (!payroll) throw new Error("Nómina no encontrada");
+  const row = rowOf(payroll.items, carrierId);
+  if (!row) throw new Error("La fila no está en la nómina");
+  if (row.method !== "cheque") throw new Error("La fila no se paga con cheque");
+  if (row.paidAt) throw new Error("La fila ya está pagada");
+  const applications = await applyRowPayment(payroll, row);
+  return saveRowPaid(payroll, payroll.items, carrierId, {
+    paidAt: nowIso(),
+    paidBy: uid(),
+    applications,
+    cheque: {
+      bankCode: cheque.bankCode || row.cheque?.bankCode || "",
+      chequeNumber: String(cheque.chequeNumber || row.cheque?.chequeNumber || "").trim(),
+      dueDate: cheque.dueDate || row.cheque?.dueDate || null,
+    },
+  });
+}
+
+// Deshace el pago de una fila: reabre los resúmenes que cerró y saca los abonos
+// que escribió, en el orden inverso al del pago. Lo que ya no está se saltea,
+// así reintentar después de un corte termina el trabajo en vez de fallar.
+export async function revertCarrierPayrollRow(payrollId, carrierId) {
+  const payroll = await carrierPayrollsService.getById(payrollId);
+  if (!payroll) throw new Error("Nómina no encontrada");
+  const row = rowOf(payroll.items, carrierId);
+  if (!row) throw new Error("La fila no está en la nómina");
+  if (!row.paidAt) throw new Error("La fila no está pagada");
+  for (const app of [...(row.applications || [])].reverse()) {
+    const summary = await paymentsService.getById(app.paymentId);
+    if (!summary) continue;
+    // La marca de pagado primero: un resumen pagado no deja tocar sus abonos.
+    if (summary.status === "paid") await paymentsService.revertPaid(app.paymentId);
+    if (app.abonoId && (summary.abonos || []).some((a) => a.id === app.abonoId)) {
+      await paymentsService.removeAbono(app.paymentId, app.abonoId);
+    }
+  }
+  return saveRowPaid(payroll, payroll.items, carrierId, { paidAt: null, paidBy: null, applications: [] });
 }
