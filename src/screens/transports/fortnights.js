@@ -14,12 +14,17 @@ export const compactDate = (iso) => {
 };
 
 // La confirmación de pagar un resumen dice lo que falta pagar: lo abonado ya se
-// pagó. La usan la quincena y el detalle de un resumen suelto.
-export function payPaymentMessage(name, payment) {
+// pagó. La usan la quincena y el detalle de un resumen. Con `fortnightName`
+// agrega dónde está, porque pagarlo no marca pagada a su quincena.
+export function payPaymentMessage(name, payment, fortnightName = "") {
   const { pending, paid, total } = paymentSplit(payment);
-  return paid > 0
-    ? `Marcar el resumen "${name}" como pagado. De ${fmtCurrency(total)} ya se abonaron ${fmtCurrency(paid)}: falta pagar ${fmtCurrency(pending)}.`
-    : `Marcar el resumen "${name}" (${fmtCurrency(total)}) como pagado.`;
+  const head =
+    paid > 0
+      ? `Marcar el resumen "${name}" como pagado. De ${fmtCurrency(total)} ya se abonaron ${fmtCurrency(paid)}: falta pagar ${fmtCurrency(pending)}.`
+      : `Marcar el resumen "${name}" (${fmtCurrency(total)}) como pagado.`;
+  return fortnightName
+    ? `${head} Está en la quincena "${fortnightName}", que sigue pendiente hasta que la marques pagada.`
+    : head;
 }
 
 // Ordena quincenas por período (periodFrom, la más reciente primero), no por
