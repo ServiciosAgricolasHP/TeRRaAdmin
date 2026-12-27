@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   draftRowsOf,
+  editedRow,
   openSummariesByCarrier,
   pendingGroupsOf,
   periodOfRows,
@@ -150,6 +151,70 @@ describe("draftRowsOf", () => {
   });
 });
 
+describe("editedRow", () => {
+  const base = {
+    carrierId: "c1",
+    alias: "Alfa",
+    method: "bank",
+    debt: 500_000,
+    amount: 500_000,
+    summaries: [
+      { id: "viejo", pending: 200_000, total: 200_000, paid: 0, settled: false, inSource: true },
+      { id: "nuevo", pending: 300_000, total: 300_000, paid: 0, settled: false, inSource: true },
+    ],
+  };
+
+  it("sin editar paga todos sus resúmenes y toda la deuda", () => {
+    const got = editedRow(base);
+    expect(got.amount).toBe(500_000);
+    expect(got.payable).toBe(500_000);
+    expect(got.paymentIds).toEqual([]);
+    expect(got.summaries.map((s) => [s.picked, s.applied])).toEqual([
+      [true, 200_000],
+      [true, 300_000],
+    ]);
+  });
+
+  it("al sacar un resumen paga solo los que quedan, y los nombra", () => {
+    const got = editedRow(base, { excludedPaymentIds: ["viejo"] });
+    expect(got.amount).toBe(300_000);
+    expect(got.payable).toBe(300_000);
+    expect(got.paymentIds).toEqual(["nuevo"]);
+    expect(got.summaries.map((s) => [s.picked, s.applied])).toEqual([
+      [false, 0],
+      [true, 300_000],
+    ]);
+  });
+
+  it("un monto más bajo se reparte sobre los tildados, del más antiguo al más nuevo", () => {
+    const got = editedRow(base, { amount: 250_000 });
+    expect(got.summaries.map((s) => s.applied)).toEqual([200_000, 50_000]);
+    expect(got.over).toBe(false);
+  });
+
+  it("un monto mayor a lo que suman los tildados queda marcado", () => {
+    expect(editedRow(base, { excludedPaymentIds: ["nuevo"], amount: 300_000 }).over).toBe(true);
+    expect(editedRow(base, { amount: 500_001 }).over).toBe(true);
+  });
+
+  it("deja pasar la forma de pago y el cheque editados", () => {
+    const got = editedRow(base, { method: "cheque", cheque: { chequeNumber: "123" } });
+    expect(got.method).toBe("cheque");
+    expect(got.cheque).toEqual({ chequeNumber: "123" });
+  });
+
+  it("un resumen ya cubierto no recibe plata", () => {
+    const row = {
+      ...base,
+      debt: 300_000,
+      summaries: [{ id: "cubierto", pending: 0, settled: true, inSource: true }, base.summaries[1]],
+    };
+    const got = editedRow(row);
+    expect(got.payable).toBe(300_000);
+    expect(got.summaries.map((s) => s.applied)).toEqual([0, 300_000]);
+  });
+});
+
 describe("rowsTotals", () => {
   it("suma el total y lo separa por forma de pago", () => {
     const rows = [
@@ -177,6 +242,18 @@ describe("periodOfRows", () => {
       { summaries: [{ periodFrom: "2026-10-20", periodTo: "2026-12-02" }] },
     ];
     expect(periodOfRows(rows)).toEqual({ periodFrom: "2026-10-20", periodTo: "2026-12-02" });
+  });
+
+  it("no cuenta los resúmenes que la fila dejó fuera", () => {
+    const rows = [
+      {
+        summaries: [
+          { periodFrom: "2026-10-01", periodTo: "2026-10-15", picked: false },
+          { periodFrom: "2026-11-01", periodTo: "2026-11-15", picked: true },
+        ],
+      },
+    ];
+    expect(periodOfRows(rows)).toEqual({ periodFrom: "2026-11-01", periodTo: "2026-11-15" });
   });
 
   it("sin fechas queda sin período", () => {

@@ -18,6 +18,13 @@ const accountKeyOf = (bank) => `${bank?.bankCode || ""}|${bank?.accountNumber ||
 const hasAccount = (bank) => !!(bank?.accountNumber && bank?.bankCode && bank?.holderRut);
 const accountText = (bank) => `${bank?.accountNumber || "sin cuenta"} (banco ${bank?.bankCode || "?"})`;
 
+// Lo que la fila puede pagar: lo que suman los resúmenes que paga. Una fila que
+// los paga todos puede pagar toda la deuda del transportista.
+const payableOf = (r) => Number(r.payable ?? r.debt) || 0;
+
+// Los resúmenes que la fila paga: los que quedaron tildados en su desglose.
+const pickedOf = (r) => (r.summaries || NONE).filter((s) => s.picked !== false);
+
 // Una fila de transferencia sin cuenta no puede entrar al archivo del banco.
 function missingAccount(ctx) {
   return ctx.rows
@@ -32,12 +39,35 @@ function missingAccount(ctx) {
 // La nómina paga deuda, así que no puede pagar más de la que hay.
 function overPaid(ctx) {
   return ctx.rows
-    .filter((r) => Number(r.amount) > Number(r.debt))
+    .filter((r) => Number(r.amount) > payableOf(r))
     .map((r) => ({
       carrierId: r.carrierId,
       alias: r.alias,
-      detail: `Le paga ${fmtCurrency(r.amount)} y debe ${fmtCurrency(r.debt)}.`,
+      detail: `Le paga ${fmtCurrency(r.amount)} y los resúmenes que paga suman ${fmtCurrency(payableOf(r))}.`,
     }));
+}
+
+// Una fila que paga un resumen y deja fuera otro más antiguo. La plata de un
+// transportista se reparte del resumen más antiguo al más nuevo, así que saltarse
+// uno es a propósito y conviene verlo antes de guardar.
+function skipsOlder(ctx) {
+  const found = [];
+  for (const r of ctx.rows) {
+    const summaries = r.summaries || NONE;
+    let last = -1;
+    summaries.forEach((s, i) => {
+      if (s.picked !== false) last = i;
+    });
+    const skipped = summaries.filter((s, i) => s.picked === false && s.pending > 0 && i < last);
+    if (skipped.length === 0) continue;
+    const total = skipped.reduce((sum, s) => sum + s.pending, 0);
+    found.push({
+      carrierId: r.carrierId,
+      alias: r.alias,
+      detail: `Deja fuera ${plural(skipped.length, "resumen más antiguo", "resúmenes más antiguos")} que los que paga: ${fmtCurrency(total)} que siguen pendientes.`,
+    });
+  }
+  return found;
 }
 
 // La cuenta cambió desde la última nómina que le transfirió.
@@ -85,7 +115,7 @@ function unpricedTrips(ctx) {
   const found = [];
   for (const r of ctx.rows) {
     const tripIds = new Set();
-    for (const s of r.summaries || NONE) {
+    for (const s of pickedOf(r)) {
       for (const id of ctx.paymentsById.get(s.id)?.tripIds || NONE) tripIds.add(id);
     }
     const sinPrecio = [...tripIds].map((id) => ctx.tripsById.get(id)).filter((t) => t && isUnpricedTrip(t));
@@ -111,6 +141,12 @@ export const CARRIER_PAYROLL_CHECKS = [
     severity: SEVERITY.red,
     title: "Paga más de lo que se debe",
     run: overPaid,
+  },
+  {
+    id: "skipsOlder",
+    severity: SEVERITY.orange,
+    title: "Deja un resumen más antiguo sin pagar",
+    run: skipsOlder,
   },
   {
     id: "accountChanged",

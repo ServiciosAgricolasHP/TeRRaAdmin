@@ -8,6 +8,10 @@ import { dmyOf } from "../../../utils/dates";
 // por fila, con su deuda, lo que se le paga y cómo. Cada fila se despliega para
 // ver de qué resúmenes sale esa deuda, en el orden en que la nómina los va a
 // cubrir: del más antiguo al más nuevo.
+//
+// Ahí mismo se elige cuáles paga: vienen todos tildados y destildar uno lo deja
+// fuera, con el monto de la fila siguiéndolos. Si el monto se baja a mano, la
+// plata se reparte sobre los tildados y cada uno dice cuánto le toca.
 
 const NONE = [];
 
@@ -22,7 +26,15 @@ function summaryNote(s) {
   return "";
 }
 
-export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onRemove }) {
+// Cuántos resúmenes paga la fila, de los que tiene.
+function summaryCount(row) {
+  const all = (row.summaries || NONE).length;
+  const picked = (row.summaries || NONE).filter((s) => s.picked !== false).length;
+  if (picked === all) return `${all} resumen${all === 1 ? "" : "es"}`;
+  return `${picked} de ${all} resúmenes`;
+}
+
+export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onTogglePayment, onPickAll, onRemove }) {
   const isMobile = useIsMobile();
   const [expanded, setExpanded] = useState(() => new Set());
 
@@ -42,16 +54,52 @@ export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onRemove }
     );
   }
 
+  const summaryLine = (s) => (
+    <>
+      <span className={s.inSource ? "" : "italic"}>{periodText(s)}</span>
+      <span className="tabular-nums text-[var(--color-text)]">{fmtCurrency(s.pending)}</span>
+      {s.picked && s.pending > 0 && s.applied === 0 && <span>· no le alcanza la plata</span>}
+      {s.applied > 0 && s.applied < s.pending && (
+        <span className="text-[var(--color-accent)]">· le abona {fmtCurrency(s.applied)}</span>
+      )}
+      {!s.inSource && <span className="text-[var(--color-warning)]">· más antiguo, fuera de lo elegido</span>}
+      {summaryNote(s) && <span>· {summaryNote(s)}</span>}
+    </>
+  );
+
+  // Un resumen que ya está cubierto no se tilda: la nómina no le paga nada.
   const breakdown = (row) => (
     <ul className="space-y-1 text-xs text-[var(--color-muted)]">
       {(row.summaries || NONE).map((s) => (
-        <li key={s.id} className="flex flex-wrap items-baseline gap-x-2">
-          <span className={s.inSource ? "" : "italic"}>{periodText(s)}</span>
-          <span className="tabular-nums text-[var(--color-text)]">{fmtCurrency(s.pending)}</span>
-          {!s.inSource && <span className="text-[var(--color-warning)]">· más antiguo, fuera de lo elegido</span>}
-          {summaryNote(s) && <span>· {summaryNote(s)}</span>}
+        <li key={s.id}>
+          {s.pending <= 0 ? (
+            <div className="flex flex-wrap items-baseline gap-x-2 pl-5">{summaryLine(s)}</div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onTogglePayment(row.carrierId, s.id)}
+              title={s.picked ? "Dejar este resumen fuera de la nómina" : "Volver a pagar este resumen"}
+              className={`flex min-h-8 w-full flex-wrap items-baseline gap-x-2 text-left ${
+                s.picked ? "" : "opacity-60"
+              }`}
+            >
+              <span className="w-4 shrink-0 text-[var(--color-accent)]">{s.picked ? "☑" : "☐"}</span>
+              {summaryLine(s)}
+            </button>
+          )}
         </li>
       ))}
+      {(row.paymentIds || NONE).length > 0 && (
+        <li>
+          <button
+            type="button"
+            onClick={() => onPickAll(row.carrierId)}
+            className="min-h-8 text-[var(--color-accent)] hover:underline"
+          >
+            ↩ Volver a tildarlos todos
+          </button>
+        </li>
+      )}
     </ul>
   );
 
@@ -110,8 +158,7 @@ export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onRemove }
               </button>
             </div>
             <div className="mt-1 text-xs text-[var(--color-muted)]">
-              Debe <span className="tabular-nums">{fmtCurrency(row.debt)}</span> · {(row.summaries || NONE).length} resumen
-              {(row.summaries || NONE).length === 1 ? "" : "es"}
+              Debe <span className="tabular-nums">{fmtCurrency(row.debt)}</span> · paga {summaryCount(row)}
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               {methodButtons(row)}
@@ -141,9 +188,7 @@ export function CarrierPayrollRows({ rows = NONE, onAmount, onMethod, onRemove }
             <td className="py-2">
               <button type="button" onClick={() => toggle(row.carrierId)} className="min-h-8 text-left">
                 {expanded.has(row.carrierId) ? "▾" : "▸"} <span className="font-medium">{row.alias}</span>
-                <span className="ml-2 text-xs text-[var(--color-muted)]">
-                  {(row.summaries || NONE).length} resumen{(row.summaries || NONE).length === 1 ? "" : "es"}
-                </span>
+                <span className="ml-2 text-xs text-[var(--color-muted)]">{summaryCount(row)}</span>
               </button>
               {expanded.has(row.carrierId) && <div className="mt-1">{breakdown(row)}</div>}
             </td>

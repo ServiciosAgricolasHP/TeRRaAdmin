@@ -7,10 +7,11 @@
 // plata, que se reparte del resumen más antiguo al más nuevo
 // (`carrierPayment.js`), nunca aterriza en un resumen que la fila no nombra.
 
-import { carrierDebtOf, openSummariesOf } from "./carrierPayment";
+import { carrierDebtOf, openSummariesOf, splitPayment } from "./carrierPayment";
 import { paymentSplit } from "./transportPayments";
 
 const NONE = [];
+const NO_EDIT = {};
 
 // Los resúmenes abiertos de cada transportista, del más antiguo al más nuevo.
 export function openSummariesByCarrier(payments = NONE) {
@@ -70,6 +71,9 @@ export function pendingGroupsOf(payments = NONE) {
 // desglose dice si venía del origen (`inSource`) y si sus abonos ya lo cubren
 // (`settled`), que es un resumen al que la nómina no le paga nada: lo que le
 // falta es la marca de pagado, que se pone desde el resumen.
+//
+// La fila nace pagando todos sus resúmenes; de cuáles paga y con cuánta plata
+// se encarga `editedRow`.
 export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
   const open = openSummariesOf(summaries);
   const debt = carrierDebtOf(open);
@@ -114,12 +118,44 @@ export function draftRowsOf({ payments = NONE, carriers = NONE, source = {} } = 
     .sort((a, b) => a.alias.localeCompare(b.alias));
 }
 
+// La fila como queda con lo editado encima: los resúmenes que saca, el monto,
+// la forma de pago y los datos del cheque.
+//
+// Los resúmenes tildados son los que paga, y su monto nace siendo lo que suman
+// (`payable`). Bajarlo lo convierte en un abono sobre ese grupo, que se reparte
+// del más antiguo al más nuevo: cada resumen dice cuánta plata le toca
+// (`applied`), así la fila muestra dónde aterriza antes de pagarla. Un monto
+// mayor queda marcado (`over`) en vez de topado mientras se escribe, que haría
+// saltar el campo; con uno así la nómina no se guarda.
+//
+// `paymentIds` nombra los resúmenes que paga cuando se sacó alguno; vacío
+// significa toda su deuda, que es como se guarda la fila.
+export function editedRow(row, edit = NO_EDIT) {
+  const excluded = new Set(edit.excludedPaymentIds || NONE);
+  const summaries = row.summaries || NONE;
+  const picked = summaries.filter((s) => !excluded.has(s.id));
+  const payable = picked.reduce((sum, s) => sum + s.pending, 0);
+  const amount = edit.amount === undefined ? payable : Math.max(0, edit.amount);
+  const { applications } = splitPayment(amount, picked);
+  const appliedOf = new Map(applications.map((a) => [a.paymentId, a.amount]));
+  return {
+    ...row,
+    method: edit.method || row.method,
+    cheque: edit.cheque || null,
+    amount,
+    payable,
+    over: amount > payable,
+    paymentIds: picked.length === summaries.length ? [] : picked.map((s) => s.id),
+    summaries: summaries.map((s) => ({ ...s, picked: !excluded.has(s.id), applied: appliedOf.get(s.id) || 0 })),
+  };
+}
+
 // El período que cubre la nómina: del comienzo más antiguo al fin más nuevo de
 // los resúmenes que paga. Es referencial, como el de las quincenas.
 export function periodOfRows(rows = NONE) {
   const days = [];
   for (const row of rows) {
-    for (const s of row.summaries || NONE) {
+    for (const s of (row.summaries || NONE).filter((x) => x.picked !== false)) {
       if (s.periodFrom) days.push(s.periodFrom);
       if (s.periodTo) days.push(s.periodTo);
     }

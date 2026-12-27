@@ -260,6 +260,8 @@ export function CarrierPayrollCreateModal({
           rows={rows}
           onAmount={draft.setAmount}
           onMethod={draft.setMethod}
+          onTogglePayment={draft.togglePayment}
+          onPickAll={draft.pickAllPayments}
           onRemove={draft.removeRow}
         />
 

@@ -54,12 +54,16 @@ const money = (v) => Math.max(0, Math.round(Number(v) || 0));
 // al generar la nómina, porque el archivo del banco se arma con eso y la ficha
 // puede cambiar después; en una de cheque, el banco, el número y la fecha, que
 // son solo registro.
+//
+// `paymentIds` nombra los resúmenes que la fila paga cuando se eligieron
+// algunos; vacío significa toda la deuda del transportista.
 function normalizeItem(item) {
   const method = item.method === "cheque" ? "cheque" : "bank";
   const base = {
     carrierId: item.carrierId,
     carrierName: item.carrierName || "",
     method,
+    paymentIds: [...(item.paymentIds || [])],
     pending: money(item.pending),
     amount: money(item.amount),
     paidAt: null,
@@ -91,8 +95,9 @@ function normalizeItem(item) {
 }
 
 // Revisa una fila antes de guardarla. El monto en cero no se paga y nunca pasa
-// de lo que se debe, y una fila de transferencia sin cuenta no puede entrar al
-// archivo del banco: quien no tiene datos bancarios se paga con cheque.
+// de lo que se debe —lo que suman los resúmenes que paga—, y una fila de
+// transferencia sin cuenta no puede entrar al archivo del banco: quien no tiene
+// datos bancarios se paga con cheque.
 function assertItem(item) {
   if (!item.carrierId) throw new Error("Falta el transportista de una fila");
   if (item.amount <= 0) throw new Error(`El monto de ${item.carrierName || "una fila"} tiene que ser mayor a 0`);
@@ -193,8 +198,8 @@ function statePatch(items, before) {
   return patch;
 }
 
-// Reparte el monto de una fila sobre los resúmenes abiertos del transportista:
-// escribe un abono en cada uno y marca pagados los que el pago cubre enteros.
+// Reparte el monto de una fila sobre los resúmenes que paga, del más antiguo al
+// más nuevo: escribe un abono en cada uno y marca pagados los que cubre enteros.
 // El abono va antes que la marca, porque un resumen pagado está congelado, y
 // lleva el id de la nómina y el suyo propio para que revertir saque exactamente
 // esos y no los que se cargaron a mano.
@@ -203,7 +208,11 @@ function statePatch(items, before) {
 // la fila.
 async function applyRowPayment(payroll, row) {
   const summaries = await paymentsService.listByCarrier(row.carrierId);
-  const { applications, leftover } = applyCarrierPayment(row.amount, summaries);
+  // Una fila que nombra resúmenes paga solo esos; una que no, toda la deuda del
+  // transportista.
+  const ids = row.paymentIds || [];
+  const scope = ids.length > 0 ? summaries.filter((p) => ids.includes(p.id)) : summaries;
+  const { applications, leftover } = applyCarrierPayment(row.amount, scope);
   if (leftover > 0) {
     throw new Error(
       `A ${row.carrierName || "este transportista"} le sobran ${fmtCurrency(leftover)}: ya no debe lo que la nómina le paga. Revisa sus resúmenes.`,

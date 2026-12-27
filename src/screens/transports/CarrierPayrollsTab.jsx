@@ -204,7 +204,8 @@ export function CarrierPayrollsTab() {
                 carrierName: r.carrierName,
                 method: r.method,
                 bank: r.bank,
-                pending: r.debt,
+                paymentIds: r.paymentIds,
+                pending: r.payable,
                 amount: r.amount,
               })),
             });

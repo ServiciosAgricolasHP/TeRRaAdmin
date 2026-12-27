@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   applyCarrierPayment,
+  splitPayment,
   carrierDebtOf,
   carrierPayrollProgress,
   compareOldestFirst,
@@ -134,6 +135,31 @@ describe("applyCarrierPayment", () => {
       applications: [{ paymentId: "chico", amount: 2500, kind: "abono" }],
       leftover: 0,
     });
+  });
+});
+
+describe("splitPayment", () => {
+  it("reparte sobre una lista de pendientes, del primero al último", () => {
+    const { applications, leftover } = splitPayment(250_000, [
+      { id: "a", pending: 200_000 },
+      { id: "b", pending: 300_000 },
+    ]);
+    expect(applications).toEqual([
+      { paymentId: "a", amount: 200_000, kind: "settle" },
+      { paymentId: "b", amount: 50_000, kind: "abono" },
+    ]);
+    expect(leftover).toBe(0);
+  });
+
+  it("lo que sobra queda en leftover y nada se reparte de más", () => {
+    const { applications, leftover } = splitPayment(300_000, [{ id: "a", pending: 100_000 }]);
+    expect(applications).toEqual([{ paymentId: "a", amount: 100_000, kind: "settle" }]);
+    expect(leftover).toBe(200_000);
+  });
+
+  it("sin monto ni lista no reparte nada", () => {
+    expect(splitPayment(0, [{ id: "a", pending: 100 }])).toEqual({ applications: [], leftover: 0 });
+    expect(splitPayment(100)).toEqual({ applications: [], leftover: 100 });
   });
 });
 

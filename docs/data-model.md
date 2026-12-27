@@ -453,12 +453,13 @@ Un pago a varios transportistas: lo que se transfiere o se paga con cheque, y so
 - `method`: `"bank"` (transferencia, entra al archivo del banco) o `"cheque"` (no entra y se marca pagada por su cuenta, como el efectivo de una nómina de trabajadores)
 - `bank`: solo en `method: "bank"`. `{ holderRut, holderName, bankCode, accountType, accountNumber, email }`, copia de `carriers.bank` al generar, porque el archivo del banco se arma con eso y la ficha puede cambiar después
 - `cheque`: solo en `method: "cheque"`. `{ bankCode, chequeNumber, dueDate }`, que se anotan al marcar la fila pagada, que es cuando se escribe el cheque. Son solo registro: la nómina no escribe nada en `commitments`
-- `pending`: lo que el transportista debía al generar (`carrierDebtOf`, `utils/carrierPayment.js`)
+- `paymentIds` (ref→`transportPayments`[]): los resúmenes que la fila paga, cuando al generarla se eligieron algunos. Vacío significa toda la deuda del transportista, que es lo habitual: el reparto recorre entonces sus resúmenes abiertos al momento de pagar
+- `pending`: lo que suman los resúmenes que la fila paga, al generarla (toda su deuda, si los paga todos: `carrierDebtOf`, `utils/carrierPayment.js`)
 - `amount`: lo que se le paga, mayor a 0 y nunca más que `pending`
 - `paidAt`, `paidBy`: cuándo se pagó esa fila. Las de transferencia se sellan juntas al salir las transferencias; las de cheque, una a una
-- `applications`: `[{ paymentId, amount, kind, abonoId }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente) y el id del abono que escribió en él. Se llena al pagar la fila y es lo que permite revertirla: deshacerla reabre los resúmenes que cerró y saca esos abonos, no los que se cargaron a mano. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo
+- `applications`: `[{ paymentId, amount, kind, abonoId }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente) y el id del abono que escribió en él. Se llena al pagar la fila y es lo que permite revertirla: deshacerla reabre los resúmenes que cerró y saca esos abonos, no los que se cargaron a mano. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo, sobre los que nombra `paymentIds` o, si no nombra ninguno, sobre todos los que el transportista tiene abiertos
 
-> **Pagar una fila escribe en los resúmenes del transportista**: un abono por cada uno que alcanza, y la marca de pagado en los que cubre enteros, con la cascada a sus vueltas. El abono va antes que la marca, porque un resumen pagado está congelado. Una fila solo se paga si el transportista todavía debe lo que dice: si entre generar y pagar su deuda bajó, la fila no se paga y lo dice.
+> **Pagar una fila escribe en los resúmenes del transportista**: un abono por cada uno de los que paga que alcanza, y la marca de pagado en los que cubre enteros, con la cascada a sus vueltas. El abono va antes que la marca, porque un resumen pagado está congelado. Una fila solo se paga si el transportista todavía debe lo que dice: si entre generar y pagar su deuda bajó, la fila no se paga y lo dice.
 
 ### `companies`
 Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el usuario elige cuál opera y se persiste en `localStorage`.

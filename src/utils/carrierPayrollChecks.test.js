@@ -38,6 +38,24 @@ describe("carrierPayrollChecks", () => {
     expect(checks[0].items[0].detail).toContain("$150.000");
   });
 
+  it("avisa cuando la fila deja fuera un resumen más antiguo que los que paga", () => {
+    const summaries = [
+      { id: "viejo", pending: 80_000, picked: false },
+      { id: "nuevo", pending: 100_000, picked: true },
+    ];
+    const checks = found([row("c1", "Ríos", { summaries, payable: 100_000 })]);
+    expect(idsOf(checks)).toEqual(["skipsOlder"]);
+    expect(checks[0].items[0].detail).toContain("$80.000");
+  });
+
+  it("no avisa si lo que deja fuera es más nuevo que lo que paga", () => {
+    const summaries = [
+      { id: "viejo", pending: 100_000, picked: true },
+      { id: "nuevo", pending: 80_000, picked: false },
+    ];
+    expect(found([row("c1", "Ríos", { summaries, payable: 100_000 })])).toEqual([]);
+  });
+
   it("avisa cuando la cuenta cambió desde la última nómina que le transfirió", () => {
     const payrolls = [
       { name: "Nómina de Diciembre", items: [{ carrierId: "c1", method: "cheque" }] },

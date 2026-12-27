@@ -34,33 +34,43 @@ export function carrierDebtOf(payments = NONE) {
   return openSummariesOf(payments).reduce((s, p) => s + paymentSplit(p).pending, 0);
 }
 
-// A qué resumen va cada peso de un pago: recorre los resúmenes abiertos del más
-// antiguo al más nuevo cerrando los que alcanza a cubrir enteros (`settle`) y,
-// en el primero que no alcanza, deja el resto como abono y se detiene.
+// A qué resumen va cada peso de un pago, sobre una lista `[{ id, pending }]` ya
+// ordenada del más antiguo al más nuevo: cierra los que alcanza a cubrir
+// enteros (`settle`) y, en el primero que no alcanza, deja el resto como abono
+// y se detiene.
 //
-// Un resumen cuyos abonos ya cubren su total no recibe nada y tampoco se
-// cierra: lo que le falta es la marca de pagado, que se pone desde el resumen.
-// La nómina solo toca lo que paga.
+// Un resumen sin nada pendiente no recibe nada y tampoco se cierra: lo que le
+// falta es la marca de pagado, que se pone desde el resumen. La nómina solo
+// toca lo que paga.
 //
 // Devuelve también `leftover`, lo que sobró del pago: la nómina no deja pagar
 // más de lo que se debe, así que un sobrante avisa que el monto no corresponde
 // a la deuda con la que se armó.
-export function applyCarrierPayment(amount, payments = NONE) {
+export function splitPayment(amount, pendings = NONE) {
   const applications = [];
   let left = Math.max(0, Math.round(Number(amount) || 0));
-  for (const p of openSummariesOf(payments)) {
+  for (const { id, pending } of pendings) {
     if (left <= 0) break;
-    const { pending } = paymentSplit(p);
     if (pending <= 0) continue;
     const applied = Math.min(left, pending);
     applications.push({
-      paymentId: p.id,
+      paymentId: id,
       amount: applied,
       kind: applied === pending ? "settle" : "abono",
     });
     left -= applied;
   }
   return { applications, leftover: left };
+}
+
+// El reparto de un pago sobre los resúmenes de un transportista, con lo que le
+// falta a cada uno (`paymentSplit`) y del más antiguo al más nuevo. Quien quiere
+// pagar solo algunos le pasa esos.
+export function applyCarrierPayment(amount, payments = NONE) {
+  return splitPayment(
+    amount,
+    openSummariesOf(payments).map((p) => ({ id: p.id, pending: paymentSplit(p).pending })),
+  );
 }
 
 // Cómo va el pago de una nómina, derivado siempre de sus filas: cuántas se

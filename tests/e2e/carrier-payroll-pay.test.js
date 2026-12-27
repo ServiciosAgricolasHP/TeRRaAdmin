@@ -101,6 +101,69 @@ describe("pagar una nómina de transporte", () => {
     ]);
   });
 
+  it("una fila que nombra resúmenes paga solo esos, aunque haya uno más antiguo", async () => {
+    await seedCarriers();
+    const { viejo, nuevo, vueltaVieja, vueltaNueva } = await seedDosResumenes();
+
+    const nomina = await createCarrierPayroll({
+      name: "Pago del resumen nuevo",
+      items: [
+        {
+          carrierId: RIOS,
+          carrierName: "Ríos",
+          method: "bank",
+          bank: BANCO,
+          paymentIds: [nuevo.id],
+          pending: 3_000_000,
+          amount: 3_000_000,
+        },
+      ],
+    });
+    await payBankRows(nomina.id);
+
+    // El más antiguo queda intacto: no recibió plata ni se cerró.
+    const intacto = await get("transportPayments", viejo.id);
+    expect(intacto.status).toBe("pending");
+    expect(intacto.abonos || []).toEqual([]);
+    expect((await get("transports", vueltaVieja.id)).status).toBe("pending");
+
+    const pagado = await get("transportPayments", nuevo.id);
+    expect(pagado.status).toBe("paid");
+    expect(pagado.abonos.map((a) => a.amount)).toEqual([3_000_000]);
+    expect((await get("transports", vueltaNueva.id)).status).toBe("paid");
+
+    const guardada = await carrierPayrollsService.getById(nomina.id);
+    expect(filaDe(guardada, RIOS).applications).toEqual([
+      { paymentId: nuevo.id, amount: 3_000_000, kind: "settle", abonoId: expect.any(String) },
+    ]);
+  });
+
+  it("revertir una fila que nombra resúmenes deshace solo lo suyo", async () => {
+    await seedCarriers();
+    const { viejo, nuevo } = await seedDosResumenes();
+    const nomina = await createCarrierPayroll({
+      name: "Pago del resumen nuevo",
+      items: [
+        {
+          carrierId: RIOS,
+          carrierName: "Ríos",
+          method: "bank",
+          bank: BANCO,
+          paymentIds: [nuevo.id],
+          pending: 3_000_000,
+          amount: 1_000_000,
+        },
+      ],
+    });
+    await payBankRows(nomina.id);
+    expect((await abonosDe(nuevo.id)).map((a) => a.amount)).toEqual([1_000_000]);
+
+    await revertCarrierPayrollRow(nomina.id, RIOS);
+    expect(await abonosDe(nuevo.id)).toEqual([]);
+    expect(await abonosDe(viejo.id)).toEqual([]);
+    expect((await get("transportPayments", nuevo.id)).status).toBe("pending");
+  });
+
   it("revertir una fila reabre lo que cerró y saca sus abonos", async () => {
     await seedCarriers();
     const { viejo, nuevo, vueltaVieja } = await seedDosResumenes();
