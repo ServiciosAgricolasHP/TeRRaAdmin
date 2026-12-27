@@ -298,6 +298,11 @@ const FLOWS = [
       await seen(detail.getByText("Transportes Ríos Ltda.").first()).waitFor(LOAD);
       await seen(detail.getByRole("button", { name: "Pagar las transferencias" })).waitFor();
       await seen(detail.getByRole("button", { name: "Entregado" }).first()).waitFor();
+      // Sus adjuntos: la cartola, el comprobante.
+      await detail.getByRole("button", { name: /📎 Adjuntos/ }).click();
+      const files = modal(page, "Adjuntos · Nómina de Prueba");
+      await seen(files.getByText("Todavía no hay adjuntos.")).waitFor(LOAD);
+      await closeTop(page, files);
       await detail.getByRole("button", { name: "Cerrar" }).click();
       await detail.waitFor({ state: "detached" });
     },

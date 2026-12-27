@@ -295,3 +295,16 @@ export async function revertCarrierPayrollRow(payrollId, carrierId) {
   }
   return saveRowPaid(payroll, payroll.items, carrierId, { paidAt: null, paidBy: null, applications: [] });
 }
+
+// La lista de adjuntos de la nómina (`services/attachments.js`): la cartola del
+// banco, el comprobante. Es lo único que se escribe también en una nómina
+// pagada, porque el comprobante llega justo cuando se paga.
+export async function setCarrierPayrollAttachments(id, attachments) {
+  return carrierPayrollsService.update(id, { attachments, updatedByName: signerName() });
+}
+
+// Dónde van sus adjuntos (`services/attachments.js`).
+export const carrierPayrollAttachments = {
+  folder: CARRIER_PAYROLLS,
+  save: (id, attachments) => setCarrierPayrollAttachments(id, attachments),
+};

@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { AttachmentsModal } from "../../components/AttachmentsModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import Modal, { ModalCloseButton } from "../../components/Modal";
 import { useToast } from "../../contexts/ToastContext";
+import { useCaptureActions } from "../../hooks/useCaptureActions";
 import {
+  carrierPayrollAttachments,
   payBankRows,
   payChequeRow,
   revertCarrierPayrollRow,
@@ -14,7 +17,9 @@ import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
 import { ChequeDeliverModal } from "./carrierPayrolls/ChequeDeliverModal";
 import { PaidRowsList } from "./carrierPayrolls/PaidRowsList";
+import { PrintableCarrierPayroll } from "./carrierPayrolls/PrintableCarrierPayroll";
 import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFile";
+import { writeCarrierPayrollXlsx } from "./carrierPayrolls/writeCarrierPayrollXlsx";
 
 // El detalle de una nómina de transporte: sus filas, de dónde sale la hoja del
 // banco y cómo se paga.
@@ -24,6 +29,9 @@ import { downloadCarrierBankFile } from "./carrierPayrolls/downloadCarrierBankFi
 // cuenta. La nómina queda pagada cuando no falta ninguna fila.
 
 const NONE = [];
+
+const TOOL_BTN =
+  "min-h-8 rounded-md border border-[var(--color-border)] px-2 text-sm hover:border-[var(--color-accent)] disabled:opacity-50";
 
 const periodText = (p) =>
   p.periodFrom || p.periodTo ? `${dmyOf(p.periodFrom) || "?"} → ${dmyOf(p.periodTo) || "?"}` : "—";
@@ -37,6 +45,9 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
   const [toRevert, setToRevert] = useState(null);
   const [busyCarrierId, setBusyCarrierId] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const { busy: capturing, copy, download: downloadPng, print, run } = useCaptureActions();
+  const printRef = useRef(null);
 
   const rows = payroll.items || NONE;
   const state = useMemo(() => carrierPayrollProgress(rows), [rows]);
@@ -45,7 +56,8 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
     [payments],
   );
 
-  const busy = paying || !!busyCarrierId || downloading;
+  const busy = paying || !!busyCarrierId || downloading || !!capturing;
+  const fileBase = `nomina_transporte_${payroll.name}`.replace(/[/\\\s]+/g, "_");
 
   const download = async () => {
     setDownloading(true);
@@ -174,6 +186,48 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
           </div>
         )}
 
+        <div className="flex flex-wrap items-center gap-2" data-export-hide>
+          <button
+            type="button"
+            onClick={() => setFilesOpen(true)}
+            className={TOOL_BTN}
+            title="La cartola, el comprobante"
+          >
+            📎 Adjuntos{(payroll.attachments || NONE).length > 0 && ` (${payroll.attachments.length})`}
+          </button>
+          <span className="flex-1" />
+          <button type="button" onClick={() => copy(printRef.current)} disabled={busy} className={TOOL_BTN} title="Copiar la imagen">
+            {capturing === "copy" ? "…" : "📋"}
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadPng(printRef.current, `${fileBase}.png`)}
+            disabled={busy}
+            className={TOOL_BTN}
+            title="Bajar el PNG"
+          >
+            {capturing === "download" ? "…" : "📥"}
+          </button>
+          <button
+            type="button"
+            onClick={() => run("xlsx", () => writeCarrierPayrollXlsx(payroll))}
+            disabled={busy}
+            className={TOOL_BTN}
+            title="Bajar el Excel"
+          >
+            {capturing === "xlsx" ? "…" : "📊 Excel"}
+          </button>
+          <button
+            type="button"
+            onClick={() => print(printRef.current, { title: payroll.name })}
+            disabled={busy}
+            className={TOOL_BTN}
+            title="Imprimir"
+          >
+            {capturing === "print" ? "…" : "🖨"}
+          </button>
+        </div>
+
         <PaidRowsList
           rows={rows}
           summariesById={summariesById}
@@ -181,7 +235,26 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
           onDeliver={setDeliver}
           onRevert={setToRevert}
         />
+
+        {/* Tabla imprimible fuera de pantalla, para html-to-image y outerHTML.
+            Con `display: none` la captura saldría vacía. */}
+        <div style={{ position: "absolute", left: -99999, top: 0, pointerEvents: "none" }} aria-hidden>
+          <PrintableCarrierPayroll ref={printRef} payroll={payroll} />
+        </div>
       </div>
+
+      {filesOpen && (
+        <AttachmentsModal
+          title={`Adjuntos · ${payroll.name}`}
+          owner={payroll}
+          target={carrierPayrollAttachments}
+          onClose={() => setFilesOpen(false)}
+          onSaved={async (message) => {
+            toast.success(message);
+            await onChanged();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={askPay}

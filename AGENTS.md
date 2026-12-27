@@ -506,7 +506,7 @@ Cada término del negocio tiene un solo nombre en el código. Lo nuevo usa el de
 | Finiquito | `settlement` | dentro de `employments` (`settlementStatus`) |
 | Imposiciones | `contributions` | |
 | AFP / Salud (previsión) | `pensionFund` / `healthInsurance` | dentro de `worker` |
-| Adjunto (foto o PDF de un vencimiento, de una nómina, de un resumen de transporte o de la anotación de un día del ciclo) | `attachment` | dentro de `commitments`, `payrolls`, `transportPayments` y `cycles` (`attachments`); el archivo, en Cloud Storage |
+| Adjunto (foto o PDF de un vencimiento, de una nómina, de un resumen o una nómina de transporte, o de la anotación de un día del ciclo) | `attachment` | dentro de `commitments`, `payrolls`, `transportPayments`, `carrierPayrolls` y `cycles` (`attachments`); el archivo, en Cloud Storage |
 | Escáner de documentos (limpiar la foto de una hoja: enderezarla y dejarla en blanco) | `documentScan` | |
 
 Los nombres guardados en Firestore se conservan aunque no calcen con la tabla (las colecciones `faenas` y `transportPayrolls`, el campo `faenaId`, el campo `payrollId` de un resumen, los campos en español de `dteDocuments`): el código los lee y escribe con su nombre guardado. La lista con el nombre propuesto para cada uno está en `docs/data-model.md` ("Nombres en español pendientes de migración"); un campo nuevo nace en inglés.
