@@ -257,7 +257,7 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
     >
       {fortnightName && (
         <div className="mb-3 rounded-md bg-[var(--color-surface-2)] px-3 py-2 text-xs text-[var(--color-muted)]">
-          📅 Este resumen está en la quincena <span className="font-medium">{fortnightName}</span>. Marcarlo pagado acá
+          📅 Este resumen está en <span className="font-medium">{fortnightName}</span>. Marcarlo pagado acá
           lo paga solo a él: la quincena sigue pendiente hasta que la marques pagada. Para eliminarlo, primero sácalo de
           la quincena.
         </div>

@@ -276,7 +276,7 @@ const FLOWS = [
         .first();
       await seen(card).click(LOAD);
       const detail = modal(page, "Resumen — Ríos");
-      await seen(detail.getByText(/Este resumen está en la quincena/)).waitFor(LOAD);
+      await seen(detail.getByText(/Este resumen está en/)).waitFor(LOAD);
       await seen(detail.getByRole("button", { name: "💰 Marcar pagado" })).waitFor();
       await detail.getByRole("button", { name: "Cerrar", exact: true }).first().click();
       await detail.waitFor({ state: "detached" });

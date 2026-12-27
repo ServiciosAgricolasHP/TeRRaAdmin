@@ -23,7 +23,7 @@ export function payPaymentMessage(name, payment, fortnightName = "") {
       ? `Marcar el resumen "${name}" como pagado. De ${fmtCurrency(total)} ya se abonaron ${fmtCurrency(paid)}: falta pagar ${fmtCurrency(pending)}.`
       : `Marcar el resumen "${name}" (${fmtCurrency(total)}) como pagado.`;
   return fortnightName
-    ? `${head} Está en la quincena "${fortnightName}", que sigue pendiente hasta que la marques pagada.`
+    ? `${head} Está en ${fortnightName}, que sigue pendiente hasta que la marques pagada.`
     : head;
 }
 
