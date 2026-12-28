@@ -336,13 +336,18 @@ export function PaymentsTab() {
         payment={viewing}
         carrier={viewing ? carrierById.get(viewing.carrierId) : null}
         carriers={carriers}
+        fortnight={viewing ? fortnightById.get(viewing.payrollId) || null : null}
         faenaById={faenaById}
         subfaenaById={subfaenaById}
         cycleById={cycleById}
         onDelete={() => setConfirmDelete(viewing)}
         onPay={(p) => setConfirmPay({
           verb: "Pagada",
-          label: payPaymentMessage(carrierById.get(p.carrierId)?.alias || p.carrierId, p),
+          label: payPaymentMessage(
+            carrierById.get(p.carrierId)?.alias || p.carrierId,
+            p,
+            fortnightById.get(p.payrollId)?.name || "",
+          ),
           paymentId: p.id,
           run: () => paymentsService.markPaid(p.id),
         })}

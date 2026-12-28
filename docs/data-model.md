@@ -402,7 +402,7 @@ Resumen de pago a un transportista (lote de `transports`).
 | `tripIds` | ref→`transports`[] | |
 | `total` | number | **denormalizado** = Σ `amount` de las vueltas vivas. Lo mantiene el servicio (`recalcPaymentTotal`), no las pantallas — ver "Totales denormalizados" abajo |
 | `attachments` | `[{ id, name, path, contentType, size, uploadedAt, uploadedBy, uploadedByName, abonoId? }]`? | adjuntos del resumen, igual que en `commitments`: el archivo en Cloud Storage, en `path` (`transportPayments/{paymentId}/{id}-{name}`), y acá su ficha. `abonoId` = el abono que respalda; `null` o ausente = del resumen (quitar un abono deja sus archivos con `abonoId: null`). Se escribe también con el resumen pagado. Eliminar el resumen borra sus archivos |
-| `abonos` | `[{ id, amount, date, notes, createdAt, createdBy, updatedAt?, updatedBy? }]` | pagos parciales antes de marcar el resumen 100% pagado. El pendiente se calcula en cliente (`total − Σ abonos`); **no** descuenta de `total`. `updatedAt`/`updatedBy` aparecen cuando un abono se corrige (`updateAbono`), que conserva su `id` y su `createdAt` |
+| `abonos` | `[{ id, amount, date, notes, carrierPayrollId, createdAt, createdBy, updatedAt?, updatedBy? }]` | pagos parciales antes de marcar el resumen 100% pagado. `carrierPayrollId` es la nómina de transporte que lo escribió, o `null` si se cargó a mano; revertir esa nómina saca solo los suyos. El pendiente se calcula en cliente (`total − Σ abonos`); **no** descuenta de `total`. `updatedAt`/`updatedBy` aparecen cuando un abono se corrige (`updateAbono`), que conserva su `id` y su `createdAt` |
 | `payrollId` | ref→`transportPayrolls` \| null | null = resumen "suelto", disponible para entrar a una quincena |
 | `status` | `"pending"` \| `"paid"` | `paid` congela el doc: no se recalcula ni se edita, salvo sus `attachments` |
 | `paidAt`, `paidBy` | ts?, string? | |
@@ -426,6 +426,40 @@ Agrupa N `transportPayments` de **varios** transportistas para pagar en bloque. 
 | `updatedAt`, `updatedBy` | ts, string? | toda escritura de `transportsService` los pone. La copia del navegador se pone al día con él (`listFortnights`) |
 
 > **Cascada de pago**: marcar la quincena pagada marca cada resumen y cada vuelta de cada resumen. Marcar un item suelto marca solo ese resumen y sus vueltas — la quincena sigue `pending` hasta que se marque explícitamente. Revertir hace la cascada inversa.
+
+### `carrierPayrolls` (nóminas de transporte)
+Un pago a varios transportistas: lo que se transfiere o se paga con cheque, y sobre qué resúmenes aterriza. La quincena agrupa lo que se debe de un período; la nómina, lo que se paga y cuándo.
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` (docId) | string | autoId |
+| `name` | string | obligatorio; se guarda como título (`toTitleName`) |
+| `periodFrom`, `periodTo` | string (YYYY-MM-DD) \| null | referencial, como en las quincenas |
+| `format` | string | el formato del archivo del banco configurado al generarla (`payrollConfig/main.bankFormat`, el mismo de las nóminas de trabajadores). Es solo un registro: las descargas usan el formato configurado al descargar |
+| `items` | `CarrierPayrollItem[]` | una fila por transportista |
+| `total`, `bankTotal`, `chequeTotal` | number | **denormalizados** = Σ `items[].amount`, en total y por forma de pago. Los calcula el servicio desde las filas |
+| `carrierCount` | number | cuántas filas |
+| `fortnightIds` | ref→`transportPayrolls`[] | de qué quincenas salió; referencial, una nómina puede pagar resúmenes de varias o de ninguna |
+| `status` | `"pending"` \| `"paid"` | `paid` cuando todas sus filas están pagadas |
+| `bankPaidAt`, `bankPaidBy` | string (ISO)? / string? | salieron las transferencias y los cheques siguen sin entregarse, como en una nómina de trabajadores |
+| `paidAt`, `paidBy` | string (ISO)? / string? | |
+| `notes` | string? | (`unshout`) |
+| `attachments` | `[{ id, name, path, contentType, size, uploadedAt, uploadedBy, uploadedByName }]`? | la cartola o el comprobante, igual que en `commitments`: el archivo en Cloud Storage, en `path` (`carrierPayrolls/{id}/{attachmentId}-{name}`), y acá su ficha |
+| `createdAt`, `createdBy` | ts, string? | |
+| `updatedAt`, `updatedBy` | ts, string? | toda escritura los pone. La copia del navegador se pone al día con él (`listCarrierPayrolls`) |
+| `updatedByName` | string? | quién hizo la última escritura: su alias o, sin alias, su correo (`signerName`) |
+
+`CarrierPayrollItem` (embebido):
+- `carrierId` (ref→`carriers`), `carrierName`: el nombre al generar
+- `method`: `"bank"` (transferencia, entra al archivo del banco) o `"cheque"` (no entra y se marca pagada por su cuenta, como el efectivo de una nómina de trabajadores)
+- `bank`: solo en `method: "bank"`. `{ holderRut, holderName, bankCode, accountType, accountNumber, email }`, copia de `carriers.bank` al generar, porque el archivo del banco se arma con eso y la ficha puede cambiar después
+- `cheque`: solo en `method: "cheque"`. `{ bankCode, chequeNumber, dueDate }`, que se anotan al marcar la fila pagada, que es cuando se escribe el cheque. Son solo registro: la nómina no escribe nada en `commitments`
+- `paymentIds` (ref→`transportPayments`[]): los resúmenes que la fila paga, cuando al generarla se eligieron algunos. Vacío significa toda la deuda del transportista, que es lo habitual: el reparto recorre entonces sus resúmenes abiertos al momento de pagar
+- `pending`: lo que suman los resúmenes que la fila paga, al generarla (toda su deuda, si los paga todos: `carrierDebtOf`, `utils/carrierPayment.js`)
+- `amount`: lo que se le paga, mayor a 0 y nunca más que `pending`
+- `paidAt`, `paidBy`: cuándo se pagó esa fila. Las de transferencia se sellan juntas al salir las transferencias; las de cheque, una a una
+- `applications`: `[{ paymentId, amount, kind, abonoId }]`, dónde aterrizó la plata de la fila, con `kind` `"settle"` (cerró el resumen) o `"abono"` (lo dejó pendiente) y el id del abono que escribió en él. Se llena al pagar la fila y es lo que permite revertirla: deshacerla reabre los resúmenes que cerró y saca esos abonos, no los que se cargaron a mano. El reparto es de `utils/carrierPayment.js`: del resumen más antiguo al más nuevo, sobre los que nombra `paymentIds` o, si no nombra ninguno, sobre todos los que el transportista tiene abiertos
+
+> **Pagar una fila escribe en los resúmenes del transportista**: un abono por cada uno de los que paga que alcanza, y la marca de pagado en los que cubre enteros, con la cascada a sus vueltas. El abono va antes que la marca, porque un resumen pagado está congelado. Una fila solo se paga si el transportista todavía debe lo que dice: si entre generar y pagar su deuda bajó, la fila no se paga y lo dice.
 
 ### `companies`
 Empresas (emisoras/receptoras) del módulo de Facturación. Multi-empresa: el usuario elige cuál opera y se persiste en `localStorage`.
@@ -1064,6 +1098,8 @@ erDiagram
     CARRIERS ||--o{ TRANSPORT_PAYMENTS : "cobra"
     TRANSPORT_PAYMENTS ||--o{ TRANSPORTS : "agrupa (paymentId)"
     TRANSPORT_PAYROLLS ||--o{ TRANSPORT_PAYMENTS : "agrupa (payrollId)"
+    CARRIERS ||--o{ CARRIER_PAYROLLS : "cobra"
+    CARRIER_PAYROLLS ||--o{ TRANSPORT_PAYMENTS : "paga (items[].applications)"
     COMPANIES ||--o{ DTE_DOCUMENTS : "tiene (companyId)"
     COST_CENTERS ||--o{ INFORMAL_EXPENSES : "agrupa (costCenterId)"
     COMPANIES ||--o{ INFORMAL_INVOICES : "cobra (companyId)"
@@ -1169,6 +1205,14 @@ erDiagram
         string id PK
         string name
         array  paymentIds
+        number total "denormalizado"
+        string status
+    }
+    CARRIER_PAYROLLS {
+        string id PK
+        string name
+        array  items "una fila por transportista"
+        array  fortnightIds FK
         number total "denormalizado"
         string status
     }

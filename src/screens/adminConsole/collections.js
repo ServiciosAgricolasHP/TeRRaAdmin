@@ -38,6 +38,7 @@ export const MAIN_COLLECTIONS = [
   { id: "transportPayments", group: "Transporte", label: "Resúmenes", note: "" },
   { id: "transportPayrolls", group: "Transporte", label: "Quincenas", note: "agrupan resúmenes" },
   { id: "carriers", group: "Transporte", label: "Transportistas", note: "" },
+  { id: "carrierPayrolls", group: "Transporte", label: "Nóminas de transporte", note: "los pagos a los transportistas" },
 
   // Facturación
   { id: "dteDocuments", group: "Facturación", label: "Documentos DTE", note: "la segunda más grande; mezcla empresas y períodos" },

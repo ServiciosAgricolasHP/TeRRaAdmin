@@ -22,6 +22,7 @@ import {
   companiesService,
 } from "../services";
 import { payrollsService } from "../services/payrollsService";
+import { carrierPayrollsService } from "../services/carrierPayrollsService";
 import { advancesService, normalizeAdvanceType } from "../services/advancesService";
 import { carriersService } from "../services/carriersService";
 import { tripsService, paymentsService, fortnightsService } from "../services/transportsService";
@@ -124,6 +125,10 @@ export const ENTITY_META = {
     },
   },
   transportPayroll: { labelEs: "Quincena de transporte", service: fortnightsService, labelOf: (d) => d?.name },
+  // Una nómina de transporte toca a varios transportistas, así que su log no
+  // lleva `meta.carrierId`: lo que le pasó a uno queda en los logs de sus
+  // resúmenes, que son los que la nómina abona y marca pagados.
+  carrierPayroll: { labelEs: "Nómina de transporte", service: carrierPayrollsService, labelOf: (d) => d?.name },
   informalExpense: { labelEs: "Gasto informal", labelOf: (d) => d?.detail },
   informalInvoice: { labelEs: "Factura informal", labelOf: (d) => [d?.clientName, d?.detail].filter(Boolean).join(" · ") || null },
   contactCard: { labelEs: "Ficha de contacto" },

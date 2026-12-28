@@ -103,7 +103,7 @@ Ejemplo: por un kilo cosechado se le pagan $300 a la persona y se le cobran $380
 Ver [El resumen del ciclo](/ayuda/resumen-del-ciclo).
 
 ## Transportista, vuelta, resumen y quincena
-<!-- preguntas: qué es una vuelta; qué es un transportista; qué es un resumen de transporte; qué es una quincena; qué es un transportista propio; qué es un abono; qué es liquidar un resumen -->
+<!-- preguntas: qué es una vuelta; qué es un transportista; qué es un resumen de transporte; qué es una quincena; qué es un transportista propio; qué es un abono; qué es liquidar un resumen; qué es una nómina de transporte -->
 
 - **Transportista**: quien lleva a la gente a las faenas. **Propio** es un vehículo de la empresa, y sus vueltas van en $0; **contratado** cobra por vuelta.
 - **Vuelta**: un viaje de un transportista, un día, para un ciclo.
@@ -111,8 +111,9 @@ Ver [El resumen del ciclo](/ayuda/resumen-del-ciclo).
 - **Quincena**: un grupo de resúmenes que se pagan juntos, de una vez.
 - **Abono**: un pago adelantado a cuenta de un resumen.
 - **Liquidar**: pagar lo que faltaba de un resumen que ya tenía abonos.
+- **Nómina de transporte**: un pago a varios transportistas de una vez, con su hoja del banco. La quincena dice lo que se debe; la nómina, lo que se paga.
 
-Ver [Transportes](/ayuda/transportes) y [Pagar a los transportistas](/ayuda/pagar-transportes).
+Ver [Transportes](/ayuda/transportes), [Pagar a los transportistas](/ayuda/pagar-transportes) y [Nómina de transporte](/ayuda/nomina-de-transporte).
 
 ## Pesaje, QR y prefijo
 <!-- preguntas: qué es un pesaje; qué es un prefijo; qué es el qr de un trabajador; qué es sincronizar la cosecha; qué significa SE-101 -->

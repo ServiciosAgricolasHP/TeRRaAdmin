@@ -1,6 +1,6 @@
 # Pagar a los transportistas
 
-Las vueltas de un transportista se le pagan en dos pasos. Primero se juntan en un **resumen**, el detalle que se le manda para cobrar. Después los resúmenes se agrupan en una **quincena**, que se marca pagada de una vez. Para anotar las vueltas, ver la guía [Transportes](/ayuda/transportes).
+Las vueltas de un transportista se le pagan en dos pasos. Primero se juntan en un **resumen**, el detalle que se le manda para cobrar. Después los resúmenes se agrupan en una **quincena**, que se marca pagada de una vez. Para anotar las vueltas, ver la guía [Transportes](/ayuda/transportes); para transferirles o pasarles un cheque a varios de una vez, [Nómina de transporte](/ayuda/nomina-de-transporte).
 <!-- preguntas: cómo le pago a un transportista; pagar el transporte; pagar las vueltas; resumen de transporte; quincena de transporte -->
 
 ## Armar los resúmenes de una faena
@@ -30,22 +30,26 @@ Al tocar un resumen se abre su detalle, con sus vueltas:
 - **📋 Copiar imagen**, **📥 Descargar PNG** e **🖨 Imprimir** lo dejan listo para mandárselo al transportista.
 - **✏️ Editar resumen** permite corregir una vuelta (vueltas y tarifa) o quitarla. **+ Vuelta suelta** suma una pendiente que quedó afuera.
 - **📎 Adjuntos** guarda la factura y los comprobantes (ver [Adjuntar los comprobantes](/ayuda/pagar-transportes#adjuntar-los-comprobantes)).
-- **💰 Marcar pagado** paga un resumen que no está en ninguna quincena (ver [Pagar un resumen suelto](/ayuda/pagar-transportes#pagar-un-resumen-suelto)).
+- **💰 Marcar pagado** paga ese resumen, esté o no en una quincena (ver [Pagar un resumen por su cuenta](/ayuda/pagar-transportes#pagar-un-resumen-por-su-cuenta)).
 - **Eliminar** borra el resumen; sus vueltas vuelven a quedar sueltas. Uno que está en una quincena primero se saca de ella.
 - **🖨 Imprimir varios**, en **Resúmenes**, imprime o descarga varios de una vez.
 
-## Pagar un resumen suelto
-<!-- preguntas: pagar un resumen suelto; pagar un resumen sin quincena; pagar un resumen que no está en una quincena; marcar pagado un resumen -->
+## Pagar un resumen por su cuenta
+<!-- preguntas: pagar un resumen suelto; pagar un resumen sin quincena; pagar un resumen que está en una quincena; marcar pagado un resumen; pagar solo a un transportista de la quincena -->
 
-Lo habitual es pagar los resúmenes en una quincena. Uno que quedó suelto se paga desde su detalle:
+Cualquier resumen se paga desde su detalle, esté suelto o dentro de una quincena:
 
 1. En **Resúmenes**, toca el resumen.
 2. Toca **💰 Marcar pagado**. La confirmación dice cuánto falta pagar, descontados los abonos.
 3. Escribe **Pagada** y toca **Confirmar pago**.
 
-![Pagar un resumen suelto desde su detalle](help/pagar-transportes/04-pagar-suelto.webp)
+![Pagar un resumen desde su detalle](help/pagar-transportes/04-pagar-suelto.webp)
 
-El resumen y sus vueltas quedan pagados. **↶ Revertir pago**, en el mismo detalle, lo deshace. Un resumen que está en una quincena no tiene esos botones: se paga desde la quincena.
+El resumen y sus vueltas quedan pagados. **↶ Revertir pago**, en el mismo detalle, lo deshace.
+
+Si el resumen está en una quincena, arriba lo dice con su nombre: pagarlo acá lo paga solo a él, y **la quincena sigue pendiente** hasta que la marques pagada o se paguen todos sus resúmenes. Para eliminarlo, en cambio, primero hay que sacarlo de la quincena.
+
+![El aviso de un resumen que está en una quincena](help/pagar-transportes/17-resumen-en-quincena.webp)
 
 ## Anotar un abono
 <!-- preguntas: pagar una parte al transportista; abono al transportista; adelanto al transportista; cuánto le falta por cobrar -->
@@ -116,7 +120,7 @@ TeRRa recalcula el total del resumen y, si está en una quincena, el de la quinc
 
 ![Agregar el resumen nuevo a la quincena](help/pagar-transportes/13-agregar-resumen.webp)
 
-Un resumen pagado ya no suma vueltas, y una quincena pagada ya no suma resúmenes. Lo que llegó después va en un resumen nuevo, que se paga suelto (ver [Pagar un resumen suelto](/ayuda/pagar-transportes#pagar-un-resumen-suelto)) o en la próxima quincena.
+Un resumen pagado ya no suma vueltas, y una quincena pagada ya no suma resúmenes. Lo que llegó después va en un resumen nuevo, que se paga por su cuenta (ver [Pagar un resumen por su cuenta](/ayuda/pagar-transportes#pagar-un-resumen-por-su-cuenta)) o en la próxima quincena.
 
 ## Pagar la quincena
 <!-- preguntas: marcar la quincena pagada; pagar a un solo transportista; revertir un pago de transporte; me equivoqué al marcar pagado; cuánto se le debe a cada transportista en la quincena; cuánto se le abonó a un transportista -->
@@ -126,7 +130,7 @@ Al tocar una quincena se abre su tabla: un resumen por transportista, con sus vu
 ![El detalle de una quincena](help/pagar-transportes/07-quincena.webp)
 
 - **💰 Marcar quincena pagada** marca pagados todos sus resúmenes y sus vueltas. La confirmación dice cuánto falta pagar, descontados los abonos; escribe **Pagada** para confirmarlo.
-- En cada fila, **👁** abre el detalle del resumen, **💰 Pagar** paga solo ese y **✕** lo saca de la quincena (vuelve a quedar suelto).
+- En cada fila, **👁** abre el detalle del resumen, **💰 Pagar** paga solo ese y **✕** lo saca de la quincena (vuelve a quedar suelto). Lo mismo se hace desde el detalle del resumen (ver [Pagar un resumen por su cuenta](/ayuda/pagar-transportes#pagar-un-resumen-por-su-cuenta)).
 - **↶ Revertir pago** lo deshace; se confirma escribiendo **Revertir**.
 - **📋 Copiar**, **📥 PNG** e **🖨 Imprimir** sacan la tabla; **🖨 Imprimir quincena + resúmenes** agrega el detalle de cada resumen, uno por hoja.
 - **▸ + Agregar resumen** suma un resumen suelto. **✏️ Editar** cambia el nombre y las fechas.
@@ -141,7 +145,7 @@ Un resumen o una vuelta pagados ya no se editan: para corregirlos, primero se re
 Un resumen con abonos sigue **Pendiente** hasta que se marca pagado, aunque lo abonado ya cubra todo. Para liquidarlo:
 
 1. Paga lo que falta: es el **Pendiente** que muestra el detalle del resumen.
-2. Si está en una quincena, toca **💰 Pagar** en su fila de la quincena. Si está suelto, toca **💰 Marcar pagado** en su detalle (ver [Pagar un resumen suelto](/ayuda/pagar-transportes#pagar-un-resumen-suelto)).
+2. Toca **💰 Pagar** en su fila de la quincena, o **💰 Marcar pagado** en su detalle (ver [Pagar un resumen por su cuenta](/ayuda/pagar-transportes#pagar-un-resumen-por-su-cuenta)).
 3. La confirmación dice cuánto falta pagar. Escribe **Pagada** y toca **Confirmar pago**.
 
 ![Liquidar un resumen en su quincena](help/pagar-transportes/09-liquidar.webp)
@@ -150,7 +154,7 @@ El resumen y sus vueltas quedan pagados, y lo abonado queda como está, ya sin e
 
 ![Un resumen liquidado](help/pagar-transportes/11-liquidacion.webp)
 
-**↶ Revertir pago**, en la quincena o en el detalle del resumen suelto, lo vuelve a pendiente con lo mismo abonado, y la liquidación desaparece.
+**↶ Revertir pago**, en la quincena o en el detalle del resumen, lo vuelve a pendiente con lo mismo abonado, y la liquidación desaparece.
 
 ## Ver cuánto se debe
 <!-- preguntas: cuánto se le debe a los transportistas; balance de transporte; balance de quincenas; deuda de transporte -->
@@ -161,13 +165,13 @@ El resumen y sus vueltas quedan pagados, y lo abonado queda como está, ya sin e
 ![El balance de quincenas](help/pagar-transportes/10-balance.webp)
 
 ## Si algo no funciona
-<!-- preguntas: no aparece el transportista en la quincena; no puedo eliminar un resumen; el resumen no cuadra; el resumen quedó en cero pero sigue pendiente; no puedo pagar un resumen; no aparece el botón para pagar el resumen; no aparece un resumen pagado; falta un resumen en la lista -->
+<!-- preguntas: no aparece el transportista en la quincena; no puedo eliminar un resumen; el resumen no cuadra; el resumen quedó en cero pero sigue pendiente; no puedo pagar un resumen; pagué un resumen y la quincena sigue pendiente; no aparece un resumen pagado; falta un resumen en la lista -->
 
 - **Un transportista no aparece al armar la quincena**: no tiene vueltas sueltas en esas fechas o en esas faenas. Si ya tiene un resumen, impórtalo.
 - **Una vuelta nueva no aparece en el resumen ni en la quincena**: las vueltas anotadas después no entran solas. Súmala con **+ Vuelta suelta** (ver [Agregar vueltas que llegaron después](/ayuda/pagar-transportes#agregar-vueltas-que-llegaron-despues-del-resumen-o-la-quincena)).
 - **No se puede eliminar un resumen**: está en una quincena. Sácalo con **✕** en la quincena.
 - **Un resumen pagado no aparece en Resúmenes**: se pagó hace más de 90 días. Marca **ver pagados antiguos**.
 - **El pendiente de un resumen está en $0, pero sigue Pendiente**: los abonos no lo cierran solos. Márcalo pagado (ver [Liquidar un resumen](/ayuda/pagar-transportes#liquidar-un-resumen)).
-- **El detalle del resumen no tiene 💰 Marcar pagado**: está en una quincena, y se paga desde ella, con **💰 Pagar** en su fila.
+- **Se pagó un resumen y la quincena sigue pendiente**: pagar un resumen paga solo ese. La quincena queda pendiente hasta que se marca pagada o hasta que se pagan todos sus resúmenes.
 - **No se puede editar una vuelta o un resumen**: ya está pagado. Revierte el pago primero.
 - **El total de un resumen cambió**: se corrigió una de sus vueltas. TeRRa recalcula el resumen y la quincena solo.

@@ -14,7 +14,7 @@ import { attempt } from "../../utils/attempt";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
 import { errorText } from "../../utils/errorText";
 
-export function PaymentDetailModal({ open, onClose, payment, carrier, carriers = [], faenaById, subfaenaById, cycleById, onPay, onRevert, onDelete, onChanged }) {
+export function PaymentDetailModal({ open, onClose, payment, carrier, carriers = [], fortnight = null, faenaById, subfaenaById, cycleById, onPay, onRevert, onDelete, onChanged }) {
   const toast = useToast();
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -57,6 +57,11 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
 
   if (!payment) return null;
   const isPaid = payment.status === "paid";
+  // Un resumen que está en una quincena se paga igual desde acá, y el aviso
+  // dice dónde está: la quincena no se entera hasta que se la marca pagada.
+  // Abierto desde la quincena misma no lleva acciones de pago, así que tampoco
+  // el aviso.
+  const fortnightName = payment.payrollId && (onPay || onRevert) ? fortnight?.name || "una quincena" : "";
 
   const periodLabel = (() => {
     if (payment.periodFrom && payment.periodTo) return `${payment.periodFrom} → ${payment.periodTo}`;
@@ -217,12 +222,13 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
               + Vuelta suelta
             </button>
           )}
-          {/* Un resumen suelto se paga y se revierte acá; uno que está en una
-              quincena, desde la quincena. Pagar lleva los abonos que se ven,
-              aunque el padre todavía no haya releído el resumen. Abierto desde una quincena, `onPay`,
-              `onRevert` y `onDelete` llegan null; uno que está en una quincena
-              no se elimina: primero hay que sacarlo de ella. */}
-          {!isPaid && onPay && !payment.payrollId && (
+          {/* Un resumen se paga y se revierte acá, esté suelto o en una
+              quincena. Pagar lleva los abonos que se ven, aunque el padre
+              todavía no haya releído el resumen. Abierto desde una quincena,
+              `onPay`, `onRevert` y `onDelete` llegan null, porque ahí están sus
+              acciones; uno que está en una quincena no se elimina: primero hay
+              que sacarlo de ella. */}
+          {!isPaid && onPay && (
             <button
               onClick={() => onPay({ ...payment, abonos })}
               className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)]"
@@ -230,7 +236,7 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
               💰 Marcar pagado
             </button>
           )}
-          {isPaid && onRevert && !payment.payrollId && (
+          {isPaid && onRevert && (
             <button
               onClick={() => onRevert(payment)}
               className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm hover:bg-[var(--color-accent-soft)]"
@@ -249,6 +255,14 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
         </>
       }
     >
+      {fortnightName && (
+        <div className="mb-3 rounded-md bg-[var(--color-surface-2)] px-3 py-2 text-xs text-[var(--color-muted)]">
+          📅 Este resumen está en <span className="font-medium">{fortnightName}</span>. Marcarlo pagado acá
+          lo paga solo a él: la quincena sigue pendiente hasta que la marques pagada. Para eliminarlo, primero sácalo de
+          la quincena.
+        </div>
+      )}
+
       <div className="mb-3 flex items-center justify-between text-sm">
         <span className={isPaid ? "font-medium text-[var(--color-success)]" : "font-medium text-[var(--color-warning)]"}>
           {isPaid ? "Pagado" : "Pendiente"}

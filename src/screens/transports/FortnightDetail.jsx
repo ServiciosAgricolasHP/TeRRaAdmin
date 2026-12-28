@@ -7,7 +7,8 @@ import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
 import { FortnightDetailModal } from "./FortnightDetailModal";
 import { FortnightMetaEditModal } from "./FortnightMetaEditModal";
-import { payPaymentMessage, paymentSplit } from "./fortnights";
+import { payPaymentMessage } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 import { TypeToConfirmModal } from "./TypeToConfirmModal";
 
 // El detalle de una quincena con sus acciones: editar su nombre y su período,

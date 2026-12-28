@@ -60,6 +60,13 @@ describe("adjuntos", () => {
     await assertFails(upload(null, "transportPayments/t1/a2-comprobante.jpg"));
   });
 
+  it("los de una nómina de transporte, en su carpeta, igual", async () => {
+    await assertSucceeds(upload("sup1", "carrierPayrolls/n1/a1-cartola.pdf", { contentType: "application/pdf" }));
+    await assertSucceeds(getMetadata(ref(storageOf("sup1"), "carrierPayrolls/n1/a1-cartola.pdf")));
+    await assertSucceeds(deleteObject(ref(storageOf("sup1"), "carrierPayrolls/n1/a1-cartola.pdf")));
+    await assertFails(upload(null, "carrierPayrolls/n1/a2-cartola.pdf", { contentType: "application/pdf" }));
+  });
+
   it("los de Nómina, en su carpeta, igual", async () => {
     await assertSucceeds(upload("sup1", "payrolls/p1/a1-cartola.pdf", { contentType: "application/pdf" }));
     await assertSucceeds(getMetadata(ref(storageOf("sup1"), "payrolls/p1/a1-cartola.pdf")));

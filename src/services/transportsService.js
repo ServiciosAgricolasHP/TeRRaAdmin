@@ -37,6 +37,11 @@ export const TRIP_KINDS = [
 export const tripKindLabel = (k) =>
   TRIP_KINDS.find((x) => x.value === k)?.label || k;
 
+export const newAbonoId = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `ab_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+
 const stamp = () => ({
   updatedAt: serverTimestamp(),
   updatedBy: auth.currentUser?.uid || null,
@@ -409,19 +414,22 @@ export const paymentsService = {
   // createdAt, createdBy }. El monto pendiente se calcula en cliente como
   // total - sum(abonos). Cuando el usuario marca el resumen como `paid` los
   // abonos quedan congelados; revertir el pago los deja intactos.
-  async addAbono(paymentId, { amount, date, notes = "" }) {
+  //
+  // `id` deja que el llamador decida el del abono, y `carrierPayrollId` anota
+  // qué nómina de transporte lo escribió: con los dos, revertir esa nómina saca
+  // exactamente sus abonos y deja los que se cargaron a mano.
+  async addAbono(paymentId, { amount, date, notes = "", id = "", carrierPayrollId = null }) {
     const before = await this.getById(paymentId);
     if (!before) throw new Error("Resumen no encontrado");
     if (before.status === "paid") throw new Error("Resumen pagado — revierte el pago antes de cargar abonos");
     const amt = Number(amount) || 0;
     if (amt <= 0) throw new Error("El monto del abono debe ser mayor a 0");
     const abono = {
-      id: (typeof crypto !== "undefined" && crypto.randomUUID)
-        ? crypto.randomUUID()
-        : `ab_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`,
+      id: id || newAbonoId(),
       amount: amt,
       date: date || localIsoDate(),
       notes: unshout(String(notes || "").trim()),
+      carrierPayrollId: carrierPayrollId || null,
       createdAt: new Date().toISOString(),
       createdBy: auth.currentUser?.uid || null,
     };

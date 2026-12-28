@@ -8,7 +8,7 @@ import { CarrierSummaryModal } from "./CarrierSummaryModal";
 import { UnpricedTripsModal } from "./UnpricedTripsModal";
 import { unpricedTripsByCarrier } from "../../utils/unpricedTrips";
 import { attempt } from "../../utils/attempt";
-import { paymentSplit } from "./fortnights";
+import { paymentSplit } from "../../utils/transportPayments";
 import { errorText } from "../../utils/errorText";
 import { carrierBankLine, carrierBankText } from "../../utils/carrierBank";
 

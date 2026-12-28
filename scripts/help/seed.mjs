@@ -253,6 +253,7 @@ export const DEMO_CARRIERS = [
   {
     id: "K1", alias: "Ríos", name: "Transportes Ríos Ltda.", type: "contracted", defaultRate: 25000,
     vehicles: [{ alias: "Bus 1", plate: "KXTR12", capacity: "40" }, { alias: "Bus 2", plate: "LBPT34", capacity: "40" }],
+    bank: { holderRut: "76987650-3", holderName: "Transportes Ríos Ltda.", bankCode: "037", accountType: 0, accountNumber: "61234509", email: "pagos@transportesrios.cl" },
   },
   { id: "K2", alias: "Furgón Norte", name: "Furgones del Norte", type: "contracted", defaultRate: 18000, vehicles: [{ alias: "Van", plate: "JJKL56", capacity: "12" }] },
   { id: "K3", alias: "Camioneta del Fundo", name: "Vehículos del fundo", type: "own", defaultRate: 0, vehicles: [{ alias: "Hilux" }] },
@@ -306,6 +307,21 @@ export async function seedFortnight() {
     name: "Quincena 1-15 de Octubre", periodFrom: d1, periodTo: d3, paymentIds: ["P1", "P2"], total: 136000,
     status: "pending", notes: "", createdAt: at, updatedAt: at,
   });
+}
+
+// Para la guía "Nómina de transporte": un resumen suelto de Ríos, de su vuelta
+// al parronal, más nuevo que el que tiene en la quincena. Así su fila de la
+// nómina paga dos resúmenes y se puede dejar uno fuera. Va después de
+// `seedFortnight`.
+export async function seedLooseSummary() {
+  const db = getFirestore("hpdatabase");
+  const at = new Date("2026-10-11T12:00:00-03:00");
+  const day = DEMO_DAYS[1];
+  await db.collection("transportPayments").doc("P3").set({
+    carrierId: "K1", tripIds: ["T8"], total: 25000, periodFrom: day, periodTo: day, groupBy: "day",
+    abonos: [], payrollId: null, status: "pending", notes: "", createdAt: at, updatedAt: at,
+  });
+  await db.collection("transports").doc("T8").update({ paymentId: "P3", updatedAt: at });
 }
 
 // Para la guía "Pagar a los transportistas": vueltas anotadas después de armar

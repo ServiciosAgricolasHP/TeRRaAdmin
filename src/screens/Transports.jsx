@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CarrierPayrollsTab } from "./transports/CarrierPayrollsTab";
 import { CarriersTab } from "./transports/CarriersTab";
 import { FaenaBatchTab } from "./transports/FaenaBatchTab";
 import { PaymentsTab } from "./transports/PaymentsTab";
@@ -11,6 +12,7 @@ const TABS = [
   { value: "byFaena", label: "Pago por faena" },
   { value: "payments", label: "Resúmenes" },
   { value: "fortnights", label: "Quincenas" },
+  { value: "payrolls", label: "Nóminas" },
 ];
 
 export default function Transports() {
@@ -55,6 +57,7 @@ export default function Transports() {
       {tab === "byFaena" && <FaenaBatchTab />}
       {tab === "payments" && <PaymentsTab />}
       {tab === "fortnights" && <FortnightsTab />}
+      {tab === "payrolls" && <CarrierPayrollsTab />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Transportes
 
-En **Transportes** están los transportistas que llevan a la gente a las faenas, con sus vehículos y su tarifa, y las vueltas que hace cada uno. Las vueltas se anotan desde el ciclo y se le pagan al transportista con los resúmenes y las quincenas: ver [Pagar a los transportistas](/ayuda/pagar-transportes).
+En **Transportes** están los transportistas que llevan a la gente a las faenas, con sus vehículos y su tarifa, y las vueltas que hace cada uno. Las vueltas se anotan desde el ciclo y se le pagan al transportista con los resúmenes y las quincenas: ver [Pagar a los transportistas](/ayuda/pagar-transportes) y [Nómina de transporte](/ayuda/nomina-de-transporte).
 <!-- preguntas: transportistas; quién lleva a la gente; vueltas de los buses; transporte de los trabajadores -->
 
 ## Los transportistas
