@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { workdaysService } from "../../services";
+import { cyclesService, workdaysService } from "../../services";
 import { tripsService } from "../../services/transportsService";
+import { attempt } from "../../utils/attempt";
+import { withDays } from "../../utils/cycleDays";
 import { greeting, GREETING_SLOTS } from "../../utils/greetings";
 import { errorText } from "../../utils/errorText";
 
-// Días del ciclo: agregarlos desde el calendario y quitar uno que no tenga
-// jornadas ni vueltas de transporte.
+// Días del ciclo: agregarlos desde el calendario, quitar uno que no tenga
+// jornadas ni vueltas de transporte, y reponer los que quedaron fuera de la
+// lista con jornadas adentro.
 export function useCycleDays({ cycleWrite, days, id, setCycle, showToast, toast, user }) {
   const [addDayOpen, setAddDayOpen] = useState(false);
   const [selectedDays, setSelectedDays] = useState(() => new Set());
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [viewMonth, setViewMonth] = useState(() => {
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
@@ -16,18 +20,26 @@ export function useCycleDays({ cycleWrite, days, id, setCycle, showToast, toast,
 
   const [confirmRemoveDay, setConfirmRemoveDay] = useState(null); // fecha (string) o null
 
-  // Guardan los días y una labor del ciclo (agregar o quitar día o trabajador,
-  // toggle de mensual). Si la escritura falla muestran un toast de error y
-  // devuelven false; si guarda, true, y el llamador decide si avisa.
-  const persistDays = async (nextDays) => {
-    try {
+  // Guarda los días del ciclo: `apply` recibe los que tiene el ciclo en el
+  // servidor y devuelve los que quedan. El cambio se aplica sobre esos y no
+  // sobre la lista que esta pestaña tiene cargada, porque con el ciclo abierto
+  // en dos equipos escribir la lista entera borra los días que agregó el otro,
+  // y sus jornadas quedan fuera de la grilla. Si la escritura falla muestra un
+  // toast de error y devuelve `null`; si guarda, los días guardados, y el
+  // llamador decide si avisa.
+  const persistDays = async (apply) => {
+    const { value, error } = await attempt(async () => {
+      const fresh = await cyclesService.getById(id);
+      const nextDays = apply(fresh?.days || []);
       await cycleWrite({ days: nextDays });
       setCycle((c) => ({ ...c, days: nextDays }));
-      return true;
-    } catch (err) {
-      toast.error("No se pudo guardar el cambio de días: " + errorText(err));
-      return false;
+      return nextDays;
+    });
+    if (error) {
+      toast.error("No se pudo guardar el cambio de días: " + errorText(error));
+      return null;
     }
+    return value;
   };
 
   // ============================================================
@@ -37,10 +49,10 @@ export function useCycleDays({ cycleWrite, days, id, setCycle, showToast, toast,
   const addSelectedDays = async () => {
     const toAdd = [...selectedDays].filter((d) => !days.includes(d));
     if (toAdd.length === 0) { setAddDayOpen(false); return; }
-    const ok = await persistDays([...days, ...toAdd].sort());
+    const saved = await persistDays((current) => withDays(current, toAdd));
     setSelectedDays(new Set());
     setAddDayOpen(false);
-    if (ok) showToast(`${toAdd.length} día${toAdd.length === 1 ? "" : "s"} agregado${toAdd.length === 1 ? "" : "s"}`);
+    if (saved) showToast(`${toAdd.length} día${toAdd.length === 1 ? "" : "s"} agregado${toAdd.length === 1 ? "" : "s"}`);
   };
 
   const toggleSelectedDay = (date) => {
@@ -82,8 +94,18 @@ export function useCycleDays({ cycleWrite, days, id, setCycle, showToast, toast,
     setConfirmRemoveDay(date);
   };
   const doRemoveDay = async (date) => {
-    const ok = await persistDays(days.filter((d) => d !== date));
-    if (ok) showToast(`Día ${date} quitado`);
+    const saved = await persistDays((current) => current.filter((d) => d !== date));
+    if (saved) showToast(`Día ${date} quitado`);
+  };
+
+  // Devuelve al ciclo los días que tienen jornadas y quedaron fuera de su
+  // lista (ver `OrphanDaysNotice`), así su producción vuelve a la grilla.
+  const restoreDays = async (dates) => {
+    if (!dates?.length) return;
+    setRestoreBusy(true);
+    const saved = await persistDays((current) => withDays(current, dates));
+    setRestoreBusy(false);
+    if (saved) showToast(dates.length === 1 ? `Día ${dates[0]} repuesto` : `${dates.length} días repuestos`);
   };
   return {
     addDayOpen,
@@ -91,6 +113,8 @@ export function useCycleDays({ cycleWrite, days, id, setCycle, showToast, toast,
     confirmRemoveDay,
     doRemoveDay,
     removeDay,
+    restoreBusy,
+    restoreDays,
     selectedDays,
     setAddDayOpen,
     setConfirmRemoveDay,
