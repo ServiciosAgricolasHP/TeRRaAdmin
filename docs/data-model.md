@@ -790,7 +790,7 @@ La planilla de asistencia de un día, de la app de terreno. Es su propio registr
 | `faenaName`, `subfaenaName`, `cycleLabel` | string | copia para la imagen |
 | `groupLeader` | string | "PERSONAL (grupo de)" de la planilla de papel |
 | `transportName` | string | "TRANSPORTE": el nombre del conductor, texto libre |
-| `laborText` | string | "OTROS": la labor del día escrita a mano ("máquinas de frambuesa"). **No se normaliza**: no tiene nombre estandarizado y se entiende por quién manda la planilla y por lo que escribió. Nota libre (`unshout`), no nombre de registro |
+| `laborText` | string | "OTROS": la labor del día escrita a mano ("máquinas de frambuesa"). Es la de todo el que no tiene otra en su asistencia. **No se normaliza**: no tiene nombre estandarizado y se entiende por quién manda la planilla y por lo que escribió. Nota libre (`unshout`), no nombre de registro |
 | `startTime`, `endTime` | string "HH:MM" | horario de ingreso y de salida |
 | `overtimeHours` | number? | horas extra de todo el grupo |
 | `notes` | string? | las observaciones que en el papel se escriben en las filas que sobran |
@@ -811,6 +811,7 @@ La planilla de asistencia de un día, de la app de terreno. Es su propio registr
 | `qrCode` | string? | el código leído, solo como constancia |
 | `workerRequestId` | ref→`workerRequests`? | si no tenía ficha |
 | `state` | `"present"` \| `"late"` \| `"earlyLeave"` \| `"absent"` | `absent` solo cuando hay nómina del ciclo con la cual comparar |
+| `laborText` | string? | la labor de esa persona, cuando el grupo se reparte en varias. Vacía o ausente = la del encabezado, así la labor de todos no se repite en cada asistencia. Se escribe con las mismas mayúsculas que la del encabezado (`unshout`) |
 | `deviceAt` | ts | la hora del teléfono al registrar. Sin señal es la única real: un `serverTimestamp()` escrito sin conexión se resuelve al sincronizar, horas después |
 | `serverAt` | ts | `request.time`, que la regla exige al crear |
 | `overtimeHours` | number? | |
