@@ -57,8 +57,6 @@ export function useCycleForm({ cyclesByJob, jobs, loadCycles, setBusy, subjobsBy
           type: data.laborType || "main",
           withSupervision: !!data.withSupervision,
         });
-      } else {
-        labors = data.labors && data.labors.length ? data.labors : defaultLabors();
       }
 
       const prefix = cyclePrefix(jobId, data.subfaenaId);
@@ -67,7 +65,7 @@ export function useCycleForm({ cyclesByJob, jobs, loadCycles, setBusy, subjobsBy
       // Días: los marcados en `importDays` definen la lista del nuevo ciclo y
       // restringen qué jornadas y precios se importan.
       const importDaysSet = data.importDays || new Set();
-      let nextDays = data.days || [];
+      let nextDays = [];
       if (mode === "create" && importPlan) {
         nextDays = (importPlan.source.days || []).filter((d) => importDaysSet.has(d));
       } else if (mode === "create") {
@@ -88,8 +86,10 @@ export function useCycleForm({ cyclesByJob, jobs, loadCycles, setBusy, subjobsBy
         startDate: data.startDate || todayStr(),
         notes: unshout(data.notes || ""),
         status: data.status || "open",
-        days: nextDays,
-        labors,
+        // Los días y las labores se escriben solo al crear: el formulario no
+        // los edita, y guardarlos tal como los tiene esta pantalla borraría lo
+        // que se cambió en la grilla desde que cargó el ciclo.
+        ...(mode === "create" ? { days: nextDays, labors } : {}),
         ...(nextDayPrices ? { dayPrices: nextDayPrices } : {}),
       };
 
