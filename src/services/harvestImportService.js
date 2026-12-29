@@ -9,6 +9,7 @@ import { logAction } from "./logger";
 import { normalizeDayPricesEntry } from "../utils/cosechaCombos";
 import { toProperName } from "../utils/nameUtils";
 import { ACCOUNT_TYPE_RUT, CASH_BANK_CODE, rutWithoutDv } from "../utils/banks";
+import { validateRut } from "../utils/rutUtils";
 
 // Lo que se guarda de una ficha nueva: el RUT, el nombre y, según
 // `newWorkerDefaults`, el líder y la forma de pago (la Cuenta RUT del chileno o
@@ -47,6 +48,11 @@ export async function importHarvest({ cycleId, laborId, plan, fileName, onProgre
   if (cycle.status === "closed") throw new Error("El ciclo está cerrado. Reábrelo para poder importar.");
   const labor = (cycle.labors || []).find((l) => l.id === laborId);
   if (!labor) throw new Error("No se encontró la labor en el ciclo.");
+
+  // Una ficha nace con el RUT como id: un RUT que no es un RUT no entra ni
+  // aunque el plan lo traiga.
+  const bad = plan.creates.find((c) => !validateRut(c.rut));
+  if (bad) throw new Error(`El archivo trae un RUT que no es válido: ${bad.rut}`);
 
   // Las fichas nuevas. Si ya hay una con ese RUT (otro equipo la creó
   // recién), se usa esa.

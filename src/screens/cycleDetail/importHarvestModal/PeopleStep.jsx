@@ -1,8 +1,8 @@
 import { useState } from "react";
 import WorkerSearchPicker from "../../../components/WorkerSearchPicker";
-import { formatRutForDisplay, normalizeRut, validateRut } from "../../../utils/rutUtils";
+import { formatRutForDisplay, normalizeRut } from "../../../utils/rutUtils";
 import { fmtNumber } from "../../../utils/format";
-import { newWorkerDefaults } from "../../../utils/harvestImport";
+import { canCreateWorker, newWorkerDefaults } from "../../../utils/harvestImport";
 
 const selectCls =
   "min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]";
@@ -100,7 +100,7 @@ function PersonRow({ m, decision, setDecision, workerById }) {
   const listed = m.status === "matched" ? [m.worker, ...m.candidates] : m.candidates;
   const chosen = d?.action === "use" ? workerById.get(d.workerId) : null;
   const options = chosen && !listed.some((w) => w.id === chosen.id) ? [chosen, ...listed] : listed;
-  const canCreate = validateRut(m.rut) && !m.rutTaken;
+  const canCreate = canCreateWorker(m);
   const createLabel = m.rutTaken
     ? "Crear una ficha nueva (no: el RUT ya figura en otra ficha)"
     : canCreate

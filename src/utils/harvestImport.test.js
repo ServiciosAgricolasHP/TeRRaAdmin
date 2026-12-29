@@ -7,6 +7,7 @@ import {
   suggestComboMap,
   comboMapComplete,
   matchFilePeople,
+  canCreateWorker,
   initialDecisions,
   pendingDecisions,
   buildHarvestImportPlan,
@@ -188,13 +189,37 @@ describe("emparejar a las personas", () => {
 
   it("decide sola lo que calza y lo nuevo; lo dudoso queda pendiente", () => {
     const matches = [
-      { rut: "a", status: "matched", worker: { id: "W1" } },
-      { rut: "b", status: "new" },
-      { rut: "c", status: "review" },
+      { rut: "11111111-1", status: "matched", worker: { id: "W1" } },
+      { rut: "22222222-2", status: "new" },
+      { rut: "33333333-3", status: "review" },
     ];
     const decisions = initialDecisions(matches);
-    expect(decisions).toEqual({ a: { action: "use", workerId: "W1" }, b: { action: "create" }, c: null });
+    expect(decisions).toEqual({
+      "11111111-1": { action: "use", workerId: "W1" },
+      "22222222-2": { action: "create" },
+      "33333333-3": null,
+    });
     expect(pendingDecisions(matches, decisions)).toBe(1);
+  });
+
+  it("quien no calza con nadie y trae un RUT que no es un RUT queda pendiente", () => {
+    const matches = [
+      { rut: "12345678-5", status: "new" },
+      { rut: "SIN RUT", status: "new" },
+      { rut: "22222222-2", status: "new", rutTaken: true },
+    ];
+    expect(initialDecisions(matches)).toEqual({
+      "12345678-5": { action: "create" },
+      "SIN RUT": null,
+      "22222222-2": null,
+    });
+  });
+
+  it("dice con quién se puede crear una ficha", () => {
+    expect(canCreateWorker({ rut: "11111111-1" })).toBe(true);
+    expect(canCreateWorker({ rut: "11111111-2" })).toBe(false);
+    expect(canCreateWorker({ rut: "11111111-1", rutTaken: true })).toBe(false);
+    expect(canCreateWorker({})).toBe(false);
   });
 });
 
@@ -225,6 +250,14 @@ describe("el plan de la importación", () => {
     expect(w["11111111-1__2025-12-30__0_4"]).toMatchObject({ qty: 12, amount: 1800 });
     // Beto entra con el RUT de su ficha, y su RUT de la empresa queda para guardar.
     expect(w["100000009-B__2025-12-30__0_2"]).toMatchObject({ qty: 6, amount: 5400, workerId: "100000009-B" });
+  });
+
+  it("deja fuera a quien se marcó para crear con un RUT que no es un RUT", () => {
+    const badRows = rows.map((r) => (r.rut === "22222222-2" ? { ...r, rut: "22222222-9" } : r));
+    const p = plan({ rows: badRows, decisions: { "22222222-9": { action: "create" } } });
+    expect(p.invalidRuts).toEqual([{ rut: "22222222-9", name: "BETO RUIZ" }]);
+    expect(p.creates).toEqual([]);
+    expect(p.writes.some((w) => w.data.workerRut === "22222222-9")).toBe(false);
   });
 
   it("los pisos van con el monto de la planilla, uno por envase; el sin fecha queda de aviso", () => {

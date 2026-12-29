@@ -51,6 +51,8 @@ export function PreviewStep({ h, catalogs }) {
     plan.laborWorkersToAdd.length > 0 && `Suma ${plural(plan.laborWorkersToAdd.length, "persona", "personas")} a la labor.`,
     plan.creates.length > 0 && `Crea ${plural(plan.creates.length, "ficha nueva", "fichas nuevas")}: ${newWorkersText(plan.creates)}.`,
     plan.aliases.length > 0 && `Guarda en ${plural(plan.aliases.length, "ficha elegida", "fichas elegidas")} a mano el RUT y el nombre con que la${plan.aliases.length === 1 ? "" : "s"} trae la empresa.`,
+    plan.invalidRuts.length > 0 &&
+      `${plural(plan.invalidRuts.length, "persona queda", "personas quedan")} fuera porque el RUT del archivo no es un RUT: ${plan.invalidRuts.map((p) => `${p.name || "(sin nombre)"} (${p.rut})`).join(", ")}. Vuelve al paso de las personas para elegirle${plan.invalidRuts.length === 1 ? "" : "s"} una ficha o dejarla${plan.invalidRuts.length === 1 ? "" : "s"} fuera.`,
   ].filter(Boolean);
   return (
     <div className="space-y-4">
