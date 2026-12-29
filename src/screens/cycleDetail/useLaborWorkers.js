@@ -7,7 +7,7 @@ import { errorText } from "../../utils/errorText";
 
 // Trabajadores de la labor activa: agregar a alguien, sueldo mensual con su
 // asistencia, quitar a una persona y pasar un temporal a su RUT real.
-export function useLaborWorkers({ activeLabor, cycle, cycleWrite, id, isOvertimeDayLabor, readOnly, setCycle, setWorkdaysByLabor, showToast, toast, wdWrite, workdaysByLabor, workerIdFor, workers }) {
+export function useLaborWorkers({ activeLabor, addWorkerToList, cycle, cycleWrite, id, isOvertimeDayLabor, readOnly, setCycle, setWorkdaysByLabor, showToast, toast, wdWrite, workdaysByLabor, workerIdFor, workers }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   // RUT sintético (TEMP-*) del temporal al que se le está asignando un RUT
   // real. Con valor, abre un segundo selector que reemplaza esa entrada (y
@@ -39,6 +39,10 @@ export function useLaborWorkers({ activeLabor, cycle, cycleWrite, id, isOvertime
 
   const pickWorker = async (worker) => {
     const pickedId = worker.id || worker.rut;
+    // La ficha elegida entra a la lista de la pantalla: la recién creada
+    // todavía no está en la copia del navegador, y sin ella la grilla no
+    // encuentra su líder ni su nombre.
+    if (worker.doc) addWorkerToList(worker.doc);
     if (workers.find((w) => (w.id || w.rut) === pickedId)) { setPickerOpen(false); return; }
     const entry = { id: pickedId, rut: worker.rut, name: worker.name };
     if (worker.isTemp) {
@@ -221,6 +225,7 @@ export function useLaborWorkers({ activeLabor, cycle, cycleWrite, id, isOvertime
     if (!tempRut || !real?.rut) { setAssignTempRut(null); return; }
     if (real.isTemp) { setAssignTempRut(null); return; }
     if (real.rut === tempRut) { setAssignTempRut(null); return; }
+    if (real.doc) addWorkerToList(real.doc);
     if (workers.some((w) => w.rut === real.rut)) {
       toast.warning("Ese trabajador ya existe en este ciclo. Quita primero la fila duplicada antes de asignar.");
       return;

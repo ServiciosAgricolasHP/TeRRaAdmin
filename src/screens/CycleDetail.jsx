@@ -675,6 +675,7 @@ export default function CycleDetail() {
     toggleMonthly,
   } = useLaborWorkers({
     activeLabor,
+    addWorkerToList,
     cycle,
     cycleWrite,
     id,
