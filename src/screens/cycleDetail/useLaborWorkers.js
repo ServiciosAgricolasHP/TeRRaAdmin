@@ -45,12 +45,9 @@ export function useLaborWorkers({ activeLabor, addWorkerToList, cycle, cycleWrit
     if (worker.doc) addWorkerToList(worker.doc);
     if (workers.find((w) => (w.id || w.rut) === pickedId)) { setPickerOpen(false); return; }
     const entry = { id: pickedId, rut: worker.rut, name: worker.name };
-    if (worker.isTemp) {
-      entry.isTemp = true;
-      // Los temporales no tienen doc en `worker`: su líder se guarda en la
-      // entrada de labor.workers y lo lee la vista por grupo.
-      if (worker.groupLeader) entry.groupLeader = String(worker.groupLeader).toUpperCase();
-    }
+    // Un temporal lleva la marca también en la entrada de la labor: es lo que
+    // la grilla mira para mostrar su fila sin RUT.
+    if (worker.isTemp) entry.isTemp = true;
     const ok = await persistLabor({ ...activeLabor, workers: [...workers, entry] });
     setPickerOpen(false);
     if (ok) showToast(`${worker.name || "Trabajador"} agregado`);

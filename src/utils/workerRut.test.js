@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { currentRutResolver, workerByRutResolver, workerIdResolver, workerRutIndex } from "./workerRut";
+import {
+  currentRutResolver,
+  isTempRut,
+  isTempWorker,
+  newTempRut,
+  workerByRutResolver,
+  workerIdResolver,
+  workerRutIndex,
+} from "./workerRut";
 
 const workers = [
   { id: "11111111-1", rut: "11111111-1" },
@@ -106,5 +114,25 @@ describe("workerRutIndex", () => {
 
   it("funciona sin lista de trabajadores", () => {
     expect(workerRutIndex(undefined, (w) => w.name).size).toBe(0);
+  });
+});
+
+describe("los trabajadores temporales", () => {
+  it("reconoce el id de un temporal", () => {
+    expect(isTempRut("TEMP-1759-ABCD")).toBe(true);
+    expect(isTempRut("22329533-9")).toBe(false);
+    expect(isTempRut(null)).toBe(false);
+  });
+
+  it("una ficha es temporal con la marca y el id temporal", () => {
+    expect(isTempWorker({ id: "TEMP-1", rut: "TEMP-1", isTemp: true })).toBe(true);
+    // Ya tiene su RUT: la marca se saca al asignarlo.
+    expect(isTempWorker({ id: "TEMP-1", rut: "11111111-1" })).toBe(false);
+    expect(isTempWorker({ id: "11111111-1", rut: "11111111-1", isTemp: true })).toBe(false);
+    expect(isTempWorker(null)).toBe(false);
+  });
+
+  it("el id que genera es temporal y no es un RUT", () => {
+    expect(newTempRut()).toMatch(/^TEMP-\d+-[0-9A-Z]{1,4}$/);
   });
 });

@@ -1,13 +1,13 @@
-// Los trabajadores temporales frente a lo que paga una nómina. Un temporal
-// vive solo en las labores de su ciclo (`isTemp`, con un RUT `TEMP-*`) y sus
-// jornadas no entran a ninguna nómina hasta que se le asigna el RUT real, así
-// que su producción queda sin pagar.
+// Los trabajadores temporales frente a lo que paga una nómina. Un temporal es
+// alguien que está trabajando y cuyo RUT todavía no llega: su ficha lleva
+// `isTemp` y un id `TEMP-*` en lugar de un RUT, y sus jornadas no entran a
+// ninguna nómina hasta que se le asigna el RUT real, así que su producción
+// queda sin pagar.
 import { workdayPayAmount } from "./payroll";
 import { inChosenCycles } from "./payrollItem";
+import { isTempRut } from "./workerRut";
 
 const NO_CHOSEN = new Map();
-
-export const isTempRut = (rut) => String(rut || "").startsWith("TEMP-");
 
 // El nombre y el tipo de cada labor de los ciclos, por `cycleId|laborId`, y el
 // nombre con que cada RUT temporal está en ellas.

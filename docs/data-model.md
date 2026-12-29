@@ -57,8 +57,8 @@ Período de trabajo en una subfaena. Contiene labores anidadas y la matriz de pr
 - `laborGroupId?: ref→laborGroups` — hila esta labor con las de mismo tipo en otros ciclos de la misma subfaena (ej. "Poda" del ciclo pasado con "Poda" del actual). Opcional, aditivo — `workdays`/`payroll` siguen usando `cycleId`+`laborId` (el id local del ciclo) igual que siempre; esto no lo reemplaza.
 - `workers: WorkerEntry[]` — referencias al trabajador, no solo RUT:
   - `rut`, `name` — `rut` es el id de la ficha (el RUT con que se creó), y es la clave con que la grilla la busca y con que se guardan sus jornadas (`workday.workerRut`). Una entrada vieja puede traer otro RUT de la persona, de antes de que corrigiera su cédula: lo que busca una ficha por el RUT de una entrada mira también el vigente y los anteriores (`utils/workerRut.js`)
-  - `isTemp?: bool` — trabajador temporal (sin RUT real); convertirlo via "Asignar RUT"
-  - `groupLeader?: string` — solo para temps (los reales lo tienen en `worker.groupLeader`)
+  - `isTemp?: bool` — trabajador temporal: su ficha todavía espera el RUT (`worker.isTemp`). Es lo que la grilla mira para mostrar su fila sin RUT; el RUT se le asigna uniendo su ficha a la del trabajador real ("Asignar RUT")
+  - `groupLeader?: string` — el líder de un temporal sin ficha (los demás lo tienen en `worker.groupLeader`)
   - `monthly?: bool` — sueldo mensual: las celdas pasan a checkbox de asistencia, workdays con `amount: 0` y `attendanceOnly: true`, excluidos de la nómina, badge "M". Se usa en labores al día (`main`, `supervision`, `extra`) y en `tratoHE`
 - `baseDayDefault?`, `bonusManejo?`, `bonusSupervision?`, `overtimeRate?`
 
@@ -84,6 +84,7 @@ el id/workerId, nunca el campo `rut`.
 |---|---|---|
 | `id` (docId) | string | `workerId` estable — rut de creación, no cambia nunca |
 | `rut` | string | rut legal ACTUAL, editable (campo agregado en fase 1; workers viejos necesitan backfill, ver AdminConsole → "Backfill: campo rut en trabajadores") |
+| `isTemp` | bool? | la ficha de un trabajador temporal: alguien que está trabajando y cuyo RUT todavía no llega. Su id es un `TEMP-*` en lugar de un RUT y su `rut` arranca igual, como el de cualquier ficha (`createTempWorker`, `services/workersService.js`). Sus jornadas no entran a ninguna nómina (`pendingTempWorkers`, `utils/tempWorkers.js`), y no se la puede elegir donde hace falta un RUT (`realWorkers`, `utils/workerMerge.js`): aparece en Trabajadores, esperando su RUT. Cuando el RUT llega, la ficha se une a la del trabajador real y queda con `mergedInto` |
 | `rutHistory` | string[]? | los otros RUT de la persona: el que tenía al corregirse el RUT en la ficha (`WorkerEditModal`) y los de una ficha duplicada que se le unió (Unir fichas). Las búsquedas de sus jornadas y su resumen los incluyen (`workerKeys`), y la importación de cosecha calza con ellos |
 | `name` | string | UPPERCASE típicamente |
 | `email` | string? | |

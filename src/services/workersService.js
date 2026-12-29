@@ -11,6 +11,7 @@ import { isCashBank } from "../utils/banks";
 import { accountSharersOf, ownAccountChanged, sharerPayment } from "../utils/leaderAccounts";
 import { deleteBlockers } from "../utils/workerMerge";
 import { normalizeRut, validateRut } from "../utils/rutUtils";
+import { newTempRut } from "../utils/workerRut";
 import { toProperName } from "../utils/nameUtils";
 
 // Si empieza con un dígito se busca por RUT; si no, por nombre.
@@ -74,6 +75,20 @@ export async function createWorker({ rut, name }) {
   return workersService.create(
     { rut: normalized, name: toProperName(name) },
     { id: normalized },
+  );
+}
+
+// Crea la ficha de un trabajador temporal: alguien que está trabajando y cuyo
+// RUT todavía no llega. Su id es un `TEMP-*` y su `rut` arranca igual, como el
+// de cualquier ficha, y queda marcada `isTemp` mientras lo espera. Cuando el
+// RUT llega, la ficha se une a la del trabajador real ("Asignar RUT" en la
+// grilla del ciclo).
+export async function createTempWorker({ name, groupLeader }) {
+  const id = newTempRut();
+  const leader = String(groupLeader || "").trim().toUpperCase();
+  return workersService.create(
+    { rut: id, name: toProperName(name), isTemp: true, ...(leader ? { groupLeader: [leader] } : {}) },
+    { id },
   );
 }
 

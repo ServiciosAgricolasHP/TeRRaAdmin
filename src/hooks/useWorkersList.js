@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { listWorkers } from "../services/workersService";
-import { activeWorkers } from "../utils/workerMerge";
+import { realWorkers } from "../utils/workerMerge";
 import { errorText } from "../utils/errorText";
 
 // La lista completa de trabajadores (`listWorkers`) para mostrar y elegir: la
 // copia del navegador, puesta al día con lo que cambió, sin las fichas unidas
-// a otra (`activeWorkers`).
+// a otra ni las que esperan su RUT (`realWorkers`).
 export function useWorkersList() {
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -15,7 +15,7 @@ export function useWorkersList() {
     let alive = true;
     listWorkers()
       .then((list) => {
-        if (alive) setWorkers(activeWorkers(list));
+        if (alive) setWorkers(realWorkers(list));
       })
       .catch((err) => {
         if (alive) setError(errorText(err));

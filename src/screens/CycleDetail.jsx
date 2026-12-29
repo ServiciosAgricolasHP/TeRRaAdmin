@@ -256,8 +256,8 @@ export default function CycleDetail() {
   // el id de su ficha.
   const rutToLeader = useMemo(() => {
     const m = workerRutIndex(allWorkers, (w) => String(w.groupLeader?.[0] || "").trim().toUpperCase());
-    // Los temporales solo existen en labor.workers y guardan el líder como
-    // string, no como el array del doc del trabajador. Se recorren todas las
+    // Un temporal sin ficha guarda su líder como string en la entrada de la
+    // labor, no como el array del doc del trabajador. Se recorren todas las
     // labores para que el mapa sirva al cambiar de labor activa.
     for (const labor of cycle?.labors || []) {
       for (const w of labor.workers || []) {

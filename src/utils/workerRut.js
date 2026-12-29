@@ -1,5 +1,17 @@
 import { normalizeRut } from "./rutUtils";
 
+// Un trabajador temporal: alguien que está trabajando y cuyo RUT todavía no
+// llega. Su ficha lleva `isTemp` y, en lugar de un RUT, un id `TEMP-*` que no
+// es un RUT ni lo parece: ese prefijo es lo que la separa de cualquier otra
+// ficha, y lo miran la nómina y la grilla del ciclo.
+export const isTempRut = (rut) => String(rut || "").startsWith("TEMP-");
+
+// Una ficha que todavía espera su RUT.
+export const isTempWorker = (worker) => !!worker?.isTemp && isTempRut(worker?.id || worker?.rut);
+
+// El id de una ficha temporal.
+export const newTempRut = () => `TEMP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
 // La ficha de cada rut con que puede figurar en otro documento: su id, el
 // vigente (`rut`) y los anteriores (`rutHistory`), con y sin puntos. Primero
 // los id, después los RUT vigentes y al final los anteriores: el RUT vigente
