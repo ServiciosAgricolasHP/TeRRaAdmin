@@ -29,7 +29,9 @@ const NO_REVIEWS = [];
 // alerta diga lo mismo (`withReviews`), así que rehacer la vista previa no la
 // suelta. `place` ("generate" o "detail") queda en cada marca. Con `enabled` en
 // `false` no lee nada. `onWorkersChanged` corre después de asignar grupos o
-// cuentas, para que la pantalla traiga las fichas al día.
+// cuentas, para que la pantalla traiga las fichas al día. `tempWorkers` son los
+// temporales con días sin pagar (`pendingTempWorkers`, `utils/tempWorkers.js`);
+// en `null`, esa revisión no corre.
 export function usePayrollChecks({
   enabled = true,
   items,
@@ -45,6 +47,7 @@ export function usePayrollChecks({
   place = "",
   onWorkersChanged = null,
   qrSync = true,
+  tempWorkers = null,
 }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -89,10 +92,11 @@ export function usePayrollChecks({
       leaders,
       employments,
       prefixes: qrSync ? prefixes : null,
+      tempWorkers,
       today: localIsoDate(),
     });
     return withReviews(found, reviewed);
-  }, [enabled, deferredItems, workdays, openWorkdays, cycles, workers, payrolls, payrollId, createdAt, leaders, employments, prefixes, qrSync, reviewed]);
+  }, [enabled, deferredItems, workdays, openWorkdays, cycles, workers, payrolls, payrollId, createdAt, leaders, employments, prefixes, qrSync, tempWorkers, reviewed]);
 
   const summary = useMemo(() => checkSummary(alerts), [alerts]);
 

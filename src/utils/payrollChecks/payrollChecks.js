@@ -5,7 +5,7 @@
 // Cada alerta es de una persona y una revisión, con su clave estable
 // (`checkId|persona`), que es lo que se guarda al marcarla revisada.
 import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
-import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, withoutEmployment } from "./personChecks";
+import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, unpaidTempWorkers, withoutEmployment } from "./personChecks";
 import { accountChanged, cuentaRutMismatch, firstPayment, missingAccount, missingPayee, sharedAccount } from "./paymentChecks";
 import { pendingElsewhere, unusualAmount, zeroByAdvances } from "./amountChecks";
 import { SEVERITY, buildCheckContext, severityRank } from "./checkContext";
@@ -54,6 +54,13 @@ export const PAYROLL_CHECKS = [
     run: missingWorker,
     title: "Sin ficha",
     explanation: "Las jornadas son de alguien que no tiene ficha en Trabajadores, o de una ficha que se unió a otra.",
+  },
+  {
+    id: "unpaidTempWorker",
+    run: unpaidTempWorkers,
+    title: "Trabajador temporal sin pagar",
+    explanation:
+      "La nómina paga labores en que hay trabajadores temporales, y sus jornadas no entran: sin RUT no se les puede pagar. El RUT real se asigna con \"Asignar RUT\" en la grilla del ciclo, y la nómina los toma al recalcular. Lo que pagarían va en la tarjeta Total de la vista previa.",
   },
   {
     id: "missingGroup",

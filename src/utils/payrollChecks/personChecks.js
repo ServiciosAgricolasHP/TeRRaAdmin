@@ -3,7 +3,7 @@
 // hallazgos como tabla (las columnas van en `PAYROLL_CHECKS`) traen además
 // `rows`, una fila de celdas por hallazgo.
 import { isActiveOn } from "../employment";
-import { fmtShortDate } from "../format";
+import { fmtCurrency, fmtShortDate } from "../format";
 import { newWorkerDefaults } from "../harvestImport";
 import { leaderIndex as leaderCatalog } from "../groupLeaders";
 import { normalizeLeader } from "../payroll";
@@ -243,4 +243,22 @@ export function suggestGroupLeader(ctx, person) {
   const rut = ctx.rowByPerson.get(person)?.item.rut || person;
   const byRut = normalizeLeader(newWorkerDefaults(rut).groupLeader);
   return allowed(byRut) ? { leader: byRut, reason: "por su RUT" } : null;
+}
+
+// Los trabajadores temporales con días pendientes en las labores que la nómina
+// paga (`ctx.tempWorkers`). No tienen ficha ni fila en la nómina, así que cada
+// uno va como una alerta suya (`general`), con una línea por labor.
+export function unpaidTempWorkers(ctx) {
+  return (ctx.tempWorkers || []).map((temp) => {
+    const lines = temp.labors.map(
+      (l) => `${l.label}: ${l.dates.length} día${l.dates.length === 1 ? "" : "s"} (${daysText(l.dates)}), ${fmtCurrency(l.amount)} sin pagar.`,
+    );
+    if (temp.labors.length > 1) lines.push(`En total, ${fmtCurrency(temp.amount)} sin pagar.`);
+    return {
+      general: temp.rut,
+      label: temp.name || "Trabajador temporal sin nombre",
+      severity: SEVERITY.orange,
+      lines,
+    };
+  });
 }

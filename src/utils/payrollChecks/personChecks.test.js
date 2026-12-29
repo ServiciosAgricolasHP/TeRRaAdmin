@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCheckContext } from "./checkContext";
-import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, withoutEmployment } from "./personChecks";
+import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, unpaidTempWorkers, withoutEmployment } from "./personChecks";
 
 const cycles = [{ id: "c1", label: "Ciclo Uno", labors: [{ id: "poda", name: "Poda", type: "main" }, { id: "cos", name: "Cosecha", type: "cosecha" }] }];
 const workers = [
@@ -159,5 +159,43 @@ describe("suggestGroupLeader", () => {
     const payrolls = [{ id: "p1", createdAt: 1, items: [item("12345678-5", { groupLeader: "VIEJO" })] }];
     const ctx = ctxOf({ items: [item("12345678-5")], payrolls, workers: [] });
     expect(suggestGroupLeader(ctx, "12345678-5")).toEqual({ leader: "CHILENOS", reason: "por su RUT" });
+  });
+});
+
+describe("unpaidTempWorkers", () => {
+  const temp = {
+    rut: "TEMP-1",
+    name: "Temporal Uno",
+    amount: 4500,
+    dates: ["2026-12-22", "2026-12-23", "2026-12-26"],
+    labors: [
+      { cycleId: "c1", laborId: "poda", label: "Poda · Ciclo Uno", amount: 3000, dates: ["2026-12-22", "2026-12-23"] },
+      { cycleId: "c1", laborId: "cos", label: "Cosecha · Ciclo Uno", amount: 1500, dates: ["2026-12-26"] },
+    ],
+  };
+
+  it("sin temporales no devuelve nada", () => {
+    expect(unpaidTempWorkers(ctxOf({ items: [item("1-9")] }))).toEqual([]);
+  });
+
+  it("va una alerta por temporal, con su nombre y una línea por labor", () => {
+    const res = unpaidTempWorkers(ctxOf({ tempWorkers: [temp] }));
+    expect(res).toHaveLength(1);
+    expect(res[0]).toMatchObject({ general: "TEMP-1", label: "Temporal Uno", severity: "orange" });
+    expect(res[0].lines).toEqual([
+      "Poda · Ciclo Uno: 2 días (22-dic a 23-dic), $3.000 sin pagar.",
+      "Cosecha · Ciclo Uno: 1 día (26-dic), $1.500 sin pagar.",
+      "En total, $4.500 sin pagar.",
+    ]);
+  });
+
+  it("con una sola labor no repite el total", () => {
+    const res = unpaidTempWorkers(ctxOf({ tempWorkers: [{ ...temp, labors: [temp.labors[0]], amount: 3000 }] }));
+    expect(res[0].lines).toEqual(["Poda · Ciclo Uno: 2 días (22-dic a 23-dic), $3.000 sin pagar."]);
+  });
+
+  it("un temporal que ya no está en la labor sale sin nombre", () => {
+    const res = unpaidTempWorkers(ctxOf({ tempWorkers: [{ ...temp, name: "" }] }));
+    expect(res[0].label).toBe("Trabajador temporal sin nombre");
   });
 });
