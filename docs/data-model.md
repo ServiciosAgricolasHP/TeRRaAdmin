@@ -56,7 +56,7 @@ Período de trabajo en una subfaena. Contiene labores anidadas y la matriz de pr
 - `id`, `name`, `type` (`cosecha` \| `trato` \| `tratoHE` \| `main` \| `supervision` \| `extra`)
 - `laborGroupId?: ref→laborGroups` — hila esta labor con las de mismo tipo en otros ciclos de la misma subfaena (ej. "Poda" del ciclo pasado con "Poda" del actual). Opcional, aditivo — `workdays`/`payroll` siguen usando `cycleId`+`laborId` (el id local del ciclo) igual que siempre; esto no lo reemplaza.
 - `workers: WorkerEntry[]` — referencias al trabajador, no solo RUT:
-  - `rut`, `name`
+  - `rut`, `name` — `rut` es el id de la ficha (el RUT con que se creó), y es la clave con que la grilla la busca y con que se guardan sus jornadas (`workday.workerRut`). Una entrada vieja puede traer otro RUT de la persona, de antes de que corrigiera su cédula: lo que busca una ficha por el RUT de una entrada mira también el vigente y los anteriores (`utils/workerRut.js`)
   - `isTemp?: bool` — trabajador temporal (sin RUT real); convertirlo via "Asignar RUT"
   - `groupLeader?: string` — solo para temps (los reales lo tienen en `worker.groupLeader`)
   - `monthly?: bool` — sueldo mensual: las celdas pasan a checkbox de asistencia, workdays con `amount: 0` y `attendanceOnly: true`, excluidos de la nómina, badge "M". Se usa en labores al día (`main`, `supervision`, `extra`) y en `tratoHE`

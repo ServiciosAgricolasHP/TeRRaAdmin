@@ -26,7 +26,7 @@ import CycleWorkerEditModal from "./cycleDetail/CycleWorkerEditModal";
 import CycleSummaryModal from "./cycleDetail/CycleSummaryModal";
 import { CyclePaymentsModal } from "../components/CyclePaymentsModal";
 import { qrLockedLaborsOf } from "../utils/harvestSync";
-import { currentRutResolver } from "../utils/workerRut";
+import { currentRutResolver, workerByRutResolver, workerRutIndex } from "../utils/workerRut";
 import { orphanWorkdayDays } from "../utils/cycleDays";
 import { workdaysOfGrid } from "../utils/laborClear";
 import { OrphanDaysNotice } from "./cycleDetail/OrphanDaysNotice";
@@ -102,6 +102,8 @@ import { listWorkers } from "../services/workersService";
 import { listQrPrefixes } from "../services/qrPrefixesList";
 import { GridCellsContext } from "./cycleDetail/GridCellsContext";
 import { attempt } from "../utils/attempt";
+import { errorText } from "../utils/errorText";
+import { formatRutForDisplay } from "../utils/rutUtils";
 import { readStored, writeStored } from "../utils/browserStorage";
 import { useValuesChanged } from "../hooks/useValuesChanged";
 import { useStableValue } from "./cycleDetail/useStableValue";
@@ -248,12 +250,12 @@ export default function CycleDetail() {
     writeStored("cycleDetail.groupView", groupView);
   }, [groupView]);
 
+  // El líder de cada trabajador, por cualquiera de los RUT con que puede
+  // figurar en la labor: su id, el vigente y los anteriores. Una entrada de
+  // labor guarda el RUT que tenía la persona cuando entró, que no siempre es
+  // el id de su ficha.
   const rutToLeader = useMemo(() => {
-    const m = new Map();
-    for (const w of allWorkers) {
-      const l = String(w.groupLeader?.[0] || "").trim().toUpperCase();
-      if (l) m.set(w.id, l);
-    }
+    const m = workerRutIndex(allWorkers, (w) => String(w.groupLeader?.[0] || "").trim().toUpperCase());
     // Los temporales solo existen en labor.workers y guardan el líder como
     // string, no como el array del doc del trabajador. Se recorren todas las
     // labores para que el mapa sirva al cambiar de labor activa.
@@ -267,16 +269,40 @@ export default function CycleDetail() {
     return m;
   }, [allWorkers, cycle]);
 
-  // Nombre vigente de cada trabajador según la caché de trabajadores. Las
-  // filas lo usan para reflejar los cambios de nombre hechos en Trabajadores
-  // sin reescribir la copia en `labor.workers[i].name`.
-  const rutToName = useMemo(() => {
-    const m = new Map();
-    for (const w of allWorkers) {
-      if (w?.name) m.set(w.id, w.name);
-    }
-    return m;
-  }, [allWorkers]);
+  // Nombre vigente de cada trabajador según la caché de trabajadores, por
+  // cualquiera de sus RUT como `rutToLeader`. Las filas lo usan para reflejar
+  // los cambios de nombre hechos en Trabajadores sin reescribir la copia en
+  // `labor.workers[i].name`.
+  const rutToName = useMemo(() => workerRutIndex(allWorkers, (w) => w.name), [allWorkers]);
+
+  // La ficha de un RUT de la grilla, para abrirla o escribir en ella: hay que
+  // escribir contra su id, que puede no ser el RUT con que figura en la labor.
+  const workerOf = useMemo(() => workerByRutResolver(allWorkers), [allWorkers]);
+
+  // Suma a la lista una ficha recién creada o que la copia todavía no tenía,
+  // así la grilla toma su líder y su nombre sin releerla entera.
+  const addWorkerToList = (worker) => {
+    if (!worker?.id) return;
+    setAllWorkers((prev) => {
+      const idx = prev.findIndex((w) => w.id === worker.id);
+      if (idx === -1) return [...prev, worker];
+      const next = prev.slice();
+      next[idx] = worker;
+      return next;
+    });
+  };
+
+  // La ficha que se está editando desde la grilla, buscada por cualquiera de
+  // sus RUT. Un RUT sin ficha (la jornada huérfana de alguien eliminado) avisa
+  // en vez de abrir la ficha vacía.
+  const editingWorker = editingWorkerRut ? workerOf(editingWorkerRut) : null;
+  const warnWorkerMissing = useEffectEvent((rut) => {
+    toast.error(`No se encontró la ficha de ${formatRutForDisplay(rut)}. Búscala en Trabajadores.`);
+    setEditingWorkerRut(null);
+  });
+  useEffect(() => {
+    if (editingWorkerRut && !editingWorker && allWorkers.length) warnWorkerMissing(editingWorkerRut);
+  }, [editingWorkerRut, editingWorker, allWorkers]);
 
   const activeLabor = useMemo(
     () => cycle?.labors?.find((l) => l.id === activeLaborId) || cycle?.labors?.[0] || null,
@@ -419,17 +445,24 @@ export default function CycleDetail() {
     setColumnFilterActive,
   });
 
+  // El grupo se escribe en la ficha, contra su id: el RUT de la fila puede ser
+  // uno anterior. El líder elegido queda primero y el historial se conserva.
   const assignLeaderToWorker = async (rut, leader) => {
-    const w = allWorkers.find((x) => x.id === rut);
-    const prev = Array.isArray(w?.groupLeader) ? w.groupLeader : [];
+    const w = workerOf(rut);
+    if (!w) {
+      toast.error(`No se encontró la ficha de ${formatRutForDisplay(rut)}.`);
+      return false;
+    }
+    const prev = Array.isArray(w.groupLeader) ? w.groupLeader : [];
     const next = [leader, ...prev.filter((p) => String(p).toUpperCase() !== leader)];
     setGroupBusy(true);
     const { error: err } = await attempt(async () => {
-      await workersService.update(rut, { groupLeader: next });
+      await workersService.update(w.id, { groupLeader: next });
       await loadAllWorkers();
     });
     setGroupBusy(false);
-    if (err) throw err;
+    if (err) toast.error("No se pudo asignar el grupo: " + errorText(err));
+    return !err;
   };
 
   const [leaderPickerFor, setLeaderPickerFor] = useState(null); // rut | null
@@ -645,6 +678,7 @@ export default function CycleDetail() {
     toggleMonthly,
   } = useLaborWorkers({
     activeLabor,
+    addWorkerToList,
     cycle,
     cycleWrite,
     id,
@@ -1105,7 +1139,7 @@ export default function CycleDetail() {
           open={!!leaderPickerFor}
           onClose={() => setLeaderPickerFor(null)}
           leaders={enabledLeaders}
-          workerName={leaderPickerFor ? (allWorkers.find((w) => w.id === leaderPickerFor)?.name || leaderPickerFor) : ""}
+          workerName={leaderPickerFor ? (workerOf(leaderPickerFor)?.name || leaderPickerFor) : ""}
           busy={groupBusy}
           onPick={async (leader) => {
             const rut = leaderPickerFor;
@@ -1252,27 +1286,19 @@ export default function CycleDetail() {
         />
 
         <WorkerEditModal
-          open={!!editingWorkerRut}
+          open={!!editingWorker}
           mode="edit"
-          worker={editingWorkerRut ? allWorkers.find((w) => w.id === editingWorkerRut) : null}
+          worker={editingWorker}
           allWorkers={allWorkers}
           onClose={() => setEditingWorkerRut(null)}
           onSaved={async () => {
-            const rut = editingWorkerRut;
+            const workerId = editingWorker?.id;
             setEditingWorkerRut(null);
-            if (!rut) return;
+            if (!workerId) return;
             // Relee el trabajador y lo reemplaza en allWorkers: la grilla toma el
             // nombre y el líder de ahí (rutToName, rutToLeader).
-            const { value: updated } = await attempt(() => workersService.getById(rut));
-            if (updated) {
-              setAllWorkers((prev) => {
-                const idx = prev.findIndex((w) => w.id === rut);
-                if (idx === -1) return [...prev, updated];
-                const next = prev.slice();
-                next[idx] = updated;
-                return next;
-              });
-            }
+            const { value: updated } = await attempt(() => workersService.getById(workerId));
+            if (updated) addWorkerToList(updated);
           }}
         />
 

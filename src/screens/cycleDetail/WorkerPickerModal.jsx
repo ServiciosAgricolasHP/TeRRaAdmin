@@ -265,7 +265,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     const { error: err } = await attempt(async () => {
       const existing = await findWorkerByRut(rut);
       if (existing) {
-        onPick({ id: existing.id, rut: existing.id, name: existing.name });
+        onPick({ id: existing.id, rut: existing.id, name: existing.name, doc: existing });
         return;
       }
       const leaderChoice = String(newWorker.leader || "").trim().toUpperCase() || defaultLeaderForRut(rut);
@@ -273,8 +273,9 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
       const created = await createWorker({ rut, name: newWorker.name });
       const bankDetails = [payRut, accNumber, accType, bankCode];
       const groupLeader = [leaderChoice];
-      await workersService.update(created.id, { bankDetails, paymentName, groupLeader, idQr: [] });
-      onPick({ id: created.id, rut: created.id, name: created.name });
+      const fields = { bankDetails, paymentName, groupLeader, idQr: [] };
+      await workersService.update(created.id, fields);
+      onPick({ id: created.id, rut: created.id, name: created.name, doc: { ...created, ...fields } });
     });
     if (err) setError(errorText(err));
     setBusy(false);
@@ -362,7 +363,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
                   return (
                     <li key={w.id}>
                       <button
-                        onClick={() => !isExcluded && onPick({ id: w.id, rut: w.id, name: w.name })}
+                        onClick={() => !isExcluded && onPick({ id: w.id, rut: w.id, name: w.name, doc: w })}
                         disabled={isExcluded}
                         title={isExcluded ? resolvedExcludedLabel : ""}
                         className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left ${

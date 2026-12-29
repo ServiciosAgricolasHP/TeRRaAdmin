@@ -12,6 +12,7 @@ import { activeCyclesByJob } from "../utils/payrollCycles";
 import ConfirmDialog from "../components/ConfirmDialog";
 import CloseCyclesModal from "./payroll/CloseCyclesModal";
 import { takenSplitOf } from "../utils/cycleClosing";
+import { pendingTempWorkers } from "../utils/tempWorkers";
 import { currentRutResolver } from "../utils/workerRut";
 import { AddWorkerDaysModal } from "./payroll/AddWorkerDaysModal";
 import { CycleSelector } from "./payroll/CycleSelector";
@@ -132,6 +133,13 @@ export default function Payroll() {
     for (const c of previewSources.cycles) byId.set(c.id, c);
     return [...byId.values()];
   }, [cycles, previewSources]);
+  // Los trabajadores temporales con días pendientes en los ciclos y labores
+  // que la nómina paga: sus jornadas no entran al pago mientras no tengan RUT.
+  // Salen de las jornadas que la pantalla ya tiene cargadas.
+  const tempPending = useMemo(
+    () => pendingTempWorkers({ workdays: openWorkdays, chosen: chosenCycles, cycles: checkCycles }),
+    [openWorkdays, chosenCycles, checkCycles],
+  );
   const previewChecks = usePayrollChecks({
     enabled: step === 2,
     items: includedItems,
@@ -142,6 +150,7 @@ export default function Payroll() {
     payrolls,
     place: "generate",
     onWorkersChanged: reloadWorkers,
+    tempWorkers: tempPending.workers,
   });
   const previewWeight = usePayrollWeight({
     enabled: step === 2,
@@ -329,6 +338,7 @@ export default function Payroll() {
             setPayrollClassification={setPayrollClassification}
             totalSelected={totalSelected}
             countSelected={countSelected}
+            tempPending={tempPending}
             cycleOptions={previewCycles}
             checks={previewChecks}
             weight={previewWeight}

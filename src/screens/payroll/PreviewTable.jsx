@@ -15,6 +15,8 @@ import { ChecksButton, RowFlag } from "./CheckFlag";
 import AmountInput from "../../components/AmountInput";
 import { PayrollWeightBadge, PayrollWeightNotice } from "./PayrollWeightBadge";
 
+const NO_TEMP = { workers: [], total: 0 };
+
 export function PreviewTable({
   rutOf,
   items,
@@ -28,6 +30,7 @@ export function PreviewTable({
   setPayrollClassification,
   totalSelected,
   countSelected,
+  tempPending = NO_TEMP,
   cycleOptions = [],
   checks,
   weight,
@@ -42,6 +45,11 @@ export function PreviewTable({
   // Las alertas rojas sin revisar al apretar Guardar, o null.
   const [alarm, setAlarm] = useState(null);
   const [cycleFilter, setCycleFilter] = useState("all");
+
+  // Los temporales no entran al pago: su monto se muestra aparte, no en los
+  // totales por medio de pago, que son lo que sale del banco y lo que se saca
+  // en efectivo.
+  const tempCount = tempPending.workers.length;
 
   const bankTotal = bankItems.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const cashTotal = cashGroups.reduce((s, g) => s + g.total, 0);
@@ -183,6 +191,16 @@ export function PreviewTable({
                 </>
               )}
             </div>
+            {tempCount > 0 && (
+              <div
+                className="text-[10px] tabular-nums text-[var(--color-warning)]"
+                title={`Lo que pagarían ${tempCount === 1 ? "el trabajador temporal que no entra" : `los ${tempCount} trabajadores temporales que no entran`} a esta nómina: con ese monto el total sería ${fmtCurrency(totalSelected + tempPending.total)}, por transferencia. La revisión 🔎 dice ${tempCount === 1 ? "quién es" : "quiénes son"}.`}
+              >
+                + {tempCount} temporal{tempCount === 1 ? "" : "es"}
+                <br />
+                {fmtCurrency(tempPending.total)}
+              </div>
+            )}
           </div>
           <div
             className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-right"

@@ -5,6 +5,7 @@ import {
   longStreaks,
   outlierQuantities,
   outOfCycleDates,
+  overtimeWithoutBase,
   sameDayLabors,
   staleQrSync,
   zeroAmountWorkdays,
@@ -257,5 +258,65 @@ describe("staleQrSync", () => {
     expect(staleQrSync(ctxOf(own))).toEqual([]);
     const floorOnly = [wd("c1", "cos", "1-9", "2026-11-09", { ck: "_piso" })];
     expect(staleQrSync(ctxOf(floorOnly, [], { prefixes: [prefix({ lastSync: { at: "2026-11-06T15:00:00Z" } })] }))).toEqual([]);
+  });
+});
+
+describe("overtimeWithoutBase", () => {
+  // El ciclo de las jornadas con horas extras: el martes va normal, el jueves
+  // solo con horas extras y el viernes es feriado.
+  const heCycles = [
+    {
+      id: "c3",
+      label: "Ciclo HE",
+      days: ["2026-11-03", "2026-11-05", "2026-11-06", "2026-11-07"],
+      labors: [
+        { id: "he", name: "Jornadas HE", type: "tratoHE" },
+        { id: "poda", name: "Poda", type: "main" },
+      ],
+      dayPrices: {
+        he: {
+          "2026-11-05": { "0_0": { price: 25000, mode: "overtimeOnly" } },
+          "2026-11-06": { "0_0": { price: 25000, mode: "normal", isHoliday: true } },
+        },
+      },
+    },
+  ];
+  const heCtx = (workdays, openWorkdays = []) => ctxOf(workdays, openWorkdays, { cycles: heCycles });
+  const he = (rut, date, extra = {}) => wd("c3", "he", rut, date, { qty: 0, amount: 14000, overtimeHours: 4, ...extra });
+
+  it("un día normal con horas extras y la base en $0 es rojo", () => {
+    const [res] = overtimeWithoutBase(heCtx([he("1-9", "2026-11-03")]));
+    expect(res.severity).toBe("red");
+    expect(res.rows).toEqual([["03-nov", "día normal", "Jornadas HE", "Ciclo HE", "4 h", "$14.000"]]);
+  });
+
+  it("un feriado y un fin de semana quedan en naranja: esos días van solo con horas extras", () => {
+    const [res] = overtimeWithoutBase(heCtx([he("1-9", "2026-11-06"), he("1-9", "2026-11-07")]));
+    expect(res.severity).toBe("orange");
+    expect(res.rows.map((cells) => [cells[0], cells[1]])).toEqual([
+      ["06-nov", "feriado"],
+      ["07-nov", "fin de semana"],
+    ]);
+  });
+
+  it("no marca la jornada que trae su base", () => {
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-03", { qty: 25000, amount: 39000 })]))).toEqual([]);
+  });
+
+  it("no marca el día que el ciclo dejó solo con horas extras", () => {
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-05")]))).toEqual([]);
+    // Tampoco cuenta como base el monto que haya quedado en la jornada.
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-05", { qty: 25000 })]))).toEqual([]);
+  });
+
+  it("no marca el día en que la jornada está en otra labor, aunque la pague otra nómina", () => {
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-03"), wd("c3", "poda", "1-9", "2026-11-03")]))).toEqual([]);
+    const otra = [wd("c3", "poda", "1-9", "2026-11-03", { payrollId: "p0" })];
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-03")], otra))).toEqual([]);
+  });
+
+  it("no marca una jornada sin horas extras ni una que la nómina no paga", () => {
+    expect(overtimeWithoutBase(heCtx([he("1-9", "2026-11-03", { overtimeHours: 0, amount: 0 })]))).toEqual([]);
+    expect(overtimeWithoutBase(heCtx([], [he("1-9", "2026-11-03")]))).toEqual([]);
   });
 });

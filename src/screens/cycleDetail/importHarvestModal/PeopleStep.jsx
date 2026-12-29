@@ -1,6 +1,6 @@
 import { useState } from "react";
 import WorkerSearchPicker from "../../../components/WorkerSearchPicker";
-import { formatRutForDisplay, validateRut } from "../../../utils/rutUtils";
+import { formatRutForDisplay, normalizeRut, validateRut } from "../../../utils/rutUtils";
 import { fmtNumber } from "../../../utils/format";
 import { newWorkerDefaults } from "../../../utils/harvestImport";
 
@@ -13,6 +13,8 @@ const STATUS = {
   new: { label: "Nueva", cls: "bg-[var(--color-accent-soft)] text-[var(--color-accent)]" },
 };
 
+const NO_CANDIDATES = [];
+
 const REASON = {
   nameMismatch: "Su RUT es de una ficha con otro nombre: puede que la empresa lo haya reasignado.",
   otherRut: "Hay una ficha con el mismo nombre y otro RUT.",
@@ -23,6 +25,26 @@ function newWorkerText(rut) {
   const d = newWorkerDefaults(rut);
   if (!d.groupLeader) return "sin líder ni forma de pago";
   return d.cash ? `${d.groupLeader} · efectivo` : d.groupLeader;
+}
+
+// La ficha con que va una persona del archivo: su nombre y su RUT vigente, y
+// el RUT con que se creó si es otro (cambió de cédula y su ficha conserva el
+// id). Sin ficha elegida, las que calzan por RUT o por nombre, que es lo que
+// hay que mirar para decidir.
+function FichaLine({ chosen, candidates }) {
+  const label = (w) => `${w.name || "(sin nombre)"} · ${formatRutForDisplay(w.rut || w.id)}`;
+  if (chosen) {
+    const createdWith = normalizeRut(chosen.rut) === normalizeRut(chosen.id) ? "" : ` · creada con ${formatRutForDisplay(chosen.id)}`;
+    return <div className="text-xs text-[var(--color-muted)]">Ficha: {label(chosen)}{createdWith}</div>;
+  }
+  if (!candidates.length) return null;
+  const rest = candidates.length - 2;
+  return (
+    <div className="text-xs text-[var(--color-muted)]">
+      Fichas que calzan: {candidates.slice(0, 2).map(label).join(" y ")}
+      {rest > 0 ? ` y ${rest} más` : ""}
+    </div>
+  );
 }
 
 // El valor del selector de una persona: "use:<id>", "create" o "skip".
@@ -80,7 +102,7 @@ function PersonRow({ m, decision, setDecision, workerById }) {
   const options = chosen && !listed.some((w) => w.id === chosen.id) ? [chosen, ...listed] : listed;
   const canCreate = validateRut(m.rut) && !m.rutTaken;
   const createLabel = m.rutTaken
-    ? "Crear una ficha nueva (no: el RUT ya es de otra ficha)"
+    ? "Crear una ficha nueva (no: el RUT ya figura en otra ficha)"
     : canCreate
       ? `Crear una ficha nueva con este RUT · ${newWorkerText(m.rut)}`
       : "Crear una ficha nueva (el RUT no es válido)";
@@ -94,6 +116,7 @@ function PersonRow({ m, decision, setDecision, workerById }) {
       <div className="text-xs text-[var(--color-muted)]">
         RUT en el archivo {formatRutForDisplay(m.rut)} · {m.days} día{m.days === 1 ? "" : "s"} · {[...units, `${fmtNumber(m.kilos)} kg`].join(" · ")}
       </div>
+      <FichaLine chosen={chosen} candidates={m.candidates || NO_CANDIDATES} />
       {m.reason && <div className="mt-1 text-xs text-[var(--color-warning)]">{REASON[m.reason]}</div>}
       <div className="mt-2 flex flex-wrap gap-2">
         <select

@@ -133,6 +133,13 @@ describe("emparejar a las personas", () => {
     expect(own).toMatchObject({ status: "review", rutTaken: true });
   });
 
+  it("no se puede crear una ficha con un RUT que otra tuvo antes", () => {
+    // Cambió dos veces de cédula: el RUT del medio sigue siendo suyo.
+    const workers = [{ id: "100000003-B", rut: "25000000-4", rutHistory: ["100000003-B", "24000000-7"], name: "Carla Soto" }];
+    const [m] = matchFilePeople([person("24000000-7", "OTRA PERSONA")], workers);
+    expect(m).toMatchObject({ status: "review", reason: "nameMismatch", rutTaken: true });
+  });
+
   it("con otro RUT pero el mismo nombre, sugiere la ficha para revisar", () => {
     const workers = [{ id: "100000002-B", rut: "100000002-B", name: "José Luis Mendoza Quispe" }, { id: "5-1", rut: "5-1", name: "Otro Nombre" }];
     const [m] = matchFilePeople([person("92222222-2", "JOSE LUIS MENDOZA QUISPE")], workers);
@@ -260,6 +267,24 @@ describe("el plan de la importación", () => {
     const q = plan();
     expect(q.aliases).toEqual([{ workerId: "100000009-B", added: [{ rut: "22222222-2", name: "BETO RUIZ" }], fileAliases: [{ rut: "22222222-2", name: "BETO RUIZ" }] }]);
     expect(q.laborWorkersToAdd.map((w) => w.id)).toEqual(["100000009-B"]);
+  });
+
+  it("una ficha con el RUT corregido entra a la labor con su id, no con el RUT vigente", () => {
+    // Cambió de cédula y el archivo la trae con el RUT nuevo. La grilla busca
+    // su líder y su nombre por el id, que es con el que se la agrega a mano.
+    const ws = [workers[0], { id: "100000009-B", rut: "22222222-2", rutHistory: ["100000009-B"], name: "Beto Ruiz" }];
+    const q = plan({ workers: ws });
+    expect(q.laborWorkersToAdd).toEqual([{ id: "100000009-B", rut: "100000009-B", name: "Beto Ruiz" }]);
+    expect(q.writes.some((w) => w.mapKey.startsWith("100000009-B__"))).toBe(true);
+    expect(q.writes.some((w) => w.mapKey.startsWith("22222222-2__"))).toBe(false);
+  });
+
+  it("quien ya está en la labor conserva el RUT con que figura ahí", () => {
+    const ws = [workers[0], { id: "100000009-B", rut: "22222222-2", rutHistory: ["100000009-B"], name: "Beto Ruiz" }];
+    const inLabor = { ...labor, workers: [...labor.workers, { id: "100000009-B", rut: "22222222-2", name: "Beto Ruiz" }] };
+    const q = plan({ workers: ws, labor: inLabor });
+    expect(q.laborWorkersToAdd).toEqual([]);
+    expect(q.writes.some((w) => w.mapKey.startsWith("22222222-2__"))).toBe(true);
   });
 
   it("guarda el par también cuando el RUT es el de la ficha pero el nombre no calzaba", () => {

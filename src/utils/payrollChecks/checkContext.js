@@ -52,8 +52,9 @@ function monthlyKeysOf(labor) {
 // `workdays`: las jornadas de esas filas. `openWorkdays`: las de los ciclos
 // abiertos, con o sin nómina; las que también están en `workdays` cuentan una
 // vez. `payrolls`: todas las nóminas; las anteriores son las creadas antes de
-// `createdAt` (en Generar, todas). `leaders`, `employments` y `prefixes` (los
-// prefijos QR) en `null` saltan las revisiones que los necesitan.
+// `createdAt` (en Generar, todas). `leaders`, `employments`, `prefixes` (los
+// prefijos QR) y `tempWorkers` (los temporales con días sin pagar, ver
+// `utils/tempWorkers.js`) en `null` saltan las revisiones que los necesitan.
 export function buildCheckContext({
   items = [],
   workdays = [],
@@ -66,6 +67,7 @@ export function buildCheckContext({
   leaders = null,
   employments = null,
   prefixes = null,
+  tempWorkers = null,
   today = "",
 } = {}) {
   const workerById = new Map();
@@ -181,6 +183,7 @@ export function buildCheckContext({
     leaders,
     employments,
     prefixes,
+    tempWorkers,
     today,
   };
 }

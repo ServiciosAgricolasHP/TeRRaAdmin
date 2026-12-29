@@ -1,4 +1,4 @@
-import { formatRutForDisplay } from "../../../utils/rutUtils";
+import { CounterpartySelect } from "./CounterpartySelect";
 
 // ============================================================
 // Editores
@@ -18,10 +18,6 @@ export function TitlesEditor({
   onLaborNameChange,
   onCarrierNameChange,
 }) {
-  // El RUT guardado que ya no está entre las contrapartes de la faena sigue
-  // como opción: si no, elegirlo de nuevo sería imposible y el selector
-  // mostraría otra contraparte.
-  const missing = counterpartyRut && !counterparties.some((c) => c.rut === counterpartyRut);
   return (
     <div className="mb-3 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3">
       <div className="mb-2 text-xs font-medium uppercase tracking-wider text-[var(--color-muted)]">
@@ -47,23 +43,12 @@ export function TitlesEditor({
         {counterparties.length > 0 && (
           <label className="block">
             <span className="block text-[10px] text-[var(--color-muted)]">Contraparte que se cobra (se recuerda para el próximo ciclo)</span>
-            <select
+            <CounterpartySelect
+              counterparties={counterparties}
               value={counterpartyRut}
-              onChange={(e) => onCounterpartyChange(e.target.value)}
+              onChange={onCounterpartyChange}
               className="w-full rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-sm outline-none focus:border-[var(--color-accent)]"
-            >
-              {counterparties.map((c) => (
-                <option key={c.rut} value={c.rut}>
-                  {[c.name, formatRutForDisplay(c.rut)].filter(Boolean).join(" · ")}
-                </option>
-              ))}
-              {missing && (
-                <option value={counterpartyRut}>
-                  {formatRutForDisplay(counterpartyRut)} · ya no está en la faena
-                </option>
-              )}
-              <option value="">No mostrar</option>
-            </select>
+            />
           </label>
         )}
       </div>

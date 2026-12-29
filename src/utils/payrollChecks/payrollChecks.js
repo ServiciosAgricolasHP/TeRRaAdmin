@@ -4,8 +4,8 @@
 //
 // Cada alerta es de una persona y una revisión, con su clave estable
 // (`checkId|persona`), que es lo que se guarda al marcarla revisada.
-import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
-import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, withoutEmployment } from "./personChecks";
+import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, overtimeWithoutBase, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
+import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, unpaidTempWorkers, withoutEmployment } from "./personChecks";
 import { accountChanged, cuentaRutMismatch, firstPayment, missingAccount, missingPayee, sharedAccount } from "./paymentChecks";
 import { pendingElsewhere, unusualAmount, zeroByAdvances } from "./amountChecks";
 import { SEVERITY, buildCheckContext, severityRank } from "./checkContext";
@@ -44,6 +44,21 @@ export const PAYROLL_CHECKS = [
     columns: WORKDAY_COLUMNS,
   },
   {
+    id: "overtimeWithoutBase",
+    run: overtimeWithoutBase,
+    title: "Horas extras sin jornada base",
+    explanation:
+      "La jornada tiene horas extras y la base del día en $0. En un día normal casi siempre falta cargar la base; en un feriado, un sábado o un domingo se trabaja solo con horas extras y es lo corriente, así que va en naranja. No sale el día que el ciclo dejó solo con horas extras, ni aquel en que la persona tiene su jornada en otra labor.",
+    columns: [
+      { label: "Día" },
+      { label: "Qué día" },
+      { label: "Labor", wide: true },
+      { label: "Faena / Subfaena / Ciclo", wide: true },
+      { label: "Horas extras", align: "right" },
+      { label: "Monto", align: "right" },
+    ],
+  },
+  {
     id: "zeroAmount",
     run: zeroAmountWorkdays,
     title: "Jornada en $0",
@@ -54,6 +69,13 @@ export const PAYROLL_CHECKS = [
     run: missingWorker,
     title: "Sin ficha",
     explanation: "Las jornadas son de alguien que no tiene ficha en Trabajadores, o de una ficha que se unió a otra.",
+  },
+  {
+    id: "unpaidTempWorker",
+    run: unpaidTempWorkers,
+    title: "Trabajador temporal sin pagar",
+    explanation:
+      "La nómina paga labores en que hay trabajadores temporales, y sus jornadas no entran: sin RUT no se les puede pagar. El RUT real se asigna con \"Asignar RUT\" en la grilla del ciclo, y la nómina los toma al recalcular. Lo que pagarían va en la tarjeta Total de la vista previa.",
   },
   {
     id: "missingGroup",
