@@ -33,7 +33,7 @@ import { localIsoDate } from "../../utils/dates";
 import { EMPLOYMENT_FILTERS, NO_PRINCIPAL, activeByWorker, matchesEmploymentFilter } from "../../utils/employment";
 import { attempt } from "../../utils/attempt";
 import { activeWorkers } from "../../utils/workerMerge";
-import WorkerMergeModal from "./WorkerMergeModal";
+import WorkerMergeModal from "../../components/WorkerMergeModal";
 import { errorText } from "../../utils/errorText";
 import { isTempWorker } from "../../utils/workerRut";
 

@@ -1,11 +1,11 @@
-import Modal, { ModalCloseButton } from "../../components/Modal";
-import WorkerSearchPicker from "../../components/WorkerSearchPicker";
-import { ProgressBar } from "../../components/ProgressBar";
-import { useCatalogs } from "../../contexts/CatalogsContext";
-import { comboLabel, parseComboKey } from "../../utils/cosechaCombos";
-import { fmtCurrency, fmtNumber } from "../../utils/format";
-import { formatRutForDisplay } from "../../utils/rutUtils";
-import { MERGE_WORD, useWorkerMerge } from "./useWorkerMerge";
+import Modal, { ModalCloseButton } from "./Modal";
+import WorkerSearchPicker from "./WorkerSearchPicker";
+import { ProgressBar } from "./ProgressBar";
+import { useCatalogs } from "../contexts/CatalogsContext";
+import { comboLabel, parseComboKey } from "../utils/cosechaCombos";
+import { fmtCurrency, fmtNumber } from "../utils/format";
+import { formatRutForDisplay } from "../utils/rutUtils";
+import { MERGE_WORD, useWorkerMerge } from "./workerMergeModal/useWorkerMerge";
 
 const fmtDate = (iso) => (iso ? iso.split("-").reverse().join("-") : "—");
 const plural = (n, one, many) => `${fmtNumber(n)} ${n === 1 ? one : many}`;
