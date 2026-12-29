@@ -10,6 +10,7 @@ import { PayrollSizesSection } from "./adminConsole/PayrollSizesSection";
 import { PingSection } from "./adminConsole/PingSection";
 import { ReadMeterSection } from "./adminConsole/ReadMeterSection";
 import { ReadReportSection } from "./adminConsole/ReadReportSection";
+import { TempWorkerFichasSection } from "./adminConsole/TempWorkerFichasSection";
 import { WorkdaysByCycleSection } from "./adminConsole/WorkdaysByCycleSection";
 import { WorkdaysByMonthSection } from "./adminConsole/WorkdaysByMonthSection";
 import { WorkdaysByRangeSection } from "./adminConsole/WorkdaysByRangeSection";
@@ -71,6 +72,7 @@ export default function AdminConsole() {
         <NormalizeWorkerNamesSection />
         <BackfillWorkerRutFieldSection />
         <MigrateAdvanceRutsSection />
+        <TempWorkerFichasSection />
       </Group>
     </div>
   );

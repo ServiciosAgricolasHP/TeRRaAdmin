@@ -12,6 +12,32 @@ export const isTempWorker = (worker) => !!worker?.isTemp && isTempRut(worker?.id
 // El id de una ficha temporal.
 export const newTempRut = () => `TEMP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
+// Los temporales que nombran las labores de los ciclos y todavía no tienen
+// ficha: los de antes de que cada uno naciera con la suya. Devuelve una entrada
+// por rut `TEMP-*`, ordenada por rut, con el nombre y el líder que guarda su
+// entrada de la labor; un rut que está en varias labores queda una sola vez,
+// con el primer nombre y el primer líder que traiga.
+export function tempWorkersMissingFicha(cycles, workers) {
+  const known = new Set((workers || []).filter((w) => w?.id).map((w) => w.id));
+  const byRut = new Map();
+  for (const cycle of cycles || []) {
+    for (const labor of cycle?.labors || []) {
+      for (const w of labor?.workers || []) {
+        const rut = w?.rut || "";
+        if (!isTempRut(rut) || known.has(rut)) continue;
+        const found = byRut.get(rut);
+        if (!found) {
+          byRut.set(rut, { rut, name: w.name || "", groupLeader: String(w.groupLeader || "") });
+          continue;
+        }
+        if (!found.name && w.name) found.name = w.name;
+        if (!found.groupLeader && w.groupLeader) found.groupLeader = String(w.groupLeader);
+      }
+    }
+  }
+  return [...byRut.values()].sort((a, b) => a.rut.localeCompare(b.rut));
+}
+
 // La ficha de cada rut con que puede figurar en otro documento: su id, el
 // vigente (`rut`) y los anteriores (`rutHistory`), con y sin puntos. Primero
 // los id, después los RUT vigentes y al final los anteriores: el RUT vigente
