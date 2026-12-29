@@ -27,6 +27,9 @@ import CycleSummaryModal from "./cycleDetail/CycleSummaryModal";
 import { CyclePaymentsModal } from "../components/CyclePaymentsModal";
 import { qrLockedLaborsOf } from "../utils/harvestSync";
 import { currentRutResolver } from "../utils/workerRut";
+import { orphanWorkdayDays } from "../utils/cycleDays";
+import { workdaysOfGrid } from "../utils/laborClear";
+import { OrphanDaysNotice } from "./cycleDetail/OrphanDaysNotice";
 import {
   peopleByDateOf,
   overtimeHoursByDateOf,
@@ -662,6 +665,8 @@ export default function CycleDetail() {
     confirmRemoveDay,
     doRemoveDay,
     removeDay,
+    restoreBusy,
+    restoreDays,
     selectedDays,
     setAddDayOpen,
     setConfirmRemoveDay,
@@ -678,6 +683,12 @@ export default function CycleDetail() {
     toast,
     user,
   });
+  // Los días con jornadas que el ciclo no lista: salen de las jornadas ya
+  // cargadas, sin leer nada más.
+  const orphanDays = useMemo(
+    () => orphanWorkdayDays(workdaysOfGrid(workdaysByLabor), days),
+    [workdaysByLabor, days],
+  );
   const {
     closeBusy,
     closeFlow,
@@ -905,6 +916,7 @@ export default function CycleDetail() {
     openDayNote,
     openEditLabor,
     orderedGroups,
+    orphanDays,
     overtimeDayMetricsByLabor,
     overtimeDayView,
     overtimeHoursByDate,
@@ -929,6 +941,8 @@ export default function CycleDetail() {
     removeDayFloor,
     removeLabor,
     removeWorker,
+    restoreBusy,
+    restoreDays,
     saveDayNote,
     scrollToGroup,
     selectedDays,
@@ -1036,6 +1050,8 @@ export default function CycleDetail() {
                 </Link>
               </div>
             )}
+            <OrphanDaysNotice />
+
             {!toolbarCollapsed && (
             <>
             <LaborToolbar />
