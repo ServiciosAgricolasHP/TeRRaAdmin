@@ -160,8 +160,9 @@ export default function CycleDetail() {
   } = useCollapsedSections();
 
   // Edición rápida del trabajador desde la grilla — doble click en la
-  // columna RUT abre el mismo modal del módulo de Trabajadores. No aplica
-  // a temporales (no existen como doc en `worker`).
+  // columna RUT abre el mismo modal del módulo de Trabajadores. No aplica a un
+  // temporal: su RUT no se escribe a mano, se le asigna uniendo su ficha a la
+  // del trabajador real (Asignar RUT).
   const [editingWorkerRut, setEditingWorkerRut] = useState(null);
 
   // En mobile se muestra la lista de trabajadores (CycleWorkerList) en vez de
@@ -384,8 +385,8 @@ export default function CycleDetail() {
     setCycle,
   });
 
-  // Nombre vigente de cada trabajador según la caché; si no está, el guardado
-  // en labor.workers (temporales, o mientras carga la caché).
+  // Nombre vigente de cada trabajador según la caché; el de un temporal y el
+  // de quien todavía no está en la caché sale de labor.workers.
   const resolvedWorkers = useMemo(
     () => workers.map((w) => (w?.isTemp ? w : { ...w, name: rutToName.get(w.rut) || w.name })),
     [workers, rutToName],

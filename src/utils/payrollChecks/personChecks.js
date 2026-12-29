@@ -246,17 +246,19 @@ export function suggestGroupLeader(ctx, person) {
 }
 
 // Los trabajadores temporales con días pendientes en las labores que la nómina
-// paga (`ctx.tempWorkers`). No tienen ficha ni fila en la nómina, así que cada
-// uno va como una alerta suya (`general`), con una línea por labor.
+// paga (`ctx.tempWorkers`): su RUT todavía no llega, así que no tienen fila en
+// la nómina y cada uno va como una alerta suya (`general`), con una línea por
+// labor y qué hacer para que su producción se pague.
 export function unpaidTempWorkers(ctx) {
   return (ctx.tempWorkers || []).map((temp) => {
     const lines = temp.labors.map(
       (l) => `${l.label}: ${l.dates.length} día${l.dates.length === 1 ? "" : "s"} (${daysText(l.dates)}), ${fmtCurrency(l.amount)} sin pagar.`,
     );
     if (temp.labors.length > 1) lines.push(`En total, ${fmtCurrency(temp.amount)} sin pagar.`);
+    lines.push("Está esperando su RUT: asígnaselo en la grilla del ciclo (Asignar RUT en su fila) y sus días entran a la próxima nómina.");
     return {
       general: temp.rut,
-      label: temp.name || "Trabajador temporal sin nombre",
+      label: `${temp.name || "Trabajador temporal sin nombre"} · ⏳ esperando RUT`,
       severity: SEVERITY.orange,
       lines,
     };
