@@ -26,6 +26,7 @@ import { ImportCyclesModal } from "./cycleSummaryModal/ImportCyclesModal";
 import { ImportLaborsModal } from "./cycleSummaryModal/ImportLaborsModal";
 import { LaborWorkerGrid } from "./cycleSummaryModal/LaborWorkerGrid";
 import { PrintableSummary } from "./cycleSummaryModal/PrintableSummary";
+import { CounterpartySelect } from "./cycleSummaryModal/CounterpartySelect";
 import { TitlesEditor } from "./cycleSummaryModal/TitlesEditor";
 import { writeCycleSummaryXlsx } from "./cycleSummaryModal/writeCycleSummaryXlsx";
 import { useSummarySettings } from "./cycleSummaryModal/useSummarySettings";
@@ -152,6 +153,9 @@ export default function CycleSummaryModal({
     () => (mode === "charge" ? counterpartyLine(cycleCounterparty(charge.counterpartyRut, faena)) : ""),
     [charge.counterpartyRut, faena, mode],
   );
+  // Con más de una contraparte el selector va en la barra; con una sola, que
+  // solo se puede mostrar u ocultar, queda en "Personalizar títulos".
+  const pickCounterpartyInBar = mode === "charge" && editMode && jobCounterparties.length > 1;
 
   const grandTotalPay = useMemo(() => payTotal(laborsData, transportData), [laborsData, transportData]);
 
@@ -297,6 +301,20 @@ export default function CycleSummaryModal({
             </button>
           </div>
         )}
+        {/* Con más de una razón social en la faena, elegir a cuál se le cobra
+            es parte de armar el resumen: el selector va en la barra, a la
+            vista, y no dentro de "Personalizar títulos". */}
+        {pickCounterpartyInBar && (
+          <label className="flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1 text-xs">
+            <span className="text-[var(--color-muted)]">Se le cobra a</span>
+            <CounterpartySelect
+              counterparties={jobCounterparties}
+              value={charge.counterpartyRut || ""}
+              onChange={setChargeCounterparty}
+              className="max-w-[14rem] rounded border border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-0.5 text-xs outline-none focus:border-[var(--color-accent)]"
+            />
+          </label>
+        )}
         {/* Los controles de edición siguen al candado: con el resumen
             bloqueado no se muestra ninguno. En pagar no hay candado. */}
         {(mode !== "charge" || editMode) && (
@@ -396,7 +414,7 @@ export default function CycleSummaryModal({
           titles={titles}
           labors={[...(cycle?.labors || []), ...(charge.importedLabors || []).map((imp) => imp.labor)]}
           carriers={transportData.map((t) => ({ id: t.carrierId, label: carrierById.get(t.carrierId)?.alias || t.carrierId }))}
-          counterparties={mode === "charge" ? jobCounterparties : undefined}
+          counterparties={mode === "charge" && !pickCounterpartyInBar ? jobCounterparties : undefined}
           counterpartyRut={charge.counterpartyRut || ""}
           onChange={updateTitles}
           onCounterpartyChange={setChargeCounterparty}
