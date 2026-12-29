@@ -3,9 +3,11 @@
 // cosa encontrada. Las que muestran sus hallazgos como tabla (las columnas
 // van en `PAYROLL_CHECKS`) traen además `rows`, una fila de celdas por
 // hallazgo.
+import { getDaySingle } from "../cosechaCombos";
 import { localIsoDate } from "../dates";
 import { fmtCurrency, fmtNumber, fmtShortDate } from "../format";
 import { isPrefixSyncing } from "../harvestSync";
+import { isRedDay, isWeekendDate } from "../tratoHE";
 import {
   DAY_LABOR_TYPES,
   PRODUCTION_LABOR_TYPES,
@@ -115,6 +117,53 @@ export function zeroAmountWorkdays(ctx) {
     if (production && f.qty <= 0) continue;
     const what = production ? `${fmtNumber(f.qty)} sin monto (falta el precio del día)` : "jornada en $0";
     found.push({ person: f.person, severity: SEVERITY.red, sortKey: f.wd.date, line: `${fmtShortDate(f.wd.date)} ${laborText(f)}: ${what}` });
+  }
+  return byPerson(found);
+}
+
+// La configuración del día de una labor en su ciclo: la base sugerida, si ese
+// día va solo con horas extras y si es feriado.
+const dayConfigOf = (f) => getDaySingle(f.cycle?.dayPrices, f.wd.laborId, f.wd.date, "normal");
+
+// El monto base del día de una jornada con horas extras, lo que paga el día
+// aparte de las horas, los bonos y los extras. Un día que va solo con horas
+// extras no paga base, aunque la jornada traiga el monto.
+const overtimeBase = (f) => (dayConfigOf(f).mode === "overtimeOnly" ? 0 : Number(f.wd.qty) || 0);
+
+// Horas extras sin la jornada base: la jornada tiene horas extras y la base
+// del día en $0. En un día normal casi siempre falta cargar la base; en un
+// feriado o un fin de semana se trabaja solo con horas extras y es lo
+// corriente. No cuenta el día que el ciclo dejó solo con horas extras, ni
+// aquel en que la persona tiene pagada una jornada por día en otra labor: esa
+// es su base.
+export function overtimeWithoutBase(ctx) {
+  const dayPaid = new Set();
+  for (const f of ctx.facts) {
+    if (f.piso || f.attendance || !DAY_LABOR_TYPES.has(f.type)) continue;
+    const paid = f.type === "tratoHE" ? overtimeBase(f) > 0 : f.pay > 0;
+    if (paid) dayPaid.add(`${f.person}|${f.wd.date}`);
+  }
+  const found = [];
+  for (const f of ctx.facts) {
+    if (!f.own || f.type !== "tratoHE") continue;
+    const hours = Number(f.wd.overtimeHours) || 0;
+    const cfg = dayConfigOf(f);
+    if (hours <= 0 || cfg.mode === "overtimeOnly" || overtimeBase(f) > 0) continue;
+    if (dayPaid.has(`${f.person}|${f.wd.date}`)) continue;
+    const holiday = !!cfg.isHoliday;
+    found.push({
+      person: f.person,
+      severity: isRedDay(f.wd.date, cfg) ? SEVERITY.orange : SEVERITY.red,
+      sortKey: f.wd.date,
+      cells: [
+        fmtShortDate(f.wd.date),
+        holiday ? "feriado" : isWeekendDate(f.wd.date) ? "fin de semana" : "día normal",
+        f.labor?.name || "Labor",
+        f.cycle?.label || "",
+        `${fmtNumber(hours)} h`,
+        fmtCurrency(f.pay),
+      ],
+    });
   }
   return byPerson(found);
 }

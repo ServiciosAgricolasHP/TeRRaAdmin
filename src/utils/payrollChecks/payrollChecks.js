@@ -4,7 +4,7 @@
 //
 // Cada alerta es de una persona y una revisión, con su clave estable
 // (`checkId|persona`), que es lo que se guarda al marcarla revisada.
-import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
+import { duplicateWorkdays, longStreaks, outlierQuantities, outOfCycleDates, overtimeWithoutBase, sameDayLabors, staleQrSync, zeroAmountWorkdays } from "./workdayChecks";
 import { missingGroup, missingWorker, similarNames, suggestGroupLeader, unknownGroup, unpaidTempWorkers, withoutEmployment } from "./personChecks";
 import { accountChanged, cuentaRutMismatch, firstPayment, missingAccount, missingPayee, sharedAccount } from "./paymentChecks";
 import { pendingElsewhere, unusualAmount, zeroByAdvances } from "./amountChecks";
@@ -42,6 +42,21 @@ export const PAYROLL_CHECKS = [
     explanation:
       "Trabajó en más de una labor o cosecha el mismo día, en esta nómina o en otros ciclos abiertos. Puede ser verdad (mañana y tarde), pero dos labores pagadas por día son dos días completos. Una labor que ese día no paga nada no cuenta: esa va en \"Jornada en $0\".",
     columns: WORKDAY_COLUMNS,
+  },
+  {
+    id: "overtimeWithoutBase",
+    run: overtimeWithoutBase,
+    title: "Horas extras sin jornada base",
+    explanation:
+      "La jornada tiene horas extras y la base del día en $0. En un día normal casi siempre falta cargar la base; en un feriado, un sábado o un domingo se trabaja solo con horas extras y es lo corriente, así que va en naranja. No sale el día que el ciclo dejó solo con horas extras, ni aquel en que la persona tiene su jornada en otra labor.",
+    columns: [
+      { label: "Día" },
+      { label: "Qué día" },
+      { label: "Labor", wide: true },
+      { label: "Faena / Subfaena / Ciclo", wide: true },
+      { label: "Horas extras", align: "right" },
+      { label: "Monto", align: "right" },
+    ],
   },
   {
     id: "zeroAmount",
