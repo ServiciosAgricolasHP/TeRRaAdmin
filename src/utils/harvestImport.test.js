@@ -133,6 +133,13 @@ describe("emparejar a las personas", () => {
     expect(own).toMatchObject({ status: "review", rutTaken: true });
   });
 
+  it("no se puede crear una ficha con un RUT que otra tuvo antes", () => {
+    // Cambió dos veces de cédula: el RUT del medio sigue siendo suyo.
+    const workers = [{ id: "100000003-B", rut: "25000000-4", rutHistory: ["100000003-B", "24000000-7"], name: "Carla Soto" }];
+    const [m] = matchFilePeople([person("24000000-7", "OTRA PERSONA")], workers);
+    expect(m).toMatchObject({ status: "review", reason: "nameMismatch", rutTaken: true });
+  });
+
   it("con otro RUT pero el mismo nombre, sugiere la ficha para revisar", () => {
     const workers = [{ id: "100000002-B", rut: "100000002-B", name: "José Luis Mendoza Quispe" }, { id: "5-1", rut: "5-1", name: "Otro Nombre" }];
     const [m] = matchFilePeople([person("92222222-2", "JOSE LUIS MENDOZA QUISPE")], workers);

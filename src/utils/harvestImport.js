@@ -159,9 +159,11 @@ const autoMatches = (person, w) =>
 //   el RUT pero hay fichas con el mismo nombre (otro RUT de la misma persona).
 //   La decide quien importa, con `candidates`.
 // - `new`: ni el RUT ni el nombre calzan con nadie.
-// `rutTaken` dice si el RUT ya es de alguna ficha: entonces no se puede crear
-// otra con ese RUT. Una ficha unida a otra (`mergedInto`) no se ofrece: su
-// RUT ya está en los RUT anteriores de la que quedó.
+// `rutTaken` dice si el RUT es de alguna ficha, el suyo o uno anterior:
+// entonces no se puede crear otra con ese RUT. Un RUT con que lo trajo un
+// archivo de la empresa no cuenta, porque la empresa lo reasigna. Una ficha
+// unida a otra (`mergedInto`) no se ofrece: su RUT ya está en los RUT
+// anteriores de la que quedó.
 export function matchFilePeople(people, workers) {
   const list = (workers || []).filter((w) => !w.mergedInto);
   const byRut = new Map();
@@ -175,7 +177,7 @@ export function matchFilePeople(people, workers) {
   return people.map((p) => {
     const sameRut = byRut.get(p.rut) || [];
     const named = sameRut.find((w) => autoMatches(p, w));
-    const rutTaken = sameRut.some((w) => [w.id, w.rut].some((r) => normalizeRut(r) === p.rut));
+    const rutTaken = sameRut.some((w) => ownRutKeys(w).includes(p.rut));
     if (named) {
       return { ...p, status: "matched", worker: named, via: ownRutKeys(named).includes(p.rut) ? "rut" : "alias", candidates: [], rutTaken };
     }
