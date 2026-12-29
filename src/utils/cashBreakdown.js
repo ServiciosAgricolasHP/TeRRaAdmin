@@ -78,16 +78,20 @@ export function estimateCashBreakdown(cashItems = [], available = DEFAULT_AVAILA
 
 // Las personas del desglose (`perWorker` va en el orden de `allItems`),
 // agrupadas: primero las de esta nómina por líder y después las de cada
-// nómina con efectivo pendiente.
+// nómina con efectivo pendiente. Cada grupo trae su subtotal: `total`, lo que
+// suma el sobre, y `counts`, sus billetes y monedas por denominación.
 export function cashWorkerGroupsOf(est, allItems) {
   const groups = new Map();
   est.perWorker.forEach((w, i) => {
     const from = allItems[i]?.pendingFrom || "";
     const key = from ? `pending:${from}` : `own:${w.leader || ""}`;
     if (!groups.has(key)) {
-      groups.set(key, { key, label: from ? `Pendiente de ${from}` : w.leader || "Sin grupo", pending: !!from, rows: [] });
+      groups.set(key, { key, label: from ? `Pendiente de ${from}` : w.leader || "Sin grupo", pending: !!from, rows: [], total: 0, counts: {} });
     }
-    groups.get(key).rows.push(w);
+    const group = groups.get(key);
+    group.rows.push(w);
+    group.total += w.rounded;
+    for (const [d, n] of Object.entries(w.breakdown)) group.counts[d] = (group.counts[d] || 0) + n;
   });
   const list = [...groups.values()];
   for (const g of list) g.rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "es"));
@@ -128,13 +132,14 @@ export function cashSummaryText({ payrollName, allItems, est, usePending, ownTot
 }
 
 // La lista por trabajador en texto plano: cuánto recibe cada uno y con qué
-// billetes y monedas, por grupo.
+// billetes y monedas, por grupo, con el subtotal de cada grupo en su
+// encabezado.
 export function cashListText({ payrollName, usePending, pendingNote, workerGroups, est, denominations }) {
   const piecesText = (breakdown) => cashPiecesText(breakdown, denominations);
   const lines = [`💵 Efectivo por trabajador — ${payrollName}`];
   if (usePending) lines.push(pendingNote);
   for (const g of workerGroups) {
-    lines.push("", g.label);
+    lines.push("", `${g.label} · ${g.rows.length} · ${fmtCurrency(g.total)} → ${piecesText(g.counts) || "sin efectivo"}`);
     for (const w of g.rows) {
       const amount = w.delta > 0 ? `${fmtCurrency(w.rounded)} (de ${fmtCurrency(w.original)})` : fmtCurrency(w.rounded);
       lines.push(`  ${w.name}: ${amount} → ${piecesText(w.breakdown) || "sin efectivo"}`);

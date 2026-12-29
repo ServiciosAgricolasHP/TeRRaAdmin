@@ -9,7 +9,8 @@ import { fmtCurrency } from "../../utils/format";
 // denominación hacen falta, usando solo los que se marcan como disponibles
 // (por defecto `DEFAULT_AVAILABLE`). Cada monto se arma con la menor cantidad
 // de piezas y, si no calza justo, se redondea hacia arriba (ver
-// `estimateCashBreakdown`). El resumen y la lista por trabajador se copian
+// `estimateCashBreakdown`). La lista por trabajador va por grupo, con el
+// subtotal de cada uno en su encabezado. El resumen y la lista se copian
 // como texto o como imagen, y las dos dicen de qué nómina son y cuánto
 // efectivo pendiente de otras incluyen.
 export function CashEstimationModal({ cashItems, payrollName, pendingExtra = [], onClose }) {
@@ -289,13 +290,16 @@ export function CashEstimationModal({ cashItems, payrollName, pendingExtra = [],
                       </thead>
                       <tbody>
                         {workerGroups.map((g) => [
-                          <tr key={g.key} className="border-t border-[var(--color-border)] bg-[var(--color-surface-2)]/60">
-                            <td
-                              colSpan={2 + denominations.length}
-                              className={`px-2 py-1 text-[11px] font-semibold ${g.pending ? "text-[var(--color-warning)]" : ""}`}
-                            >
+                          <tr key={g.key} className="border-t border-[var(--color-border)] bg-[var(--color-surface-2)]/60 font-semibold">
+                            <td className={`px-2 py-1 text-[11px] ${g.pending ? "text-[var(--color-warning)]" : ""}`}>
                               {g.label} · {g.rows.length}
                             </td>
+                            <td className="px-2 py-1 text-right tabular-nums">{fmtCurrency(g.total)}</td>
+                            {denominations.map((d) => (
+                              <td key={d} className="px-2 py-1 text-right tabular-nums">
+                                {g.counts[d] || ""}
+                              </td>
+                            ))}
                           </tr>,
                           ...g.rows.map((w, i) => (
                             <tr key={`${g.key}|${w.rut}|${i}`} className="border-t border-[var(--color-border)]">

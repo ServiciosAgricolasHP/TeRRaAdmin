@@ -86,6 +86,20 @@ describe("textos y grupos del estimador", () => {
     ]);
   });
 
+  it("cada grupo trae su subtotal y sus billetes y monedas, que suman el total", () => {
+    const groups = cashWorkerGroupsOf(est, allItems);
+    expect(groups.map((g) => [g.label, g.total, g.counts])).toEqual([
+      ["GRUPO B", 52700, { 10000: 4, 5000: 2, 1000: 2, 500: 1, 100: 2 }],
+      ["Sin grupo", 5000, { 5000: 1 }],
+      ["Pendiente de Nómina vieja", 20000, { 10000: 2 }],
+    ]);
+    expect(groups.reduce((s, g) => s + g.total, 0)).toBe(est.totalNeeded);
+    for (const d of denominations) {
+      const sum = groups.reduce((s, g) => s + (g.counts[d] || 0), 0);
+      expect(sum).toBe(est.counts.get(d));
+    }
+  });
+
   it("las piezas van de mayor a menor y sin las que no se usan", () => {
     expect(cashPiecesText({ 10000: 3, 5000: 1, 100: 2 }, denominations)).toBe("3 × $10.000 + 1 × $5.000 + 2 × $100");
     expect(cashPiecesText({}, denominations)).toBe("");
@@ -115,21 +129,21 @@ describe("textos y grupos del estimador", () => {
     ]);
   });
 
-  it("la lista dice cuánto recibe cada uno, con el monto original si se redondeó", () => {
+  it("la lista dice cuánto recibe cada uno, con el monto original si se redondeó, y el subtotal de cada grupo", () => {
     const text = cashListText({
       payrollName: "Nómina 1", usePending: false, pendingNote: "", workerGroups: cashWorkerGroupsOf(est, allItems), est, denominations,
     });
     expect(text.split("\n")).toEqual([
       "💵 Efectivo por trabajador — Nómina 1",
       "",
-      "GRUPO B",
+      "GRUPO B · 2 · $52.700 → 4 × $10.000 + 2 × $5.000 + 2 × $1.000 + 1 × $500 + 2 × $100",
       "  Ana: $37.700 (de $37.650) → 3 × $10.000 + 1 × $5.000 + 2 × $1.000 + 1 × $500 + 2 × $100",
       "  Zoe: $15.000 → 1 × $10.000 + 1 × $5.000",
       "",
-      "Sin grupo",
+      "Sin grupo · 1 · $5.000 → 1 × $5.000",
       "  Beto: $5.000 → 1 × $5.000",
       "",
-      "Pendiente de Nómina vieja",
+      "Pendiente de Nómina vieja · 1 · $20.000 → 2 × $10.000",
       "  Caro: $20.000 → 2 × $10.000",
       "",
       "Total: 4 trabajador(es) · $77.700",
