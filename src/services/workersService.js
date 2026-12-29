@@ -82,9 +82,12 @@ export async function createWorker({ rut, name }) {
 // RUT todavía no llega. Su id es un `TEMP-*` y su `rut` arranca igual, como el
 // de cualquier ficha, y queda marcada `isTemp` mientras lo espera. Cuando el
 // RUT llega, la ficha se une a la del trabajador real ("Asignar RUT" en la
-// grilla del ciclo).
-export async function createTempWorker({ name, groupLeader }) {
-  const id = newTempRut();
+// grilla del ciclo). Con `id`, la ficha del temporal que ya figura con ese id
+// en las labores de un ciclo; si ya existe, devuelve esa.
+export async function createTempWorker({ name, groupLeader, id: given }) {
+  const id = given || newTempRut();
+  const existing = await workersService.getById(id);
+  if (existing) return existing;
   const leader = String(groupLeader || "").trim().toUpperCase();
   return workersService.create(
     { rut: id, name: toProperName(name), isTemp: true, ...(leader ? { groupLeader: [leader] } : {}) },

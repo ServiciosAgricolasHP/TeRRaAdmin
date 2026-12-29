@@ -10,7 +10,7 @@ import { useGridCells } from "./GridCellsContext";
 // (useCellRange).
 
 export function RutCell(p) {
-  const { readOnly, setAssignTempRut } = useGridCells();
+  const { readOnly, askAssignRut } = useGridCells();
   const rut = p.data?.rut;
   if (p.data?._isHeader) return null;
   if (p.data?._isTemp) {
@@ -20,7 +20,7 @@ export function RutCell(p) {
     return (
       <button
         type="button"
-        onClick={() => setAssignTempRut(rut)}
+        onClick={() => askAssignRut(rut)}
         className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--color-warning)] hover:opacity-80"
         title="Asignar un RUT real a este trabajador temporal"
       >

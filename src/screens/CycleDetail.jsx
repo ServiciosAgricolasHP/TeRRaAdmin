@@ -18,6 +18,7 @@ import { useCatalogs } from "../contexts/CatalogsContext";
 import { useToast } from "../contexts/ToastContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import WorkerMergeModal from "../components/WorkerMergeModal";
 import WorkerPickerModal from "./cycleDetail/WorkerPickerModal";
 import WorkerEditModal from "../components/WorkerEditModal";
 import TransportsModal from "./cycleDetail/TransportsModal";
@@ -131,6 +132,7 @@ export default function CycleDetail() {
     job,
     laborGroups,
     loading,
+    reload: reloadCycle,
     setActiveLaborId,
     setCycle,
     setDayPrices,
@@ -657,12 +659,11 @@ export default function CycleDetail() {
   };
 
   const {
+    askAssignRut,
     askRemoveWorker,
-    assignBusy,
-    assignTempRut,
+    assignTemp,
     confirmMonthly,
     confirmRemoveWorker,
-    convertTempToReal,
     monthlyBusy,
     monthlyConfirm,
     pickerOpen,
@@ -670,7 +671,7 @@ export default function CycleDetail() {
     removeBusy,
     removeWorker,
     removeWorkerByRut,
-    setAssignTempRut,
+    setAssignTemp,
     setMonthlyConfirm,
     setPickerOpen,
     setRemoveWorker,
@@ -679,6 +680,7 @@ export default function CycleDetail() {
   } = useLaborWorkers({
     activeLabor,
     addWorkerToList,
+    allWorkers,
     cycle,
     cycleWrite,
     id,
@@ -762,11 +764,11 @@ export default function CycleDetail() {
       leaderLocal: LEADER_LOCAL,
       readOnly,
       rutToLeader,
-      setAssignTempRut,
+      askAssignRut,
       setBonusEdit,
       setLeaderPickerFor,
     }),
-    [allowsMonthly, groupBusy, isGroupedView, LEADER_LOCAL, readOnly, rutToLeader, setAssignTempRut, setBonusEdit, setLeaderPickerFor],
+    [allowsMonthly, groupBusy, isGroupedView, LEADER_LOCAL, readOnly, rutToLeader, askAssignRut, setBonusEdit, setLeaderPickerFor],
   );
 
   // Las columnas se rehacen solo cuando cambia la forma de la grilla: estos
@@ -1160,15 +1162,16 @@ export default function CycleDetail() {
           availableLeaders={enabledLeaders}
         />
 
-        <WorkerPickerModal
-          open={!!assignTempRut}
-          onClose={() => !assignBusy && setAssignTempRut(null)}
-          onPick={convertTempToReal}
-          excludeRuts={workers.filter((w) => w.rut !== assignTempRut).map((w) => w.id || w.rut)}
-          allowTemp={false}
-          title="Asignar RUT al trabajador temporal"
-          availableLeaders={enabledLeaders}
-        />
+        {assignTemp && (
+          <WorkerMergeModal
+            clone={assignTemp}
+            onClose={() => setAssignTemp(null)}
+            onDone={() => {
+              setAssignTemp(null);
+              reloadCycle();
+            }}
+          />
+        )}
 
         <CycleConfirmDialogs />
 

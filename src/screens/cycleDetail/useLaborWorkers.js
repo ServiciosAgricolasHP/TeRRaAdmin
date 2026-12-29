@@ -2,18 +2,17 @@ import { useState } from "react";
 import { workdayDocId, workdayMapKey } from "../../utils/cosechaCombos";
 import { SINGLE_COMBO } from "./rows";
 import { workdaysService } from "../../services";
+import { createTempWorker } from "../../services/workersService";
 import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
 
 // Trabajadores de la labor activa: agregar a alguien, sueldo mensual con su
-// asistencia, quitar a una persona y pasar un temporal a su RUT real.
-export function useLaborWorkers({ activeLabor, addWorkerToList, cycle, cycleWrite, id, isOvertimeDayLabor, readOnly, setCycle, setWorkdaysByLabor, showToast, toast, wdWrite, workdaysByLabor, workerIdFor, workers }) {
+// asistencia, quitar a una persona y asignarle el RUT a un temporal.
+export function useLaborWorkers({ activeLabor, addWorkerToList, allWorkers, cycle, cycleWrite, id, isOvertimeDayLabor, readOnly, setCycle, setWorkdaysByLabor, showToast, toast, wdWrite, workdaysByLabor, workerIdFor, workers }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  // RUT sintético (TEMP-*) del temporal al que se le está asignando un RUT
-  // real. Con valor, abre un segundo selector que reemplaza esa entrada (y
-  // reescribe todas sus jornadas) por el trabajador elegido.
-  const [assignTempRut, setAssignTempRut] = useState(null);
-  const [assignBusy, setAssignBusy] = useState(false);
+  // La ficha del temporal al que se le está asignando el RUT. Con valor, abre
+  // la unión de fichas: esa ficha se une a la del trabajador real.
+  const [assignTemp, setAssignTemp] = useState(null);
 
   const [removeWorker, setRemoveWorker] = useState(null);
   // Aviso al marcar como mensual a alguien con días con monto (ver toggleMonthly).
@@ -213,72 +212,36 @@ export function useLaborWorkers({ activeLabor, addWorkerToList, cycle, cycleWrit
     return await removeWorkerNow(w);
   };
 
-  // Convierte un temporal (TEMP-…) en un trabajador real: reemplaza su entrada
-  // en labor.workers y reescribe cada workday del ciclo con el rut temporal.
-  // El docId incluye el rut, así que cada doc se copia a un id nuevo y se
-  // borra el viejo (Firestore no renombra documentos).
-  const convertTempToReal = async (real) => {
-    const tempRut = assignTempRut;
-    if (!tempRut || !real?.rut) { setAssignTempRut(null); return; }
-    if (real.isTemp) { setAssignTempRut(null); return; }
-    if (real.rut === tempRut) { setAssignTempRut(null); return; }
-    if (real.doc) addWorkerToList(real.doc);
-    if (workers.some((w) => w.rut === real.rut)) {
-      toast.warning("Ese trabajador ya existe en este ciclo. Quita primero la fila duplicada antes de asignar.");
+  // Asignar RUT a un temporal: su ficha se une a la del trabajador real, que
+  // se elige en la unión de fichas (`WorkerMergeModal`), y de ahí pasan sus
+  // jornadas y su lugar en las labores. La ficha de un temporal que todavía no
+  // la tiene se crea con lo que guarda su entrada de la labor.
+  const askAssignRut = async (rut) => {
+    const entry = workers.find((w) => w.rut === rut);
+    if (!entry) return;
+    const key = entry.id || entry.rut;
+    const ficha = (allWorkers || []).find((w) => (w.id || w.rut) === key);
+    if (ficha) {
+      setAssignTemp(ficha);
       return;
     }
-    setAssignBusy(true);
-    const { error: err } = await attempt(async () => {
-      const wds = await workdaysService.list({
-        wheres: [["cycleId", "==", id], ["workerRut", "==", tempRut]],
-      });
-      for (const wd of wds) {
-        const parts = String(wd.id).split("__");
-        if (parts.length < 4) continue;
-        parts[2] = real.rut;
-        const newDocId = parts.join("__");
-        const { id: _omit, ...rest } = wd;
-        await wdWrite.upsert(newDocId, { ...rest, workerRut: real.rut, workerId: real.id || real.rut });
-        await wdWrite.remove(wd.id);
-      }
-      // Reemplaza la entrada en labor.workers, conservando el orden.
-      const nextWorkers = workers.map((w) =>
-        w.rut === tempRut ? { id: real.id || real.rut, rut: real.rut, name: real.name } : w,
-      );
-      await persistLabor({ ...activeLabor, workers: nextWorkers });
-      // Cambia la clave de las entradas del mapa local (de todas las labores)
-      // que apuntaban al temporal.
-      setWorkdaysByLabor((prev) => {
-        const next = { ...prev };
-        for (const [lid, m] of Object.entries(prev)) {
-          const newMap = {};
-          for (const [k, v] of Object.entries(m)) {
-            if (v?.workerRut === tempRut) {
-              const newKey = workdayMapKey(real.rut, v.date, k.split("__")[2] || SINGLE_COMBO);
-              newMap[newKey] = { ...v, workerRut: real.rut };
-            } else {
-              newMap[k] = v;
-            }
-          }
-          next[lid] = newMap;
-        }
-        return next;
-      });
-      setAssignTempRut(null);
-    });
+    const { value: created, error: err } = await attempt(() =>
+      createTempWorker({ id: key, name: entry.name, groupLeader: entry.groupLeader }),
+    );
     if (err) {
-      console.error(err);
-      toast.error("No se pudo asignar el RUT: " + errorText(err));
+      toast.error("No se pudo abrir Asignar RUT: " + errorText(err));
+      return;
     }
-    setAssignBusy(false);
+    addWorkerToList(created);
+    setAssignTemp(created);
   };
+
   return {
+    askAssignRut,
     askRemoveWorker,
-    assignBusy,
-    assignTempRut,
+    assignTemp,
     confirmMonthly,
     confirmRemoveWorker,
-    convertTempToReal,
     monthlyBusy,
     monthlyConfirm,
     pickerOpen,
@@ -286,7 +249,7 @@ export function useLaborWorkers({ activeLabor, addWorkerToList, cycle, cycleWrit
     removeBusy,
     removeWorker,
     removeWorkerByRut,
-    setAssignTempRut,
+    setAssignTemp,
     setMonthlyConfirm,
     setPickerOpen,
     setRemoveWorker,
