@@ -277,7 +277,10 @@ export function buildHarvestImportPlan({ rows, floors, combos, comboMap, decisio
     }
     const w = workerById.get(d.workerId);
     if (!w) continue;
-    const wdRut = laborRutOf.get(w.id) || (labor.workers || []).find((lw) => workerRutKeys(w).includes(normalizeRut(lw.rut)))?.rut || w.rut || w.id;
+    // El RUT con que la persona figura en la labor: el que ya tiene si está, y
+    // si no el id de su ficha, como cuando se la agrega desde el selector. El
+    // id es la clave con que la grilla busca su líder y su nombre.
+    const wdRut = laborRutOf.get(w.id) || (labor.workers || []).find((lw) => workerRutKeys(w).includes(normalizeRut(lw.rut)))?.rut || w.id;
     target.set(rut, { rut: wdRut, workerId: w.id });
     if (!autoMatches(person, w)) {
       const entry = aliasesOf.get(w.id) || { workerId: w.id, added: [], fileAliases: [...(w.fileAliases || [])] };

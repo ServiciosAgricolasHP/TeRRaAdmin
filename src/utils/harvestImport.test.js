@@ -262,6 +262,24 @@ describe("el plan de la importación", () => {
     expect(q.laborWorkersToAdd.map((w) => w.id)).toEqual(["100000009-B"]);
   });
 
+  it("una ficha con el RUT corregido entra a la labor con su id, no con el RUT vigente", () => {
+    // Cambió de cédula y el archivo la trae con el RUT nuevo. La grilla busca
+    // su líder y su nombre por el id, que es con el que se la agrega a mano.
+    const ws = [workers[0], { id: "100000009-B", rut: "22222222-2", rutHistory: ["100000009-B"], name: "Beto Ruiz" }];
+    const q = plan({ workers: ws });
+    expect(q.laborWorkersToAdd).toEqual([{ id: "100000009-B", rut: "100000009-B", name: "Beto Ruiz" }]);
+    expect(q.writes.some((w) => w.mapKey.startsWith("100000009-B__"))).toBe(true);
+    expect(q.writes.some((w) => w.mapKey.startsWith("22222222-2__"))).toBe(false);
+  });
+
+  it("quien ya está en la labor conserva el RUT con que figura ahí", () => {
+    const ws = [workers[0], { id: "100000009-B", rut: "22222222-2", rutHistory: ["100000009-B"], name: "Beto Ruiz" }];
+    const inLabor = { ...labor, workers: [...labor.workers, { id: "100000009-B", rut: "22222222-2", name: "Beto Ruiz" }] };
+    const q = plan({ workers: ws, labor: inLabor });
+    expect(q.laborWorkersToAdd).toEqual([]);
+    expect(q.writes.some((w) => w.mapKey.startsWith("22222222-2__"))).toBe(true);
+  });
+
   it("guarda el par también cuando el RUT es el de la ficha pero el nombre no calzaba", () => {
     const ws = [workers[0], { id: "22222222-2", rut: "22222222-2", name: "Roberto Ignacio Ruiz", fileAliases: [{ rut: "9-9", name: "BETO R" }] }];
     const q = plan({ workers: ws, decisions: { ...decisions, "22222222-2": { action: "use", workerId: "22222222-2" } } });
