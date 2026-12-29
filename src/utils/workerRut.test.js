@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { currentRutResolver, workerByRutResolver, workerIdResolver } from "./workerRut";
+import { currentRutResolver, workerByRutResolver, workerIdResolver, workerRutIndex } from "./workerRut";
 
 const workers = [
   { id: "11111111-1", rut: "11111111-1" },
@@ -79,5 +79,32 @@ describe("workerByRutResolver", () => {
     expect(byRut("55555555-5").name).toBe("Ana");
     expect(byRut("99999999-9")).toBeNull();
     expect(byRut("")).toBeNull();
+  });
+});
+
+describe("workerRutIndex", () => {
+  const workers = [
+    // Cédula provisoria corregida: la ficha conserva el id con que se creó.
+    { id: "11111111-1", rut: "22222222-2", rutHistory: ["11111111-1"], name: "Ana", groupLeader: ["CHILENOS"] },
+    { id: "44444444-4", name: "Beto" },
+    { id: "55555555-5", rut: "55555555-5", name: "Caro" },
+  ];
+  const nameOf = workerRutIndex(workers, (w) => w.name);
+  const leaderOf = workerRutIndex(workers, (w) => w.groupLeader?.[0] || "");
+
+  it("encuentra el valor por el id, por el RUT vigente y por uno anterior", () => {
+    expect(nameOf.get("22222222-2")).toBe("Ana");
+    expect(nameOf.get("11111111-1")).toBe("Ana");
+    expect(nameOf.get("44444444-4")).toBe("Beto");
+  });
+
+  it("la ficha sin valor queda fuera, así `has` dice si el valor está", () => {
+    expect(leaderOf.get("22222222-2")).toBe("CHILENOS");
+    expect(leaderOf.has("55555555-5")).toBe(false);
+    expect(nameOf.has("99999999-9")).toBe(false);
+  });
+
+  it("funciona sin lista de trabajadores", () => {
+    expect(workerRutIndex(undefined, (w) => w.name).size).toBe(0);
   });
 });
