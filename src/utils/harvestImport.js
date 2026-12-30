@@ -216,16 +216,24 @@ export function newWorkerDefaults(rut) {
 // mal escritos y gente sin RUT, y una ficha nace con el RUT como id.
 export const canCreateWorker = (match) => validateRut(match?.rut) && !match?.rutTaken;
 
+// El id de la ficha temporal de una persona del archivo: su RUT tal como lo
+// trae, con lo que no es dígito, letra ni guion cambiado por un guion (un id
+// de Firestore no lleva barras, y la grilla parte los id de las jornadas por
+// `__`). Sale del RUT y no de la hora, así volver a importar el archivo usa
+// su misma ficha en vez de crear otra.
+export const tempIdForFileRut = (rut) => `TEMP-${normalizeRut(rut).replace(/[^0-9A-Z-]/g, "-")}`;
+
 // La decisión inicial para cada persona: la ficha que calzó, crear una nueva
 // si no hay nadie parecido, o nada (`null`) si hay que decidirla. Quien no
-// calza con nadie y trae un RUT que no se puede usar queda sin decisión: la
-// toma quien importa, eligiendo una ficha, dejándola fuera o registrándola
-// como temporal.
+// calza con nadie y trae un RUT que no es un RUT va como ficha temporal: está
+// trabajando y su RUT todavía no llega, así que su producción se registra y
+// espera a que se le asigne (`isTemp`, ver "Trabajadores temporales" en
+// `docs/screens/cycle-detail.md`).
 export function initialDecisions(matches) {
   const out = {};
   for (const m of matches) {
     if (m.status === "matched") out[m.rut] = { action: "use", workerId: m.worker.id };
-    else if (m.status === "new" && canCreateWorker(m)) out[m.rut] = { action: "create" };
+    else if (m.status === "new") out[m.rut] = { action: canCreateWorker(m) ? "create" : "temp" };
     else out[m.rut] = null;
   }
   return out;
@@ -256,8 +264,11 @@ function addQty(byUnit, unit, qty) {
 // el ciclo. No escribe nada.
 // - `rows`: las filas que se importan (hoja y contratistas ya elegidos).
 // - `decisions`: por RUT del archivo, `{ action: "use", workerId }`,
-//   `{ action: "create" }` o `{ action: "skip" }`. Una ficha nueva lleva el
-//   líder y la forma de pago de `newWorkerDefaults`.
+//   `{ action: "create" }`, `{ action: "temp" }` o `{ action: "skip" }`. Una
+//   ficha nueva lleva el líder y la forma de pago de `newWorkerDefaults`; una
+//   temporal (`temps`), el RUT y el nombre del archivo como alias, así la
+//   próxima importación la calza y, cuando se le asigna el RUT, los hereda la
+//   ficha que queda.
 // - `workdaysOfLabor`: las jornadas de la labor en la pantalla, con su `id`.
 // Una jornada que ya está en una nómina (`payrollId`) no se toca. Cuando se
 // elige a mano una ficha que no calzaba sola, el RUT y el nombre del archivo
@@ -274,6 +285,7 @@ export function buildHarvestImportPlan({ rows, floors, combos, comboMap, decisio
   // la labor, si ya está) y su id.
   const target = new Map();
   const creates = [];
+  const temps = [];
   const invalidRuts = [];
   const aliasesOf = new Map();
   const laborWorkersToAdd = [];
@@ -292,6 +304,13 @@ export function buildHarvestImportPlan({ rows, floors, combos, comboMap, decisio
       target.set(rut, { rut, workerId: rut });
       creates.push({ rut, name: person.name, ...newWorkerDefaults(rut) });
       if (!inLabor.has(rut)) laborWorkersToAdd.push({ id: rut, rut, name: person.name });
+      continue;
+    }
+    if (d.action === "temp") {
+      const id = tempIdForFileRut(rut);
+      target.set(rut, { rut: id, workerId: id });
+      temps.push({ id, name: person.name, fileRut: rut });
+      if (!inLabor.has(id)) laborWorkersToAdd.push({ id, rut: id, name: person.name, isTemp: true });
       continue;
     }
     const w = workerById.get(d.workerId);
@@ -451,6 +470,7 @@ export function buildHarvestImportPlan({ rows, floors, combos, comboMap, decisio
     replaced,
     unchanged,
     creates,
+    temps,
     invalidRuts,
     aliases: [...aliasesOf.values()],
     laborWorkersToAdd,

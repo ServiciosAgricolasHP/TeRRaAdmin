@@ -1,6 +1,6 @@
 import { useState } from "react";
 import WorkerSearchPicker from "../../../components/WorkerSearchPicker";
-import { formatRutForDisplay, normalizeRut } from "../../../utils/rutUtils";
+import { formatRutForDisplay, normalizeRut, validateRut } from "../../../utils/rutUtils";
 import { fmtNumber } from "../../../utils/format";
 import { canCreateWorker, newWorkerDefaults } from "../../../utils/harvestImport";
 
@@ -47,7 +47,7 @@ function FichaLine({ chosen, candidates }) {
   );
 }
 
-// El valor del selector de una persona: "use:<id>", "create" o "skip".
+// El valor del selector de una persona: "use:<id>", "create", "temp" o "skip".
 const valueOf = (d) => (!d ? "" : d.action === "use" ? `use:${d.workerId}` : d.action);
 const decisionOf = (v) => (v.startsWith("use:") ? { action: "use", workerId: v.slice(4) } : v ? { action: v } : null);
 
@@ -71,7 +71,7 @@ export function PeopleStep({ h }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-[var(--color-muted)]">
-        Calza sola la persona cuyo RUT y nombre coinciden con una ficha. Si eliges a mano una ficha que no calzaba, el RUT y el nombre del archivo quedan guardados en ella y la próxima vez calza sola.
+        Calza sola la persona cuyo RUT y nombre coinciden con una ficha. Si eliges a mano una ficha que no calzaba, el RUT y el nombre del archivo quedan guardados en ella y la próxima vez calza sola. Quien trae un RUT que no es un RUT va como ficha temporal, esperando el suyo.
       </p>
       <div className="flex flex-wrap gap-1.5">
         {chip("review", "Por revisar")}
@@ -101,6 +101,7 @@ function PersonRow({ m, decision, setDecision, workerById }) {
   const chosen = d?.action === "use" ? workerById.get(d.workerId) : null;
   const options = chosen && !listed.some((w) => w.id === chosen.id) ? [chosen, ...listed] : listed;
   const canCreate = canCreateWorker(m);
+  const invalidRut = !validateRut(m.rut);
   const createLabel = m.rutTaken
     ? "Crear una ficha nueva (no: el RUT ya figura en otra ficha)"
     : canCreate
@@ -118,6 +119,11 @@ function PersonRow({ m, decision, setDecision, workerById }) {
       </div>
       <FichaLine chosen={chosen} candidates={m.candidates || NO_CANDIDATES} />
       {m.reason && <div className="mt-1 text-xs text-[var(--color-warning)]">{REASON[m.reason]}</div>}
+      {invalidRut && (
+        <div className="mt-1 text-xs text-[var(--color-warning)]">
+          El RUT del archivo no es un RUT: va como ficha temporal, esperando el suyo.
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         <select
           aria-label={`Ficha de ${m.name}`}
@@ -134,6 +140,7 @@ function PersonRow({ m, decision, setDecision, workerById }) {
           <option value="create" disabled={!canCreate}>
             {createLabel}
           </option>
+          <option value="temp">Crear una ficha temporal · esperando RUT</option>
           <option value="skip">Dejar fuera</option>
         </select>
         <button
@@ -149,6 +156,12 @@ function PersonRow({ m, decision, setDecision, workerById }) {
         <div className="mt-1 text-xs text-[var(--color-muted)]">
           Ficha nueva: {newWorkerText(m.rut)}
           {!newWorkerDefaults(m.rut).groupLeader && ". Complétala después en Trabajadores."}
+        </div>
+      )}
+      {d?.action === "temp" && (
+        <div className="mt-1 text-xs text-[var(--color-muted)]">
+          Ficha temporal: su producción se importa y queda esperando el RUT, que se le asigna desde la grilla. Sus días
+          no entran a ninguna nómina hasta entonces.
         </div>
       )}
       {searching && (

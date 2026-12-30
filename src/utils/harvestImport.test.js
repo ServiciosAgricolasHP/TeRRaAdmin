@@ -8,6 +8,7 @@ import {
   comboMapComplete,
   matchFilePeople,
   canCreateWorker,
+  tempIdForFileRut,
   initialDecisions,
   pendingDecisions,
   buildHarvestImportPlan,
@@ -202,17 +203,24 @@ describe("emparejar a las personas", () => {
     expect(pendingDecisions(matches, decisions)).toBe(1);
   });
 
-  it("quien no calza con nadie y trae un RUT que no es un RUT queda pendiente", () => {
+  it("quien no calza con nadie y trae un RUT que no es un RUT va como temporal", () => {
     const matches = [
       { rut: "12345678-5", status: "new" },
       { rut: "SIN RUT", status: "new" },
-      { rut: "22222222-2", status: "new", rutTaken: true },
+      { rut: "22222222-9", status: "review", candidates: [] },
     ];
     expect(initialDecisions(matches)).toEqual({
       "12345678-5": { action: "create" },
-      "SIN RUT": null,
-      "22222222-2": null,
+      "SIN RUT": { action: "temp" },
+      "22222222-9": null,
     });
+  });
+
+  it("el id de una ficha temporal sale del RUT del archivo", () => {
+    expect(tempIdForFileRut("12.345.678-9")).toBe("TEMP-12345678-9");
+    // Lo que un id de Firestore no acepta va como guion, y nunca "__", que es
+    // lo que separa los segmentos del id de una jornada.
+    expect(tempIdForFileRut("s/n 12")).toBe("TEMP-S-N12");
   });
 
   it("dice con quién se puede crear una ficha", () => {
@@ -258,6 +266,18 @@ describe("el plan de la importación", () => {
     expect(p.invalidRuts).toEqual([{ rut: "22222222-9", name: "BETO RUIZ" }]);
     expect(p.creates).toEqual([]);
     expect(p.writes.some((w) => w.data.workerRut === "22222222-9")).toBe(false);
+  });
+
+  it("crea una ficha temporal para quien trae un RUT que no es un RUT", () => {
+    const badRows = rows.map((r) => (r.rut === "22222222-2" ? { ...r, rut: "SINRUT12" } : r));
+    const p = plan({ rows: badRows, decisions: { SINRUT12: { action: "temp" } } });
+    expect(p.temps).toEqual([{ id: "TEMP-SINRUT12", name: "BETO RUIZ", fileRut: "SINRUT12" }]);
+    expect(p.creates).toEqual([]);
+    expect(p.invalidRuts).toEqual([]);
+    // Sus jornadas van con el id de la ficha temporal, y entra a la labor
+    // marcada, que es lo que la grilla mira para ofrecerle Asignar RUT.
+    expect(byKey(p)["TEMP-SINRUT12__2025-12-30__0_2"]).toMatchObject({ qty: 6, workerId: "TEMP-SINRUT12" });
+    expect(p.laborWorkersToAdd).toContainEqual({ id: "TEMP-SINRUT12", rut: "TEMP-SINRUT12", name: "BETO RUIZ", isTemp: true });
   });
 
   it("los pisos van con el monto de la planilla, uno por envase; el sin fecha queda de aviso", () => {

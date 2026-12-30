@@ -25,9 +25,21 @@ const newWorkerDoc = (c) => ({
       : {}),
 });
 
+// Lo que se guarda de una ficha temporal: su id en lugar del RUT, la marca
+// que la deja esperando el suyo y, como alias, el RUT y el nombre con que la
+// trae la empresa, así la próxima importación la calza. No lleva líder ni
+// forma de pago: se completan al asignarle el RUT.
+const tempWorkerDoc = (t) => ({
+  rut: t.id,
+  name: toProperName(t.name),
+  isTemp: true,
+  fileAliases: [{ rut: t.fileRut, name: t.name }],
+});
+
 // Escribe una importación de cosecha armada con `buildHarvestImportPlan`
 // (utils/harvestImport.js), en lotes de 450: las fichas nuevas (con el líder
-// y la forma de pago que les toca por su RUT), el RUT y el
+// y la forma de pago que les toca por su RUT), las fichas temporales de
+// quienes traen un RUT que no es un RUT, el RUT y el
 // nombre con que trae la empresa a quien se eligió a mano (`fileAliases`) y
 // las jornadas que se escriben y se borran. Después pone al día el ciclo (los
 // días, las personas de la labor y el monto de los pisos que el día no tenía)
@@ -58,6 +70,15 @@ export async function importHarvest({ cycleId, laborId, plan, fileName, onProgre
   // recién), se usa esa.
   const existing = await Promise.all(plan.creates.map((c) => workersService.getById(c.rut)));
   const creates = plan.creates.filter((_, i) => !existing[i]);
+  // Las temporales: la de una importación anterior se reusa, y la que ya
+  // recibió su RUT no sirve, porque sus jornadas quedarían colgando de una
+  // ficha unida a otra.
+  const tempDocs = await Promise.all(plan.temps.map((t) => workersService.getById(t.id)));
+  const merged = plan.temps.find((_, i) => tempDocs[i]?.mergedInto);
+  if (merged) {
+    throw new Error(`La ficha temporal de ${merged.fileRut} ya recibió su RUT: vuelve al paso de las personas y elige su ficha.`);
+  }
+  const temps = plan.temps.filter((_, i) => !tempDocs[i]);
   // Sus líderes entran a la lista de líderes si no están.
   await ensureGroupLeaders(creates.map((c) => c.groupLeader));
 
@@ -67,6 +88,8 @@ export async function importHarvest({ cycleId, laborId, plan, fileName, onProgre
   const writes = [
     ...creates.map((c) => (batch) =>
       batch.set(doc(db, "worker", c.rut), { ...newWorkerDoc(c), createdAt: serverTimestamp(), createdBy: uid, ...stamp() })),
+    ...temps.map((t) => (batch) =>
+      batch.set(doc(db, "worker", t.id), { ...tempWorkerDoc(t), createdAt: serverTimestamp(), createdBy: uid, ...stamp() })),
     ...plan.aliases.map((a) => (batch) =>
       batch.update(doc(db, "worker", a.workerId), { fileAliases: a.fileAliases, ...stamp() })),
     ...plan.writes.map((w) => (batch) => {
@@ -117,6 +140,7 @@ export async function importHarvest({ cycleId, laborId, plan, fileName, onProgre
       blocked: plan.blocked.length + plan.blockedDeletes.length,
       floors: plan.writes.filter((w) => w.data.pisoOnly).length,
       created: creates.map((c) => c.rut),
+      temps: temps.map((t) => t.id),
       aliases: plan.aliases.map((a) => ({ workerId: a.workerId, added: a.added })),
       daysAdded: plan.daysToAdd,
       workersAdded: addWorkers.length,
@@ -126,7 +150,7 @@ export async function importHarvest({ cycleId, laborId, plan, fileName, onProgre
 
   // La lista de trabajadores trae las fichas nuevas y las cambiadas. Si no
   // se puede, las trae la próxima puesta al día: la escritura ya está hecha.
-  if (creates.length || plan.aliases.length) {
+  if (creates.length || temps.length || plan.aliases.length) {
     onProgress({ stage: "workers" });
     try {
       await syncWorkers({ fresh: true });

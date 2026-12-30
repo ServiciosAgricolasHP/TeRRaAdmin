@@ -149,7 +149,7 @@ export function useHarvestImport({ onDone }) {
     });
     setCycle((prev) => normalizeCycle({ ...prev, days: res.days, labors: res.labors }));
     setDayPrices((prev) => ({ ...prev, [laborId]: res.laborDayPrices }));
-    if (plan.creates.length || plan.aliases.length) await loadAllWorkers();
+    if (plan.creates.length || plan.temps.length || plan.aliases.length) await loadAllWorkers();
     toast.success(
       `Cosecha importada: ${res.written.length} jornada${res.written.length === 1 ? "" : "s"} escrita${res.written.length === 1 ? "" : "s"}` +
         (res.deleted.length ? `, ${res.deleted.length} borrada${res.deleted.length === 1 ? "" : "s"}` : "") + ".",
