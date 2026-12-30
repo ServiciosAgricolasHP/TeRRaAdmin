@@ -51,6 +51,14 @@ const IGNORED = [/net::ERR_NETWORK_CHANGED/, /net::ERR_NETWORK_IO_SUSPENDED/];
 // versión escondida para el otro ancho (la tabla del escritorio en el teléfono).
 const seen = (locator) => locator.filter({ visible: true }).first();
 
+// El motivo de un fallo: su primera línea y, de haberla, la del locator que
+// esperaba, que es lo que dice en qué paso se cortó.
+function failureText(err) {
+  const lines = String(err?.message || err).split("\n");
+  const waiting = lines.find((l) => l.includes("waiting for"));
+  return waiting ? `${lines[0]} ${waiting.trim()}` : lines[0];
+}
+
 // Cada ruta con lo que muestra cuando terminó de cargar sus datos.
 const SCREENS = [
   { path: "/faenas", shows: (page) => page.getByText("Fundo Los Aromos") },
@@ -492,7 +500,7 @@ async function pass(label, viewport, { phone }) {
     } catch (err) {
       const shotPath = path.join(os.tmpdir(), `smoke-${problems.length}.png`);
       await page.screenshot({ path: shotPath }).catch(() => {});
-      problems.push({ where: current, text: `No terminó: ${String(err?.message || err).split("\n")[0]} (la pantalla: ${shotPath})` });
+      problems.push({ where: current, text: `No terminó: ${failureText(err)} (la pantalla: ${shotPath})` });
     }
     onCrash = null;
     // Lo que quedó corriendo del paso no sigue en el siguiente: la pestaña se
