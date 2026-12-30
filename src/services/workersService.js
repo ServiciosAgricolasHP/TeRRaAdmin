@@ -7,7 +7,8 @@ import { advancesService } from "./advancesService";
 import { listEmployments } from "./employmentsService";
 import { listCycles } from "./jobLists";
 import { createSyncedList } from "./syncedList";
-import { isCashBank } from "../utils/banks";
+import { ensureGroupLeaders } from "./groupLeadersService";
+import { cashBankDetails, isCashBank, newWorkerDefaults } from "../utils/banks";
 import { accountSharersOf, ownAccountChanged, sharerPayment } from "../utils/leaderAccounts";
 import { deleteBlockers } from "../utils/workerMerge";
 import { normalizeRut, validateRut } from "../utils/rutUtils";
@@ -76,6 +77,30 @@ export async function createWorker({ rut, name }) {
     { rut: normalized, name: toProperName(name) },
     { id: normalized },
   );
+}
+
+// Crea la ficha de un trabajador del que solo se sabe el RUT y el nombre, con
+// el líder que se le pasa (o el que le toca por su RUT) y la forma de pago de
+// `newWorkerDefaults`: la Cuenta RUT del chileno o el efectivo del extranjero.
+// El líder entra a la lista de líderes si no está, y uno deshabilitado no se
+// usa. Si ya hay una ficha con ese RUT, devuelve esa sin tocarla, con
+// `existed`.
+export async function createWorkerWithDefaults({ rut, name, groupLeader }) {
+  const existing = await findWorkerByRut(rut);
+  if (existing) return { worker: existing, existed: true };
+  const defaults = newWorkerDefaults(rut);
+  const leader = String(groupLeader || defaults.groupLeader || "").trim().toUpperCase();
+  const { disabled } = await ensureGroupLeaders([leader]);
+  if (disabled.length) throw new Error(`El grupo ${leader} está deshabilitado en la lista de líderes`);
+  const created = await createWorker({ rut, name });
+  const bankDetails = defaults.bankDetails || (defaults.cash ? cashBankDetails({ rut: created.rut || created.id }) : null);
+  const fields = {
+    idQr: [],
+    ...(leader ? { groupLeader: [leader] } : {}),
+    ...(bankDetails ? { bankDetails } : {}),
+  };
+  await workersService.update(created.id, fields);
+  return { worker: { ...created, ...fields }, existed: false };
 }
 
 // Crea la ficha de un trabajador temporal: alguien que está trabajando y cuyo
