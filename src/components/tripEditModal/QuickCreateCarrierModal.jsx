@@ -1,13 +1,17 @@
 import { useState } from "react";
 import Modal, { ModalCloseButton } from "../Modal";
 import TextField from "../TextField";
-import Select from "../Select";
+import FormSection from "../FormSection";
+import SegmentedField from "../SegmentedField";
 import { hasChanges } from "../../utils/formChanges";
 import { useCarriers } from "../../contexts/CarriersContext";
 import { CARRIER_TYPES } from "../../services/carriersService";
 import { attempt } from "../../utils/attempt";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
 import { errorText } from "../../utils/errorText";
+
+const TYPE_OPTIONS = CARRIER_TYPES.map((t) => ({ value: t.value, label: t.label }));
+const BASELINE = { type: "contracted" };
 
 // Alta rápida de un transportista desde el modal de la vuelta: alias, nombre,
 // tipo, tarifa y un vehículo. El resto se edita en Transportes.
@@ -57,9 +61,8 @@ export default function QuickCreateCarrierModal({ open, onClose, onCreated }) {
     setBusy(false);
   };
 
-  const typeOptions = CARRIER_TYPES.map((t) => ({ value: t.value, label: t.label }));
-  const dirty =
-    !busy && hasChanges({ type: "contracted" }, { alias, name, type, defaultRate, vehicleAlias, plate });
+  const isOwn = type === "own";
+  const dirty = !busy && hasChanges(BASELINE, { alias, name, type, defaultRate, vehicleAlias, plate });
 
   return (
     <Modal
@@ -68,12 +71,12 @@ export default function QuickCreateCarrierModal({ open, onClose, onCreated }) {
       busy={busy}
       dirty={dirty}
       title="Nuevo transportista"
-      size="md"
+      size="lg"
       footer={(
         <>
           <ModalCloseButton
             disabled={busy}
-            className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm disabled:opacity-50"
+            className="min-h-[32px] rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm disabled:opacity-50"
           >
             Cancelar
           </ModalCloseButton>
@@ -81,31 +84,49 @@ export default function QuickCreateCarrierModal({ open, onClose, onCreated }) {
             type="button"
             onClick={submit}
             disabled={busy}
-            className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
+            className="min-h-[32px] rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50"
           >
-            {busy ? "Creando..." : "Crear"}
+            {busy ? "Creando..." : "Crear y usar"}
           </button>
         </>
       )}
     >
-      <form onSubmit={submit} className="grid grid-cols-2 gap-3">
-        <TextField label="Alias" value={alias} onChange={setAlias} required autoFocus placeholder="ej: JC" />
-        <TextField label="Nombre" value={name} onChange={setName} required placeholder="ej: Juan Cárcamo" />
-        <Select label="Tipo" value={type} onChange={setType} options={typeOptions} />
-        {type === "contracted" && (
-          <TextField
-            label="Tarifa por defecto"
-            type="number"
-            value={defaultRate}
-            onChange={setDefaultRate}
-            placeholder="ej: 25000"
+      <form onSubmit={submit} className="space-y-4">
+        <FormSection title="Quién es">
+          <TextField label="Alias" value={alias} onChange={setAlias} required autoFocus placeholder="ej: JC" />
+          <TextField label="Nombre" value={name} onChange={setName} required placeholder="ej: Juan Cárcamo" />
+          <SegmentedField
+            label="Tipo"
+            value={type}
+            onChange={setType}
+            options={TYPE_OPTIONS}
+            hint={isOwn ? "Sus vueltas van en $0" : "Se le paga por vuelta"}
           />
+          {!isOwn && (
+            <TextField
+              label="Tarifa por defecto"
+              type="number"
+              value={defaultRate}
+              onChange={setDefaultRate}
+              placeholder="ej: 25.000"
+            />
+          )}
+        </FormSection>
+
+        <FormSection title="Su primer vehículo">
+          <TextField label="Vehículo (alias)" value={vehicleAlias} onChange={setVehicleAlias} required placeholder="ej: Camión 1" />
+          <TextField label="Patente" value={plate} onChange={setPlate} placeholder="Opcional" />
+        </FormSection>
+
+        {error && (
+          <div className="rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]">
+            {error}
+          </div>
         )}
-        <TextField label="Vehículo (alias)" value={vehicleAlias} onChange={setVehicleAlias} required placeholder="ej: Camión 1" />
-        <TextField label="Patente" value={plate} onChange={setPlate} placeholder="opcional" />
-        {error && <div className="col-span-2 text-sm text-[var(--color-danger)]">{error}</div>}
-        <p className="col-span-2 text-[11px] text-[var(--color-muted)]">
-          Para agregar más vehículos o ajustar otros datos, edita el transportista desde el módulo de Transportes.
+
+        <p className="rounded-md bg-[var(--color-surface-2)] px-3 py-2 text-[11px] text-[var(--color-muted)]">
+          💡 Queda elegido en la vuelta apenas se crea. Para más vehículos, los datos bancarios o el resto de la ficha,
+          edítalo desde Transportes.
         </p>
       </form>
     </Modal>
