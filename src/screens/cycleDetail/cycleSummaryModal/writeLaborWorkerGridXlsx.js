@@ -2,7 +2,8 @@ import { containerLabel, getDayCombos, getTratoTiers, qualityLabel, tratoTypeLab
 import { dateLabel } from "../../../utils/cycleSummary";
 import { sheetName } from "../../../utils/sheetNames";
 
-// Exporta la grilla a XLSX con fórmulas de Excel.
+// Exporta la grilla a XLSX con fórmulas de Excel. `buildLaborWorkerGridWorkbook`
+// arma el libro y `writeLaborWorkerGridXlsx` lo descarga.
 // Restricciones de layout:
 //   - Col A vacía (width = 6, mitad de una columna normal de 12).
 //   - Fila 1 vacía.
@@ -16,8 +17,7 @@ import { sheetName } from "../../../utils/sheetNames";
 //   - trato   → igual que cosecha, con tiers.
 //   - el resto (main, supervision, extra, tratoEtapas) → 1 col por día con
 //     el monto; totales con SUM.
-export async function writeLaborWorkerGridXlsx({ catalogs, dates, dayPrices, displayName, labor, redDates, unit, workers, xlsxFilename }) {
-  const ExcelJS = (await import("exceljs")).default;
+export function buildLaborWorkerGridWorkbook(ExcelJS, { catalogs, dates, dayPrices, displayName, labor, redDates, unit, workers }) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(sheetName(displayName || "Resumen"));
 
@@ -457,6 +457,13 @@ export async function writeLaborWorkerGridXlsx({ catalogs, dates, dayPrices, dis
   const ySplit = useDoubleHeader ? PRICE_HEADER_ROW : HEADER_ROW;
   ws.views = [{ state: "frozen", xSplit: COL_RUT, ySplit }];
 
+  return wb;
+}
+
+// Arma el libro y lo descarga. ExcelJS se importa lazy, recién acá.
+export async function writeLaborWorkerGridXlsx({ xlsxFilename, ...args }) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = buildLaborWorkerGridWorkbook(ExcelJS, args);
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
