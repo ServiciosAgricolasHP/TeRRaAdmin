@@ -12,7 +12,7 @@ import { matchesSearchQuery } from "../../utils/textSearch";
 import { fmtCurrency } from "../../utils/format";
 import { formatWorkerDetailProd, workerDetailDateLabel } from "../../utils/workerDetailLabels";
 import { attempt } from "../../utils/attempt";
-import { activeWorkers } from "../../utils/workerMerge";
+import { realWorkers } from "../../utils/workerMerge";
 import { errorText } from "../../utils/errorText";
 import { localIsoDate } from "../../utils/dates";
 
@@ -83,7 +83,7 @@ export function AddWorkerDaysModal({
     const qRut = /\d/.test(q) ? rutDigits(q) : "";
     // Sin las fichas unidas a otra: la lista trae todas porque las nóminas
     // viejas las nombran.
-    return activeWorkers(workers)
+    return realWorkers(workers)
       .filter((w) => matchesSearchQuery(w.name || "", q) || (qRut.length >= 2 && rutDigits(w.rut || w.id).includes(qRut)))
       .slice(0, 30);
   }, [workers, query]);

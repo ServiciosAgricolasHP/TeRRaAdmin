@@ -8,7 +8,7 @@ import { useCatalogs } from "../../contexts/CatalogsContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useAuth } from "../../contexts/AuthContext";
 import { workerByRutResolver } from "../../utils/workerRut";
-import { activeWorkers } from "../../utils/workerMerge";
+import { realWorkers } from "../../utils/workerMerge";
 import { daysAgoKey, todayKey, readsLabel, TAP } from "./helpers";
 import { WeightFormModal } from "./WeightFormModal";
 import ScreenLoader from "../../components/ScreenLoader";
@@ -80,7 +80,7 @@ export function WeightsExplorer({ prefixes, jobById }) {
   // las anteriores.
   const workerNames = useMemo(() => {
     const map = new Map();
-    const active = activeWorkers(workers);
+    const active = realWorkers(workers);
     for (const w of active) for (const k of [w.id, w.rut]) if (k && !map.has(k)) map.set(k, w.name);
     for (const w of active) for (const k of w.rutHistory || []) if (k && !map.has(k)) map.set(k, w.name);
     return map;

@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
 // puros de `advancesService`, que importa `../firebase`.
 vi.mock("../firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-const { isTempRut, pendingTempWorkers } = await import("./tempWorkers");
+const { pendingTempWorkers } = await import("./tempWorkers");
 
 const cycles = [
   {
@@ -25,14 +25,6 @@ const cycles = [
 const wd = (over) => ({ cycleId: "C1", laborId: "L1", workerRut: "TEMP-1", date: "2026-12-22", amount: 1000, ...over });
 
 const todoC1 = new Map([["C1", undefined]]);
-
-describe("isTempRut", () => {
-  it("reconoce el RUT de un temporal", () => {
-    expect(isTempRut("TEMP-1759-ABCD")).toBe(true);
-    expect(isTempRut("22329533-9")).toBe(false);
-    expect(isTempRut(null)).toBe(false);
-  });
-});
 
 describe("pendingTempWorkers", () => {
   it("devuelve los temporales con días pendientes, con su nombre y su monto", () => {

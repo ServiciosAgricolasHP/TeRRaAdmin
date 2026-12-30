@@ -1,11 +1,12 @@
-import Modal, { ModalCloseButton } from "../../components/Modal";
-import WorkerSearchPicker from "../../components/WorkerSearchPicker";
-import { ProgressBar } from "../../components/ProgressBar";
-import { useCatalogs } from "../../contexts/CatalogsContext";
-import { comboLabel, parseComboKey } from "../../utils/cosechaCombos";
-import { fmtCurrency, fmtNumber } from "../../utils/format";
-import { formatRutForDisplay } from "../../utils/rutUtils";
-import { MERGE_WORD, useWorkerMerge } from "./useWorkerMerge";
+import Modal, { ModalCloseButton } from "./Modal";
+import WorkerSearchPicker from "./WorkerSearchPicker";
+import { ProgressBar } from "./ProgressBar";
+import { useCatalogs } from "../contexts/CatalogsContext";
+import { comboLabel, parseComboKey } from "../utils/cosechaCombos";
+import { fmtCurrency, fmtNumber } from "../utils/format";
+import { formatRutForDisplay } from "../utils/rutUtils";
+import { isTempWorker } from "../utils/workerRut";
+import { MERGE_WORD, useWorkerMerge } from "./workerMergeModal/useWorkerMerge";
 
 const fmtDate = (iso) => (iso ? iso.split("-").reverse().join("-") : "—");
 const plural = (n, one, many) => `${fmtNumber(n)} ${n === 1 ? one : many}`;
@@ -14,17 +15,20 @@ const btn = "min-h-9 rounded-md border border-[var(--color-border)] bg-[var(--co
 const selectCls = "min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]";
 
 // Unir una ficha duplicada (`clone`) a la que se queda: elegirla, ver qué pasa
-// y qué no, resolver los choques y confirmar escribiendo "unir".
+// y qué no, resolver los choques y confirmar escribiendo "unir". Es también
+// cómo se le asigna el RUT a un trabajador temporal: su ficha se une a la del
+// trabajador real, y de ahí pasan sus jornadas y su lugar en las labores.
 export default function WorkerMergeModal({ clone, onClose, onDone }) {
   const m = useWorkerMerge({ clone, onDone });
   const { plan, kept } = m;
+  const temp = isTempWorker(clone);
   const cycles = m.analysis?.cycles || {};
   const movedCycles = plan ? new Set([...plan.moves, ...plan.conflicts].map((x) => x.data.cycleId)).size : 0;
   return (
     <Modal
       open
       onClose={() => !m.busy && onClose()}
-      title={`Unir ficha · ${clone.name}`}
+      title={temp ? `Asignar RUT · ${clone.name}` : `Unir ficha · ${clone.name}`}
       size="lg"
       section="Unir fichas"
       dirty={!!kept && !m.busy}
@@ -37,20 +41,22 @@ export default function WorkerMergeModal({ clone, onClose, onDone }) {
             disabled={!m.canRun}
             className="min-h-9 rounded-md bg-[var(--color-danger)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
           >
-            {m.busy ? "Uniendo…" : "Unir fichas"}
+            {m.busy ? "Uniendo…" : temp ? "Asignar RUT" : "Unir fichas"}
           </button>
         </div>
       }
     >
       <div className="space-y-4 text-sm">
         <p className="text-[var(--color-muted)]">
-          Une esta ficha duplicada a la que se queda: sus jornadas sin nómina pasan a esa, y esta deja de aparecer en Trabajadores y en los buscadores. Su RUT ({rutOf(clone)}) queda apuntando a la que elijas: la próxima importación calza con ella y no se puede crear otra ficha con ese RUT. Las nóminas ya hechas no cambian.
+          {temp
+            ? "Este trabajador temporal estaba esperando su RUT. Elige la ficha del trabajador real: sus jornadas sin nómina pasan a esa ficha, que toma su lugar en las labores, y la ficha temporal deja de aparecer en Trabajadores y en los buscadores. Las nóminas ya hechas no cambian."
+            : `Une esta ficha duplicada a la que se queda: sus jornadas sin nómina pasan a esa, y esta deja de aparecer en Trabajadores y en los buscadores. Su RUT (${rutOf(clone)}) queda apuntando a la que elijas: la próxima importación calza con ella y no se puede crear otra ficha con ese RUT. Las nóminas ya hechas no cambian.`}
         </p>
 
         {!kept ? (
           <div>
-            <div className="mb-1 text-[var(--color-muted)]">¿Con qué ficha se une?</div>
-            <WorkerSearchPicker autoFocus pickedIds={new Set([clone.id])} pickedLabel="esta ficha" actionLabel="Unir con esta" onPick={m.pick} />
+            <div className="mb-1 text-[var(--color-muted)]">{temp ? "¿Quién es?" : "¿Con qué ficha se une?"}</div>
+            <WorkerSearchPicker autoFocus pickedIds={new Set([clone.id])} pickedLabel="esta ficha" actionLabel={temp ? "Es esta persona" : "Unir con esta"} onPick={m.pick} />
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3">

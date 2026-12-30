@@ -15,6 +15,8 @@
 // - La ficha que queda guarda los RUT del clon en `rutHistory` y su RUT y su
 //   nombre en `fileAliases`; el clon queda marcado con `mergedInto`.
 
+import { isTempWorker } from "./workerRut";
+
 const keysOf = (w) => [...new Set([w?.id, w?.rut, ...(w?.rutHistory || [])].filter(Boolean))];
 const num = (v) => Number(v) || 0;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -25,6 +27,11 @@ export const MERGE_CHOICES = ["kept", "clone", "sum"];
 
 // Las fichas que se muestran y se eligen: sin las unidas a otra.
 export const activeWorkers = (list) => (list || []).filter((w) => !w?.mergedInto);
+
+// Las fichas que se eligen donde hace falta un RUT: las activas, sin las que
+// todavía esperan el suyo. Un temporal se agrega desde la grilla del ciclo
+// con "Agregar temporal", y en ninguna otra parte se le puede pagar.
+export const realWorkers = (list) => activeWorkers(list).filter((w) => !isTempWorker(w));
 
 // La ficha que queda para el id o el RUT de una ficha: el de una unida a otra
 // (`mergedInto`) lleva a la otra, siguiendo la cadena; el de una activa o

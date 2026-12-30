@@ -18,6 +18,7 @@ import { useCatalogs } from "../contexts/CatalogsContext";
 import { useToast } from "../contexts/ToastContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import WorkerMergeModal from "../components/WorkerMergeModal";
 import WorkerPickerModal from "./cycleDetail/WorkerPickerModal";
 import WorkerEditModal from "../components/WorkerEditModal";
 import TransportsModal from "./cycleDetail/TransportsModal";
@@ -131,6 +132,7 @@ export default function CycleDetail() {
     job,
     laborGroups,
     loading,
+    reload: reloadCycle,
     setActiveLaborId,
     setCycle,
     setDayPrices,
@@ -158,8 +160,9 @@ export default function CycleDetail() {
   } = useCollapsedSections();
 
   // Edición rápida del trabajador desde la grilla — doble click en la
-  // columna RUT abre el mismo modal del módulo de Trabajadores. No aplica
-  // a temporales (no existen como doc en `worker`).
+  // columna RUT abre el mismo modal del módulo de Trabajadores. No aplica a un
+  // temporal: su RUT no se escribe a mano, se le asigna uniendo su ficha a la
+  // del trabajador real (Asignar RUT).
   const [editingWorkerRut, setEditingWorkerRut] = useState(null);
 
   // En mobile se muestra la lista de trabajadores (CycleWorkerList) en vez de
@@ -256,8 +259,8 @@ export default function CycleDetail() {
   // el id de su ficha.
   const rutToLeader = useMemo(() => {
     const m = workerRutIndex(allWorkers, (w) => String(w.groupLeader?.[0] || "").trim().toUpperCase());
-    // Los temporales solo existen en labor.workers y guardan el líder como
-    // string, no como el array del doc del trabajador. Se recorren todas las
+    // Un temporal sin ficha guarda su líder como string en la entrada de la
+    // labor, no como el array del doc del trabajador. Se recorren todas las
     // labores para que el mapa sirva al cambiar de labor activa.
     for (const labor of cycle?.labors || []) {
       for (const w of labor.workers || []) {
@@ -382,8 +385,8 @@ export default function CycleDetail() {
     setCycle,
   });
 
-  // Nombre vigente de cada trabajador según la caché; si no está, el guardado
-  // en labor.workers (temporales, o mientras carga la caché).
+  // Nombre vigente de cada trabajador según la caché; el de un temporal y el
+  // de quien todavía no está en la caché sale de labor.workers.
   const resolvedWorkers = useMemo(
     () => workers.map((w) => (w?.isTemp ? w : { ...w, name: rutToName.get(w.rut) || w.name })),
     [workers, rutToName],
@@ -657,12 +660,11 @@ export default function CycleDetail() {
   };
 
   const {
+    askAssignRut,
     askRemoveWorker,
-    assignBusy,
-    assignTempRut,
+    assignTemp,
     confirmMonthly,
     confirmRemoveWorker,
-    convertTempToReal,
     monthlyBusy,
     monthlyConfirm,
     pickerOpen,
@@ -670,7 +672,7 @@ export default function CycleDetail() {
     removeBusy,
     removeWorker,
     removeWorkerByRut,
-    setAssignTempRut,
+    setAssignTemp,
     setMonthlyConfirm,
     setPickerOpen,
     setRemoveWorker,
@@ -679,6 +681,7 @@ export default function CycleDetail() {
   } = useLaborWorkers({
     activeLabor,
     addWorkerToList,
+    allWorkers,
     cycle,
     cycleWrite,
     id,
@@ -762,11 +765,11 @@ export default function CycleDetail() {
       leaderLocal: LEADER_LOCAL,
       readOnly,
       rutToLeader,
-      setAssignTempRut,
+      askAssignRut,
       setBonusEdit,
       setLeaderPickerFor,
     }),
-    [allowsMonthly, groupBusy, isGroupedView, LEADER_LOCAL, readOnly, rutToLeader, setAssignTempRut, setBonusEdit, setLeaderPickerFor],
+    [allowsMonthly, groupBusy, isGroupedView, LEADER_LOCAL, readOnly, rutToLeader, askAssignRut, setBonusEdit, setLeaderPickerFor],
   );
 
   // Las columnas se rehacen solo cuando cambia la forma de la grilla: estos
@@ -1160,15 +1163,16 @@ export default function CycleDetail() {
           availableLeaders={enabledLeaders}
         />
 
-        <WorkerPickerModal
-          open={!!assignTempRut}
-          onClose={() => !assignBusy && setAssignTempRut(null)}
-          onPick={convertTempToReal}
-          excludeRuts={workers.filter((w) => w.rut !== assignTempRut).map((w) => w.id || w.rut)}
-          allowTemp={false}
-          title="Asignar RUT al trabajador temporal"
-          availableLeaders={enabledLeaders}
-        />
+        {assignTemp && (
+          <WorkerMergeModal
+            clone={assignTemp}
+            onClose={() => setAssignTemp(null)}
+            onDone={() => {
+              setAssignTemp(null);
+              reloadCycle();
+            }}
+          />
+        )}
 
         <CycleConfirmDialogs />
 

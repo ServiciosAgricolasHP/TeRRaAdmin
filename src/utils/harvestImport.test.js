@@ -7,6 +7,8 @@ import {
   suggestComboMap,
   comboMapComplete,
   matchFilePeople,
+  canCreateWorker,
+  tempIdForFileRut,
   initialDecisions,
   pendingDecisions,
   buildHarvestImportPlan,
@@ -188,13 +190,44 @@ describe("emparejar a las personas", () => {
 
   it("decide sola lo que calza y lo nuevo; lo dudoso queda pendiente", () => {
     const matches = [
-      { rut: "a", status: "matched", worker: { id: "W1" } },
-      { rut: "b", status: "new" },
-      { rut: "c", status: "review" },
+      { rut: "11111111-1", status: "matched", worker: { id: "W1" } },
+      { rut: "22222222-2", status: "new" },
+      { rut: "33333333-3", status: "review" },
     ];
     const decisions = initialDecisions(matches);
-    expect(decisions).toEqual({ a: { action: "use", workerId: "W1" }, b: { action: "create" }, c: null });
+    expect(decisions).toEqual({
+      "11111111-1": { action: "use", workerId: "W1" },
+      "22222222-2": { action: "create" },
+      "33333333-3": null,
+    });
     expect(pendingDecisions(matches, decisions)).toBe(1);
+  });
+
+  it("quien no calza con nadie y trae un RUT que no es un RUT va como temporal", () => {
+    const matches = [
+      { rut: "12345678-5", status: "new" },
+      { rut: "SIN RUT", status: "new" },
+      { rut: "22222222-9", status: "review", candidates: [] },
+    ];
+    expect(initialDecisions(matches)).toEqual({
+      "12345678-5": { action: "create" },
+      "SIN RUT": { action: "temp" },
+      "22222222-9": null,
+    });
+  });
+
+  it("el id de una ficha temporal sale del RUT del archivo", () => {
+    expect(tempIdForFileRut("12.345.678-9")).toBe("TEMP-12345678-9");
+    // Lo que un id de Firestore no acepta va como guion, y nunca "__", que es
+    // lo que separa los segmentos del id de una jornada.
+    expect(tempIdForFileRut("s/n 12")).toBe("TEMP-S-N12");
+  });
+
+  it("dice con quién se puede crear una ficha", () => {
+    expect(canCreateWorker({ rut: "11111111-1" })).toBe(true);
+    expect(canCreateWorker({ rut: "11111111-2" })).toBe(false);
+    expect(canCreateWorker({ rut: "11111111-1", rutTaken: true })).toBe(false);
+    expect(canCreateWorker({})).toBe(false);
   });
 });
 
@@ -225,6 +258,26 @@ describe("el plan de la importación", () => {
     expect(w["11111111-1__2025-12-30__0_4"]).toMatchObject({ qty: 12, amount: 1800 });
     // Beto entra con el RUT de su ficha, y su RUT de la empresa queda para guardar.
     expect(w["100000009-B__2025-12-30__0_2"]).toMatchObject({ qty: 6, amount: 5400, workerId: "100000009-B" });
+  });
+
+  it("deja fuera a quien se marcó para crear con un RUT que no es un RUT", () => {
+    const badRows = rows.map((r) => (r.rut === "22222222-2" ? { ...r, rut: "22222222-9" } : r));
+    const p = plan({ rows: badRows, decisions: { "22222222-9": { action: "create" } } });
+    expect(p.invalidRuts).toEqual([{ rut: "22222222-9", name: "BETO RUIZ" }]);
+    expect(p.creates).toEqual([]);
+    expect(p.writes.some((w) => w.data.workerRut === "22222222-9")).toBe(false);
+  });
+
+  it("crea una ficha temporal para quien trae un RUT que no es un RUT", () => {
+    const badRows = rows.map((r) => (r.rut === "22222222-2" ? { ...r, rut: "SINRUT12" } : r));
+    const p = plan({ rows: badRows, decisions: { SINRUT12: { action: "temp" } } });
+    expect(p.temps).toEqual([{ id: "TEMP-SINRUT12", name: "BETO RUIZ", fileRut: "SINRUT12" }]);
+    expect(p.creates).toEqual([]);
+    expect(p.invalidRuts).toEqual([]);
+    // Sus jornadas van con el id de la ficha temporal, y entra a la labor
+    // marcada, que es lo que la grilla mira para ofrecerle Asignar RUT.
+    expect(byKey(p)["TEMP-SINRUT12__2025-12-30__0_2"]).toMatchObject({ qty: 6, workerId: "TEMP-SINRUT12" });
+    expect(p.laborWorkersToAdd).toContainEqual({ id: "TEMP-SINRUT12", rut: "TEMP-SINRUT12", name: "BETO RUIZ", isTemp: true });
   });
 
   it("los pisos van con el monto de la planilla, uno por envase; el sin fecha queda de aviso", () => {

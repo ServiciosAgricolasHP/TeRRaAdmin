@@ -4,7 +4,7 @@ import { hasChanges } from "../../utils/formChanges";
 import TextField from "../../components/TextField";
 import Select from "../../components/Select";
 import { ensureGroupLeaders, workersService } from "../../services";
-import { findWorkerByRut, createWorker, listWorkers } from "../../services/workersService";
+import { findWorkerByRut, createTempWorker, createWorker, listWorkers } from "../../services/workersService";
 import { formatRutForDisplay, normalizeRut, validateRut, isForeignRut } from "../../utils/rutUtils";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -22,7 +22,7 @@ import { matchesSearchQuery } from "../../utils/textSearch";
 import { greeting, GREETING_SLOTS } from "../../utils/greetings";
 import { attempt } from "../../utils/attempt";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
-import { activeWorkers } from "../../utils/workerMerge";
+import { realWorkers } from "../../utils/workerMerge";
 import { nameSearchOf } from "../../utils/similarity";
 import { newWorkerFromSearch } from "../../utils/workerSearch";
 import { errorText } from "../../utils/errorText";
@@ -132,7 +132,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     listWorkers()
       .then((list) => {
         if (cancelled) return;
-        setAllWorkers(activeWorkers(list));
+        setAllWorkers(realWorkers(list));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -288,11 +288,13 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
     if (!name) return setError("Ingresa el nombre");
     const leader = String(tempLeader || "").trim().toUpperCase() || LEADER_LOCAL;
     setBusy(true);
-    const { error: err } = await attempt(() => checkLeader(leader));
+    const { error: err } = await attempt(async () => {
+      await checkLeader(leader);
+      const created = await createTempWorker({ name, groupLeader: leader });
+      onPick({ id: created.id, rut: created.id, name: created.name, isTemp: true, doc: created });
+    });
     setBusy(false);
     if (err) return setError(errorText(err));
-    const tempRut = `TEMP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    onPick({ id: tempRut, rut: tempRut, name, isTemp: true, groupLeader: leader });
   };
 
   return (
@@ -313,7 +315,7 @@ export default function WorkerPickerModal({ open, onClose, onPick, excludeRuts =
       {creatingTemp ? (
         <form onSubmit={submitTemp} className="space-y-3">
           <div className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 text-xs text-[var(--color-warning)]">
-            Trabajador <b>temporal</b>: solo vive en este ciclo y se ignora al pagar nóminas. Cuando llegue el RUT real, usa <b>Asignar RUT</b> en su fila para convertirlo.
+            Trabajador <b>temporal</b>: su ficha queda esperando el RUT y se ignora al pagar nóminas. Cuando el RUT llegue, usa <b>Asignar RUT</b> en su fila.
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField label="Nombre" required autoFocus value={tempName} onChange={setTempName} />

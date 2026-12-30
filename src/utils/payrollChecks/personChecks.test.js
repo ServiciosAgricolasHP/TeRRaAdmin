@@ -174,6 +174,10 @@ describe("unpaidTempWorkers", () => {
     ],
   };
 
+  // La última línea de cada alerta dice qué hacer para que se le pague.
+  const WAITING_LINE =
+    "Está esperando su RUT: asígnaselo en la grilla del ciclo (Asignar RUT en su fila) y sus días entran a la próxima nómina.";
+
   it("sin temporales no devuelve nada", () => {
     expect(unpaidTempWorkers(ctxOf({ items: [item("1-9")] }))).toEqual([]);
   });
@@ -181,21 +185,22 @@ describe("unpaidTempWorkers", () => {
   it("va una alerta por temporal, con su nombre y una línea por labor", () => {
     const res = unpaidTempWorkers(ctxOf({ tempWorkers: [temp] }));
     expect(res).toHaveLength(1);
-    expect(res[0]).toMatchObject({ general: "TEMP-1", label: "Temporal Uno", severity: "orange" });
+    expect(res[0]).toMatchObject({ general: "TEMP-1", label: "Temporal Uno · ⏳ esperando RUT", severity: "orange" });
     expect(res[0].lines).toEqual([
       "Poda · Ciclo Uno: 2 días (22-dic a 23-dic), $3.000 sin pagar.",
       "Cosecha · Ciclo Uno: 1 día (26-dic), $1.500 sin pagar.",
       "En total, $4.500 sin pagar.",
+      WAITING_LINE,
     ]);
   });
 
   it("con una sola labor no repite el total", () => {
     const res = unpaidTempWorkers(ctxOf({ tempWorkers: [{ ...temp, labors: [temp.labors[0]], amount: 3000 }] }));
-    expect(res[0].lines).toEqual(["Poda · Ciclo Uno: 2 días (22-dic a 23-dic), $3.000 sin pagar."]);
+    expect(res[0].lines).toEqual(["Poda · Ciclo Uno: 2 días (22-dic a 23-dic), $3.000 sin pagar.", WAITING_LINE]);
   });
 
   it("un temporal que ya no está en la labor sale sin nombre", () => {
     const res = unpaidTempWorkers(ctxOf({ tempWorkers: [{ ...temp, name: "" }] }));
-    expect(res[0].label).toBe("Trabajador temporal sin nombre");
+    expect(res[0].label).toBe("Trabajador temporal sin nombre · ⏳ esperando RUT");
   });
 });

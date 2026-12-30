@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { currentRutResolver, workerByRutResolver, workerIdResolver, workerRutIndex } from "./workerRut";
+import {
+  currentRutResolver,
+  isTempRut,
+  isTempWorker,
+  newTempRut,
+  tempWorkersMissingFicha,
+  workerByRutResolver,
+  workerIdResolver,
+  workerRutIndex,
+} from "./workerRut";
 
 const workers = [
   { id: "11111111-1", rut: "11111111-1" },
@@ -106,5 +115,55 @@ describe("workerRutIndex", () => {
 
   it("funciona sin lista de trabajadores", () => {
     expect(workerRutIndex(undefined, (w) => w.name).size).toBe(0);
+  });
+});
+
+describe("los trabajadores temporales", () => {
+  it("reconoce el id de un temporal", () => {
+    expect(isTempRut("TEMP-1759-ABCD")).toBe(true);
+    expect(isTempRut("22329533-9")).toBe(false);
+    expect(isTempRut(null)).toBe(false);
+  });
+
+  it("una ficha es temporal con la marca y el id temporal", () => {
+    expect(isTempWorker({ id: "TEMP-1", rut: "TEMP-1", isTemp: true })).toBe(true);
+    // Ya tiene su RUT: la marca se saca al asignarlo.
+    expect(isTempWorker({ id: "TEMP-1", rut: "11111111-1" })).toBe(false);
+    expect(isTempWorker({ id: "11111111-1", rut: "11111111-1", isTemp: true })).toBe(false);
+    expect(isTempWorker(null)).toBe(false);
+  });
+
+  it("el id que genera es temporal y no es un RUT", () => {
+    expect(newTempRut()).toMatch(/^TEMP-\d+-[0-9A-Z]{1,4}$/);
+  });
+});
+
+describe("los temporales sin ficha de los ciclos", () => {
+  const cycles = [
+    {
+      id: "c1",
+      labors: [
+        { id: "l1", workers: [{ rut: "TEMP-1", name: "" }, { rut: "11111111-1", name: "Ana Rojas" }] },
+        { id: "l2", workers: [{ rut: "TEMP-1", name: "Juan Soto", groupLeader: "CHILENOS" }] },
+      ],
+    },
+    { id: "c2", labors: [{ id: "l3", workers: [{ rut: "TEMP-2", name: "Luz Pardo" }] }] },
+  ];
+
+  it("junta cada rut temporal una vez, con el primer nombre y líder que trae", () => {
+    expect(tempWorkersMissingFicha(cycles, [])).toEqual([
+      { rut: "TEMP-1", name: "Juan Soto", groupLeader: "CHILENOS" },
+      { rut: "TEMP-2", name: "Luz Pardo", groupLeader: "" },
+    ]);
+  });
+
+  it("deja fuera a los que ya tienen ficha", () => {
+    expect(tempWorkersMissingFicha(cycles, [{ id: "TEMP-1" }])).toEqual([
+      { rut: "TEMP-2", name: "Luz Pardo", groupLeader: "" },
+    ]);
+  });
+
+  it("sin ciclos no devuelve nada", () => {
+    expect(tempWorkersMissingFicha(null, null)).toEqual([]);
   });
 });

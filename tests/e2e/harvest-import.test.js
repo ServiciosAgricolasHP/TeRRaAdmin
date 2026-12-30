@@ -21,7 +21,7 @@ import { ANA, CICLO, LABOR, all, get, seedCycle, seedWorker } from "./helpers/se
 
 const FOREIGN = { id: "100000001-K", name: "Claudia Rojas", bankCode: "012" };
 
-const file = () => parseHarvestFile({
+const file = (extraProduction = []) => parseHarvestFile({
   formato: "harvestLaguada",
   version: 1,
   archivo: "Cerezas.xlsx",
@@ -34,6 +34,7 @@ const file = () => parseHarvestFile({
     { rut: "91111111-1", nombre: "CLAUDIA ROJAS", contratista: "UNO", hoja: "Hoja1", fecha: "2026-03-02", especie: "CEREZOS", calidad: "EXP", envase: "CAPACHO", kilos: 30, cajas: 6 },
     // Alguien que no está en ninguna ficha.
     { rut: "15.555.555-6", nombre: "PEDRO SALAS", contratista: "UNO", hoja: "Hoja1", fecha: "2026-03-03", especie: "CEREZOS", calidad: "EXP", envase: "CAPACHO", kilos: 20, cajas: 4 },
+    ...extraProduction,
   ],
   pisos: [
     { rut: ANA.id, nombre: "ANA BANCO", fecha: "2026-03-02", monto: 15000, por: "envase", grupo: "CAPACHO" },
@@ -48,8 +49,8 @@ const catalogs = {
 
 // Lo que hace el modal: carga lo que hay y arma el plan, con Claudia elegida
 // a mano porque su RUT no calza.
-async function planFor() {
-  const f = file();
+async function planFor(extraProduction = []) {
+  const f = file(extraProduction);
   const cycle = { id: CICLO, ...(await get("cycles", CICLO)) };
   const labor = cycle.labors.find((l) => l.id === LABOR);
   const workers = await all("worker");
@@ -166,6 +167,33 @@ describe("importar la cosecha de la empresa", () => {
     expect(plan.aliases).toHaveLength(0);
     await importHarvest({ cycleId: CICLO, laborId: LABOR, plan });
     expect((await get("workdays", ana.id)).qty).toBe(9);
+  });
+
+  it("quien trae un RUT que no es un RUT va como ficha temporal, esperando el suyo", async () => {
+    await seed();
+    const row = { rut: "SINRUT12", nombre: "RENE DIAZ", contratista: "UNO", hoja: "Hoja1", fecha: "2026-03-02", especie: "CEREZOS", calidad: "EXP", envase: "CAPACHO", kilos: 10, cajas: 2 };
+    const { matches, plan } = await planFor([row]);
+    expect(matches.find((m) => m.rut === "SINRUT12").status).toBe("new");
+    expect(plan.temps).toEqual([{ id: "TEMP-SINRUT12", name: "RENE DIAZ", fileRut: "SINRUT12" }]);
+    await importHarvest({ cycleId: CICLO, laborId: LABOR, plan });
+
+    // Su ficha queda esperando el RUT, con el del archivo como alias.
+    expect(await get("worker", "TEMP-SINRUT12")).toMatchObject({
+      rut: "TEMP-SINRUT12",
+      name: "Rene Diaz",
+      isTemp: true,
+      fileAliases: [{ rut: "SINRUT12", name: "RENE DIAZ" }],
+    });
+    expect((await all("workdays")).find((w) => w.workerId === "TEMP-SINRUT12")).toMatchObject({ workerRut: "TEMP-SINRUT12", qty: 2, amount: 2000 });
+    const cycle = await get("cycles", CICLO);
+    expect(cycle.labors[0].workers.find((w) => w.id === "TEMP-SINRUT12")).toMatchObject({ rut: "TEMP-SINRUT12", isTemp: true });
+    const logs = (await all("logs")).filter((l) => l.action === "harvestImport");
+    expect(logs[0].meta.temps).toEqual(["TEMP-SINRUT12"]);
+
+    // La próxima importación la calza por el alias: ni otra ficha ni otra jornada.
+    const again = await planFor([row]);
+    expect(again.plan.temps).toEqual([]);
+    expect(again.plan.writes).toHaveLength(0);
   });
 
   it("no importa en un ciclo cerrado", async () => {

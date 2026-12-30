@@ -21,6 +21,9 @@ export function useCycleLoader({ id }) {
   const [activeLaborId, setActiveLaborId] = useState(null);
 
   const [dayPrices, setDayPrices] = useState({});
+  // Sube para volver a leer el ciclo entero: lo usa lo que cambia el ciclo y
+  // sus jornadas fuera de la grilla, como asignarle el RUT a un temporal.
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -86,7 +89,7 @@ export function useCycleLoader({ id }) {
       setWorkdaysByLabor(byLabor);
       setLoading(false);
     })();
-  }, [id]);
+  }, [id, reloads]);
   return {
     activeLaborId,
     cycle,
@@ -94,6 +97,7 @@ export function useCycleLoader({ id }) {
     job,
     laborGroups,
     loading,
+    reload: () => setReloads((n) => n + 1),
     setActiveLaborId,
     setCycle,
     setDayPrices,

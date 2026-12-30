@@ -33,10 +33,18 @@ import { localIsoDate } from "../../utils/dates";
 import { EMPLOYMENT_FILTERS, NO_PRINCIPAL, activeByWorker, matchesEmploymentFilter } from "../../utils/employment";
 import { attempt } from "../../utils/attempt";
 import { activeWorkers } from "../../utils/workerMerge";
-import WorkerMergeModal from "./WorkerMergeModal";
+import WorkerMergeModal from "../../components/WorkerMergeModal";
 import { errorText } from "../../utils/errorText";
+import { isTempWorker } from "../../utils/workerRut";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
+
+// La ficha de un temporal no tiene RUT que copiar: muestra que lo espera.
+const WaitingRut = () => (
+  <span className="rounded bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-xs font-medium text-[var(--color-warning)]">
+    ⏳ Esperando RUT
+  </span>
+);
 
 // Lo que muestra la columna Titular: el nombre solo si la cuenta es de otra
 // persona, y un aviso si ese nombre falta.
@@ -77,6 +85,8 @@ export default function WorkersTab() {
   const [reviewRutOnly, setReviewRutOnly] = useState(false);
   // Solo quienes cobran en la cuenta de otra persona sin su nombre.
   const [missingPayeeOnly, setMissingPayeeOnly] = useState(false);
+  // Solo las fichas que todavía esperan su RUT.
+  const [tempOnly, setTempOnly] = useState(false);
   // Contrato u honorarios vigentes hoy: "" | "contract" | "fees" | "none", el
   // empleador y el mandante. Los períodos se leen solo con el filtro en uso.
   const [employmentFilter, setEmploymentFilter] = useState("");
@@ -91,7 +101,7 @@ export default function WorkersTab() {
   const queryKind = detectQueryKind(search);
   const queryRaw = search.trim();
   const queryReady = workerQueryReady(queryRaw);
-  const filtersActive = leaderFilter !== "" || payFilter !== "" || reviewRutOnly || employmentOn || missingPayeeOnly;
+  const filtersActive = leaderFilter !== "" || payFilter !== "" || reviewRutOnly || employmentOn || missingPayeeOnly || tempOnly;
 
   // Carga la lista completa de trabajadores; lee Firestore solo si la caché
   // venció o no existe. Si ya está cargada, la devuelve sin esperar.
@@ -129,6 +139,8 @@ export default function WorkersTab() {
   // Cuántos cobran en la cuenta de otra persona sin su nombre; el filtro se
   // ofrece mientras quede alguno.
   const missingPayeeCount = useMemo(() => allWorkers.filter(lacksPaymentName).length, [allWorkers]);
+  // Cuántas fichas esperan su RUT; el filtro se ofrece mientras quede alguna.
+  const tempCount = useMemo(() => allWorkers.filter(isTempWorker).length, [allWorkers]);
 
   // Cuántas fichas no cobran en efectivo y les falta banco o número de cuenta.
   const missingAccountCount = useMemo(
@@ -168,6 +180,7 @@ export default function WorkersTab() {
     }
     if (reviewRutOnly) arr = arr.filter((w) => needsRutReview(w.rut || w.id));
     if (missingPayeeOnly) arr = arr.filter(lacksPaymentName);
+    if (tempOnly) arr = arr.filter(isTempWorker);
     if (employmentOn) {
       const active = activeByWorker(employments, today);
       arr = arr.filter((w) =>
@@ -176,7 +189,7 @@ export default function WorkersTab() {
     }
     if (queryReady) arr = arr.filter((w) => workerMatchesQuery(w, queryRaw));
     return arr;
-  }, [queryReady, filtersActive, leaderFilter, payFilter, reviewRutOnly, missingPayeeOnly, allWorkers, queryRaw, employmentOn, employments, today, employmentFilter, employerFilter, principalFilter]);
+  }, [queryReady, filtersActive, leaderFilter, payFilter, reviewRutOnly, missingPayeeOnly, tempOnly, allWorkers, queryRaw, employmentOn, employments, today, employmentFilter, employerFilter, principalFilter]);
 
   const showResults = filtersActive || queryReady;
   const clearFilters = () => {
@@ -184,6 +197,7 @@ export default function WorkersTab() {
     setPayFilter("");
     setReviewRutOnly(false);
     setMissingPayeeOnly(false);
+    setTempOnly(false);
     setEmploymentFilter("");
     setEmployerFilter("");
     setPrincipalFilter("");
@@ -268,7 +282,7 @@ export default function WorkersTab() {
         // Un clic copia el RUT (`CopyRut`) y el doble clic abre la ficha,
         // como en la grilla del ciclo.
         onCellDoubleClicked: (p) => actionsRef.current.openEdit(p.data),
-        cellRenderer: (p) => <CopyRut rut={p.value} editHint />,
+        cellRenderer: (p) => (isTempWorker(p.data) ? <WaitingRut /> : <CopyRut rut={p.value} editHint />),
       },
       { headerName: "Nombre", field: "name", flex: 1, minWidth: 180, pinned: "left" },
       { headerName: "Líder", valueGetter: (p) => (p.data.groupLeader?.[0] || "").toUpperCase().trim() || "—", width: 160 },
@@ -501,6 +515,20 @@ export default function WorkersTab() {
             ⚠ Sin titular ({missingPayeeCount})
           </button>
         )}
+        {(tempCount > 0 || tempOnly) && (
+          <button
+            type="button"
+            onClick={() => setTempOnly((v) => !v)}
+            title="Trabajadores temporales: están trabajando y su RUT todavía no llega"
+            className={`rounded-md border px-2 py-1.5 ${
+              tempOnly
+                ? "border-[var(--color-warning)] bg-[var(--color-warning)] text-white"
+                : "border-[var(--color-warning)] bg-[var(--color-warning-soft)] text-[var(--color-warning)] hover:opacity-80"
+            }`}
+          >
+            ⏳ Esperando RUT ({tempCount})
+          </button>
+        )}
         <select
           value={employmentFilter}
           onChange={(e) => setEmploymentFilter(e.target.value)}
@@ -574,11 +602,15 @@ export default function WorkersTab() {
                 >
                   <div>
                     <div className="text-base font-semibold leading-tight">{w.name}</div>
-                    <CopyRut
-                      rut={w.rut || w.id}
-                      icon
-                      className="-mx-1 min-h-[32px] px-1 font-mono text-xs text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)] active:bg-[var(--color-accent-soft)]"
-                    />
+                    {isTempWorker(w) ? (
+                      <WaitingRut />
+                    ) : (
+                      <CopyRut
+                        rut={w.rut || w.id}
+                        icon
+                        className="-mx-1 min-h-[32px] px-1 font-mono text-xs text-[var(--color-muted)] hover:bg-[var(--color-accent-soft)] active:bg-[var(--color-accent-soft)]"
+                      />
+                    )}
                   </div>
                   <div className="text-xs">
                     <span className={isCash ? "font-medium text-[var(--color-accent)]" : ""}>

@@ -57,8 +57,8 @@ Período de trabajo en una subfaena. Contiene labores anidadas y la matriz de pr
 - `laborGroupId?: ref→laborGroups` — hila esta labor con las de mismo tipo en otros ciclos de la misma subfaena (ej. "Poda" del ciclo pasado con "Poda" del actual). Opcional, aditivo — `workdays`/`payroll` siguen usando `cycleId`+`laborId` (el id local del ciclo) igual que siempre; esto no lo reemplaza.
 - `workers: WorkerEntry[]` — referencias al trabajador, no solo RUT:
   - `rut`, `name` — `rut` es el id de la ficha (el RUT con que se creó), y es la clave con que la grilla la busca y con que se guardan sus jornadas (`workday.workerRut`). Una entrada vieja puede traer otro RUT de la persona, de antes de que corrigiera su cédula: lo que busca una ficha por el RUT de una entrada mira también el vigente y los anteriores (`utils/workerRut.js`)
-  - `isTemp?: bool` — trabajador temporal (sin RUT real); convertirlo via "Asignar RUT"
-  - `groupLeader?: string` — solo para temps (los reales lo tienen en `worker.groupLeader`)
+  - `isTemp?: bool` — trabajador temporal: su ficha todavía espera el RUT (`worker.isTemp`). Es lo que la grilla mira para mostrar su fila sin RUT; el RUT se le asigna uniendo su ficha a la del trabajador real ("Asignar RUT")
+  - `groupLeader?: string` — el líder de un temporal sin ficha (los demás lo tienen en `worker.groupLeader`)
   - `monthly?: bool` — sueldo mensual: las celdas pasan a checkbox de asistencia, workdays con `amount: 0` y `attendanceOnly: true`, excluidos de la nómina, badge "M". Se usa en labores al día (`main`, `supervision`, `extra`) y en `tratoHE`
 - `baseDayDefault?`, `bonusManejo?`, `bonusSupervision?`, `overtimeRate?`
 
@@ -84,6 +84,7 @@ el id/workerId, nunca el campo `rut`.
 |---|---|---|
 | `id` (docId) | string | `workerId` estable — rut de creación, no cambia nunca |
 | `rut` | string | rut legal ACTUAL, editable (campo agregado en fase 1; workers viejos necesitan backfill, ver AdminConsole → "Backfill: campo rut en trabajadores") |
+| `isTemp` | bool? | la ficha de un trabajador temporal: alguien que está trabajando y cuyo RUT todavía no llega. Su id es un `TEMP-*` en lugar de un RUT y su `rut` arranca igual, como el de cualquier ficha (`createTempWorker`, `services/workersService.js`). La crean el alta de la grilla del ciclo y la importación de la cosecha, para quien el archivo de la empresa trae con un RUT que no es un RUT; la de la importación guarda ese RUT en `fileAliases`. Sus jornadas no entran a ninguna nómina (`pendingTempWorkers`, `utils/tempWorkers.js`), y no se la puede elegir donde hace falta un RUT (`realWorkers`, `utils/workerMerge.js`): aparece en Trabajadores, esperando su RUT. Cuando el RUT llega, la ficha se une a la del trabajador real y queda con `mergedInto` |
 | `rutHistory` | string[]? | los otros RUT de la persona: el que tenía al corregirse el RUT en la ficha (`WorkerEditModal`) y los de una ficha duplicada que se le unió (Unir fichas). Las búsquedas de sus jornadas y su resumen los incluyen (`workerKeys`), y la importación de cosecha calza con ellos |
 | `name` | string | UPPERCASE típicamente |
 | `email` | string? | |
@@ -92,7 +93,7 @@ el id/workerId, nunca el campo `rut`.
 | `groupLeader` | string[] | historial; `[0]` = actual (ej. `CHILENOS`, `EXTRANJEROS`) |
 | `leadsGroup` | string? | el grupo de la lista de líderes que lidera esta ficha, en mayúsculas ("👥 Lidera el grupo" en la ficha). Un grupo lo lidera una sola ficha: al elegirlo, la que lo tenía queda en `""`. Su cuenta es la que copia "👥 Cuenta del líder" en la ficha de quien tiene ese líder (`leaderAccountOf`, `utils/leaderAccounts.js`). CHILENOS y EXTRANJEROS no son una persona y no se lideran (`GROUP_ONLY_LEADERS`) |
 | `idQr` | string[] | códigos QR asignados |
-| `fileAliases` | `{ rut, name }[]`? | cómo trae a la persona el archivo de cosecha de una empresa cuando no calza solo con la ficha: otro RUT (típico de un extranjero) o un nombre distinto (le dicen Patricio y la empresa lo trae como José). El RUT va sin puntos y el nombre, como viene en el archivo. Lo guarda **Importar cosecha** al elegir la ficha a mano, y la importación siguiente calza sola con un RUT de la ficha o de esta lista si el nombre se parece al de la ficha o a uno guardado con ese RUT: una empresa puede reasignar un RUT (`matchFilePeople`, `utils/harvestImport.js`) |
+| `fileAliases` | `{ rut, name }[]`? | cómo trae a la persona el archivo de cosecha de una empresa cuando no calza solo con la ficha: otro RUT (típico de un extranjero) o un nombre distinto (le dicen Patricio y la empresa lo trae como José). El RUT va sin puntos y el nombre, como viene en el archivo. Lo guarda **Importar cosecha** al elegir la ficha a mano y al crear una ficha temporal, y la importación siguiente calza sola con un RUT de la ficha o de esta lista si el nombre se parece al de la ficha o a uno guardado con ese RUT: una empresa puede reasignar un RUT (`matchFilePeople`, `utils/harvestImport.js`) |
 | `mergedInto` | ref→`worker`? | la ficha a la que se unió esta, que era un duplicado (**Unir fichas**, `services/workerMergeService.js`). Es un borrado suave: la ficha queda para las nóminas y jornadas pagadas que la nombran, pero no aparece en las listas ni en los buscadores (`activeWorkers`, `utils/workerMerge.js`), y `findWorkerByRut` devuelve la otra. Sus RUT quedan en el `rutHistory` de la otra |
 | `mergedAt`, `mergedBy` | ts, string? | cuándo y quién la unió |
 | `address`, `commune` | string? | dirección y comuna; las piden las boletas de honorarios |
