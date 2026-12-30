@@ -194,8 +194,8 @@ export async function run({ page, base, login, shot }) {
   const summary = modal(page, /^Resumen — /);
   await summary.waitFor({ timeout: 60000 });
   await summary.getByRole("button", { name: "+ Vuelta suelta" }).click();
-  const addTrips = modal(page, "+ Agregar vuelta suelta al resumen");
-  await addTrips.locator("label", { hasText: "Van" }).locator("input[type=checkbox]").check();
+  const addTrips = modal(page, "Agregar vueltas sueltas al resumen");
+  await addTrips.locator("label", { hasText: "Van" }).first().click();
   const addButton = addTrips.getByRole("button", { name: "Agregar (1)" });
   await page.waitForTimeout(500);
   await shot(page, "12-agregar-vuelta", addTrips, { pad: 0, marks: [addButton] });

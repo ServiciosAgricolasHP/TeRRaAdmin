@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { TripEditModal } from "../../components/TripEditModal";
-import { tripsService, paymentsService, titleCase } from "../../services/transportsService";
+import { tripsService, paymentsService } from "../../services/transportsService";
 import { useToast } from "../../contexts/ToastContext";
 import { useCaptureActions } from "../../hooks/useCaptureActions";
 import { PRINT_SHEET_CSS } from "../../utils/printWindow";
@@ -10,6 +10,7 @@ import { fmtCurrency } from "../../utils/format";
 import { PrintableSummary } from "./PrintableSummary";
 import { PaymentAbonos } from "./PaymentAbonos";
 import { PaymentAttachments } from "./PaymentAttachments";
+import AddLooseTripsModal from "./AddLooseTripsModal";
 import { attempt } from "../../utils/attempt";
 import { useValuesChanged } from "../../hooks/useValuesChanged";
 import { errorText } from "../../utils/errorText";
@@ -26,13 +27,9 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
   // resumen.
   const [editingTrip, setEditingTrip] = useState(null);
   const [confirmRemoveTrip, setConfirmRemoveTrip] = useState(null);
-  // Agregar vueltas: busca vueltas pendientes del mismo transportista que no
-  // están en ningún resumen y las suma a este.
+  // Vueltas pendientes del mismo transportista que no están en ningún resumen,
+  // para sumarlas a este (`AddLooseTripsModal`).
   const [addingTrips, setAddingTrips] = useState(false);
-  const [availableTrips, setAvailableTrips] = useState([]);
-  const [loadingAvailable, setLoadingAvailable] = useState(false);
-  const [selectedToAdd, setSelectedToAdd] = useState(() => new Set());
-  const [addBusy, setAddBusy] = useState(false);
   // Abonos: pagos parciales antes de marcar el resumen como pagado. Copia
   // local sincronizada con el doc, para mostrar los cambios sin esperar la
   // recarga del padre.
@@ -128,47 +125,6 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
     if (err) toast.error("Error al quitar: " + errorText(err));
   };
 
-  // Carga las vueltas pendientes del mismo transportista que no tienen
-  // resumen.
-  const openAddTrips = async () => {
-    setSelectedToAdd(new Set());
-    setAddingTrips(true);
-    setLoadingAvailable(true);
-    const { error: err } = await attempt(async () => {
-      const all = await tripsService.listByCarrier(payment.carrierId, { onlyPending: true });
-      const unlinked = all
-        .filter((t) => !t.paymentId)
-        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-      setAvailableTrips(unlinked);
-    });
-    if (err) toast.error("Error al buscar vueltas sueltas: " + errorText(err));
-    setLoadingAvailable(false);
-  };
-
-  const toggleSelectToAdd = (id) => {
-    setSelectedToAdd((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleAddTrips = async () => {
-    if (selectedToAdd.size === 0) return;
-    setAddBusy(true);
-    const { error: err } = await attempt(async () => {
-      await paymentsService.editSummaryTrips(payment.id, { addTripIds: [...selectedToAdd] });
-      setAddingTrips(false);
-      setSelectedToAdd(new Set());
-      await refreshTrips();
-      if (onChanged) await onChanged();
-      toast.success("Vueltas agregadas al resumen");
-    });
-    if (err) toast.error("Error al agregar: " + errorText(err));
-    setAddBusy(false);
-  };
-
   const handlePrint = () => print(printRef.current, { title: "Resumen Transporte", css: PRINT_SHEET_CSS });
 
   return (
@@ -215,7 +171,7 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
           )}
           {!isPaid && (
             <button
-              onClick={openAddTrips}
+              onClick={() => setAddingTrips(true)}
               className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm hover:bg-[var(--color-accent-soft)]"
               title="Sumar a este resumen vueltas pendientes que se olvidaron incluir, sin borrarlo y volverlo a crear"
             >
@@ -326,62 +282,18 @@ export function PaymentDetailModal({ open, onClose, payment, carrier, carriers =
         onConfirm={handleRemoveTripFromPayment}
       />
 
-      <Modal
+      <AddLooseTripsModal
         open={addingTrips}
         onClose={() => setAddingTrips(false)}
-        title="+ Agregar vuelta suelta al resumen"
-        size="lg"
-        footer={
-          <>
-            <button
-              onClick={() => setAddingTrips(false)}
-              className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={handleAddTrips}
-              disabled={selectedToAdd.size === 0 || addBusy}
-              className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-accent-fg)] disabled:opacity-50"
-            >
-              {addBusy ? "Agregando..." : `Agregar (${selectedToAdd.size})`}
-            </button>
-          </>
-        }
-      >
-        {loadingAvailable ? (
-          <div className="py-6 text-center text-sm text-[var(--color-muted)]">Buscando vueltas sueltas...</div>
-        ) : availableTrips.length === 0 ? (
-          <div className="rounded-md border border-dashed border-[var(--color-border)] py-8 text-center text-sm text-[var(--color-muted)]">
-            {carrier?.alias || "Este transportista"} no tiene vueltas pendientes sin resumen asignado.
-          </div>
-        ) : (
-          <div className="max-h-[50vh] space-y-1.5 overflow-auto">
-            {availableTrips.map((t) => {
-              const checked = selectedToAdd.has(t.id);
-              const fa = faenaById?.get(t.faenaId);
-              const sb = subfaenaById?.get(t.subfaenaId);
-              return (
-                <label
-                  key={t.id}
-                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm ${
-                    checked ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]" : "border-[var(--color-border)] hover:bg-[var(--color-surface-2)]"
-                  }`}
-                >
-                  <input type="checkbox" checked={checked} onChange={() => toggleSelectToAdd(t.id)} />
-                  <span className="font-mono text-xs tabular-nums text-[var(--color-muted)]">{t.date}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {t.vehicleAlias || "—"}
-                    {fa && <span className="text-[var(--color-muted)]"> · {fa.name}{sb ? ` / ${sb.name}` : ""}</span>}
-                    {t.lugar && <span className="text-[var(--color-muted)]"> · {titleCase(t.lugar)}{t.destino ? ` → ${titleCase(t.destino)}` : ""}</span>}
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{fmtCurrency(t.amount)}</span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </Modal>
+        payment={payment}
+        carrier={carrier}
+        faenaById={faenaById}
+        subfaenaById={subfaenaById}
+        onAdded={async () => {
+          await refreshTrips();
+          if (onChanged) await onChanged();
+        }}
+      />
     </Modal>
   );
 }
