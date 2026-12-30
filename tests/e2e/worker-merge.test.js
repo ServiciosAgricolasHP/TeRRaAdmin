@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { updateDoc, doc } from "firebase/firestore";
 import { db } from "../../src/firebase";
 import { analyzeWorkerMerge, mergeWorkers } from "../../src/services/workerMergeService";
-import { findWorkerByRut } from "../../src/services/workersService";
+import { createTempWorker, createWorkerWithDefaults, findWorkerByRut } from "../../src/services/workersService";
 import { workdayDocId } from "../../src/utils/cosechaCombos";
 import { ANA, CICLO, LABOR, all, get, set, seedCycle, seedWorkday, seedWorker } from "./helpers/seed";
 
@@ -77,6 +77,40 @@ describe("unir fichas", () => {
     const kept = await workerOf(ANA.id);
     await mergeWorkers({ clone, kept, analysis: await analyzeWorkerMerge(clone, kept), decisions: {} });
     expect((await get("cycles", CICLO)).labors[0].workers).toEqual([{ id: ANA.id, rut: ANA.id, name: ANA.name }]);
+  });
+
+  it("crea la ficha del trabajador real y le pasa las jornadas del temporal", async () => {
+    const temp = await createTempWorker({ name: "RENE DIAZ", groupLeader: "GRUPO A" });
+    await seedCycle({ labors: [{ id: LABOR, name: "Cosecha", type: "cosecha", workers: [{ id: temp.id, rut: temp.id, name: temp.name, isTemp: true }] }] });
+    await seedWorkday({ rut: temp.id, date: "2026-03-02", amount: 1000, qty: 10 });
+
+    // Lo que hace "Asignar RUT" cuando la persona todavía no está en TeRRa.
+    const { worker: kept, existed } = await createWorkerWithDefaults({ rut: "15.555.555-6", name: "RENE DIAZ", groupLeader: "GRUPO A" });
+    expect(existed).toBe(false);
+    expect(await get("worker", "15555555-6")).toMatchObject({
+      rut: "15555555-6",
+      name: "Rene Diaz",
+      groupLeader: ["GRUPO A"],
+      bankDetails: ["15555555-6", "15555555", 3, "012"],
+    });
+
+    const clone = await workerOf(temp.id);
+    await mergeWorkers({ clone, kept, analysis: await analyzeWorkerMerge(clone, kept), decisions: {} });
+    const wds = await all("workdays");
+    expect(wds).toHaveLength(1);
+    expect(wds[0]).toMatchObject({ workerRut: "15555555-6", workerId: "15555555-6", amount: 1000 });
+    expect((await get("cycles", CICLO)).labors[0].workers).toEqual([{ id: "15555555-6", rut: "15555555-6", name: "Rene Diaz" }]);
+    expect((await get("worker", temp.id)).mergedInto).toBe("15555555-6");
+    // La ficha que queda guarda el id del temporal, así lo que apuntaba a él la encuentra.
+    expect((await get("worker", "15555555-6")).rutHistory).toEqual([temp.id]);
+  });
+
+  it("si ya hay una ficha con ese RUT, la usa sin tocarla", async () => {
+    await seedWorker(ANA);
+    const { worker, existed } = await createWorkerWithDefaults({ rut: ANA.id, name: "OTRO NOMBRE" });
+    expect(existed).toBe(true);
+    expect(worker.name).toBe(ANA.name);
+    expect((await get("worker", ANA.id)).name).toBe(ANA.name);
   });
 
   it("no une si el clon tiene QR o anticipos con saldo", async () => {

@@ -10,8 +10,8 @@ import {
   matchFilePeople,
   initialDecisions,
   buildHarvestImportPlan,
-  newWorkerDefaults,
 } from "../../src/utils/harvestImport";
+import { newWorkerDefaults } from "../../src/utils/banks";
 import { workdayMapKey, workdayComboKeyOf } from "../../src/utils/cosechaCombos";
 import { ANA, CICLO, LABOR, all, get, seedCycle, seedWorker } from "./helpers/seed";
 

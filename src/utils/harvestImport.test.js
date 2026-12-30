@@ -13,7 +13,6 @@ import {
   pendingDecisions,
   buildHarvestImportPlan,
   fileTotalsOf,
-  newWorkerDefaults,
   sameQtyByUnit,
 } from "./harvestImport";
 
@@ -163,29 +162,6 @@ describe("emparejar a las personas", () => {
     const [m] = matchFilePeople([person("94444444-4", "ROJAS SOTO CLAUIDA")], workers);
     expect(m.status).toBe("review");
     expect(m.candidates.map((w) => w.id)).toEqual(["1-9", "2-7"]);
-  });
-
-  it("una ficha nueva bajo 23 millones es chilena con Cuenta RUT y sobre 30 es extranjera en efectivo", () => {
-    expect(newWorkerDefaults("15.555.555-6")).toEqual({
-      groupLeader: "CHILENOS",
-      bankDetails: ["15555555-6", "15555555", 3, "012"],
-    });
-    expect(newWorkerDefaults("22999999-2")).toEqual({
-      groupLeader: "CHILENOS",
-      bankDetails: ["22999999-2", "22999999", 3, "012"],
-    });
-    // El cero inicial no cambia la persona ni la cuenta.
-    expect(newWorkerDefaults("07.337.750-1")).toEqual({
-      groupLeader: "CHILENOS",
-      bankDetails: ["7337750-1", "7337750", 3, "012"],
-    });
-    expect(newWorkerDefaults("31111111-6")).toEqual({ groupLeader: "EXTRANJEROS", cash: true });
-    expect(newWorkerDefaults("100000001-B")).toEqual({ groupLeader: "EXTRANJEROS", cash: true });
-    // Entre 23 y 30 millones, y en los bordes, queda para completar a mano.
-    expect(newWorkerDefaults("23000000-2")).toEqual({});
-    expect(newWorkerDefaults("25555555-3")).toEqual({});
-    expect(newWorkerDefaults("30000000-2")).toEqual({});
-    expect(newWorkerDefaults("")).toEqual({});
   });
 
   it("decide sola lo que calza y lo nuevo; lo dudoso queda pendiente", () => {

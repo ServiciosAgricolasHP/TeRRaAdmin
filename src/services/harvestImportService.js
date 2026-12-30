@@ -8,7 +8,7 @@ import { deleteWorkdayInBatch } from "./workdayDeletions";
 import { logAction } from "./logger";
 import { normalizeDayPricesEntry } from "../utils/cosechaCombos";
 import { toProperName } from "../utils/nameUtils";
-import { ACCOUNT_TYPE_RUT, CASH_BANK_CODE, rutWithoutDv } from "../utils/banks";
+import { cashBankDetails } from "../utils/banks";
 import { validateRut } from "../utils/rutUtils";
 
 // Lo que se guarda de una ficha nueva: el RUT, el nombre y, según
@@ -21,7 +21,7 @@ const newWorkerDoc = (c) => ({
   ...(c.bankDetails
     ? { bankDetails: c.bankDetails }
     : c.cash
-      ? { bankDetails: [c.rut, rutWithoutDv(c.rut), ACCOUNT_TYPE_RUT, CASH_BANK_CODE] }
+      ? { bankDetails: cashBankDetails({ rut: c.rut }) }
       : {}),
 });
 
