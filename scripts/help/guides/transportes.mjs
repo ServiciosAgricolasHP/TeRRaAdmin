@@ -73,7 +73,7 @@ export async function run({ browser, page, base, login, shot }) {
   await field(tripForm, "Cantidad de vueltas").fill("1");
   await page.waitForTimeout(500);
   await shot(page, "04-agregar-vuelta", tripForm, { pad: 0 });
-  await tripForm.getByRole("button", { name: "Guardar", exact: true }).click();
+  await tripForm.getByRole("button", { name: "Agregar vuelta", exact: true }).click();
   await tripForm.waitFor({ state: "detached", timeout: 60000 });
   await page.keyboard.press("Escape");
   await cycleTrips.waitFor({ state: "detached" });

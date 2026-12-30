@@ -2,7 +2,8 @@ import { tratoUnitLabel } from "../../../utils/cosechaCombos";
 import { fmtCurrency } from "../../../utils/format";
 import { WorkerDayHeader } from "./WorkerDayHeader";
 import { FloorRow } from "./FloorRow";
-import { formatDayLabel, cardAccentCls, inputCls } from "./dayCards";
+import { cardAccentCls, inputCls } from "./dayCards";
+import { formatDayLabel } from "../../../utils/dates";
 import { useCycleDetail } from "../CycleDetailContext";
 import { useWorkerEdit } from "./WorkerEditContext";
 

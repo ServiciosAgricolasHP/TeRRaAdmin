@@ -6,13 +6,14 @@ import { attempt } from "../../utils/attempt";
 import { errorText } from "../../utils/errorText";
 
 // Las vueltas del ciclo mientras el modal de transportes está abierto: las
-// lee al abrir, las agrupa por día con su total, y guarda o elimina la vuelta
-// que se edita. `days` son los días del ciclo, que aparecen aunque no tengan
+// lee al abrir (`loaded` dice si ya llegaron), las agrupa por día con su total,
+// y guarda o elimina la vuelta que se edita. `days` son los días del ciclo, que aparecen aunque no tengan
 // vueltas.
 export function useTripsByDay({ open, cycle, faena, subfaena, days }) {
   const toast = useToast();
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(null); // null | { mode: "new", date } | { mode: "edit", trip }
   const [confirmDel, setConfirmDel] = useState(null);
   const [selectedDate, setSelectedDate] = useState(days[0] || null);
@@ -26,6 +27,7 @@ export function useTripsByDay({ open, cycle, faena, subfaena, days }) {
       setTrips(list);
     });
     setLoading(false);
+    setLoaded(true);
     if (err) throw err;
   };
 
@@ -34,6 +36,7 @@ export function useTripsByDay({ open, cycle, faena, subfaena, days }) {
   if (useValuesChanged([open, cycle?.id], { onMount: true }) && !open) {
     setEditing(null);
     setConfirmDel(null);
+    setLoaded(false);
   }
   if (open && !selectedDate && days[0]) setSelectedDate(days[0]);
 
@@ -96,6 +99,7 @@ export function useTripsByDay({ open, cycle, faena, subfaena, days }) {
     editing,
     handleDelete,
     handleSave,
+    loaded,
     loading,
     selectedDate,
     setConfirmDel,

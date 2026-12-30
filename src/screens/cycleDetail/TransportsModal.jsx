@@ -3,20 +3,39 @@ import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { TripEditModal } from "../../components/TripEditModal";
 import { useCarriers } from "../../contexts/CarriersContext";
-import { titleCase } from "../../services/transportsService";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { fmtCurrency } from "../../utils/format";
+import { formatDayLabel } from "../../utils/dates";
+import DayPicker from "./transportsModal/DayPicker";
+import DayTripCard from "./transportsModal/DayTripCard";
+import DayTripsTable from "./transportsModal/DayTripsTable";
 import { useTripsByDay } from "./useTripsByDay";
+
+const NONE = [];
+
+// Un total del encabezado: las vueltas del ciclo, lo que suman y lo que queda
+// por pagar.
+function Stat({ label, value, tone = "" }) {
+  return (
+    <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2.5 py-1.5 sm:min-w-[140px]">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-muted)]">{label}</div>
+      <div className={`font-semibold tabular-nums ${tone}`}>{value}</div>
+    </div>
+  );
+}
 
 // Las vueltas de transporte del ciclo, día por día: la lista de días con su
 // total y, del día elegido, sus vueltas para agregar, editar o eliminar.
-export default function TransportsModal({ open, onClose, cycle, faena, subfaena, days = [], readOnly = false }) {
+export default function TransportsModal({ open, onClose, cycle, faena, subfaena, days = NONE, readOnly = false }) {
   const { activeCarriers } = useCarriers();
+  const isMobile = useIsMobile();
   const {
     confirmDel,
     dayTrips,
     editing,
     handleDelete,
     handleSave,
+    loaded,
     loading,
     selectedDate,
     setConfirmDel,
@@ -28,136 +47,95 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
     tripsByDate,
   } = useTripsByDay({ open, cycle, faena, subfaena, days });
   const carrierById = useMemo(() => new Map(activeCarriers.map((c) => [c.id, c])), [activeCarriers]);
+  const pending = useMemo(
+    () => trips.filter((t) => t.status !== "paid").reduce((s, t) => s + (Number(t.amount) || 0), 0),
+    [trips],
+  );
+  const addTrip = () => setEditing({ mode: "new", date: selectedDate });
 
   return (
     <>
       <Modal section="Vueltas del ciclo" open={open} onClose={onClose} title={`🚐 Transportes — ${cycle?.label || ""}`} size="xl">
-        <div className="mb-3 flex items-center justify-between gap-2 text-sm">
-          <span className="text-[var(--color-muted)]">
-            {trips.length} vuelta{trips.length === 1 ? "" : "s"} · Total {fmtCurrency(total)}
-          </span>
+        <div className="mb-3 grid grid-cols-3 gap-2 text-sm sm:flex sm:flex-wrap">
+          <Stat label="Vueltas" value={trips.length} />
+          <Stat label="Total" value={fmtCurrency(total)} />
+          <Stat
+            label="Por pagar"
+            value={fmtCurrency(pending)}
+            tone={pending > 0 ? "text-[var(--color-warning)]" : "text-[var(--color-muted)]"}
+          />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12" style={{ minHeight: 360 }}>
-          {/* Lista de días */}
-          <div className="max-h-[40vh] overflow-auto rounded-md border border-[var(--color-border)] sm:col-span-4 sm:max-h-[60vh]">
-            {days.map((d) => {
-              const isActive = d === selectedDate;
-              const dt = totalsByDate[d] || 0;
-              const count = (tripsByDate.get(d) || []).length;
-              return (
-                <button
-                  key={d}
-                  onClick={() => setSelectedDate(d)}
-                  className={`flex w-full items-center justify-between border-b border-[var(--color-border)] px-3 py-2 text-left text-sm transition-colors ${
-                    isActive ? "bg-[var(--color-accent-soft)] font-medium text-[var(--color-accent)]" : "hover:bg-[var(--color-surface-2)]"
-                  }`}
-                >
-                  <div>
-                    <div className="tabular-nums">{d}</div>
-                    <div className="text-[10px] text-[var(--color-muted)]">
-                      {count} vuelta{count === 1 ? "" : "s"}
-                    </div>
-                  </div>
-                  <div className="tabular-nums text-xs">{dt > 0 ? fmtCurrency(dt) : ""}</div>
-                </button>
-              );
-            })}
+        <div className="grid grid-cols-1 gap-3 sm:min-h-[360px] sm:grid-cols-12">
+          <div className="sm:col-span-3">
+            <DayPicker
+              days={days}
+              selectedDate={selectedDate}
+              onSelect={setSelectedDate}
+              totalsByDate={totalsByDate}
+              tripsByDate={tripsByDate}
+            />
           </div>
 
-          {/* Detalle del día */}
-          <div className="sm:col-span-8">
+          <div className="space-y-2 sm:col-span-9">
             {selectedDate ? (
               <>
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-medium">{selectedDate}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium">
+                    {formatDayLabel(selectedDate)}
+                    <span className="ml-2 text-xs font-normal text-[var(--color-muted)]">
+                      {dayTrips.length} vuelta{dayTrips.length === 1 ? "" : "s"} ·{" "}
+                      <span className="tabular-nums">{fmtCurrency(totalsByDate[selectedDate] || 0)}</span>
+                    </span>
+                  </h3>
                   {!readOnly && (
                     <button
-                      onClick={() => setEditing({ mode: "new", date: selectedDate })}
-                      className="rounded-md bg-[var(--color-accent)] px-3 py-1 text-xs font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)]"
+                      type="button"
+                      onClick={addTrip}
+                      disabled={!loaded}
+                      className="min-h-[32px] w-full rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 sm:w-auto"
                     >
                       + Agregar vuelta
                     </button>
                   )}
                 </div>
 
-                {loading ? (
+                {loading || !loaded ? (
                   <div className="py-6 text-center text-xs text-[var(--color-muted)]">Cargando...</div>
                 ) : dayTrips.length === 0 ? (
                   <div className="rounded-md border border-dashed border-[var(--color-border)] py-6 text-center text-xs text-[var(--color-muted)]">
-                    Sin vueltas este día
+                    <p>Sin vueltas este día</p>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={addTrip}
+                        className="mt-2 min-h-[32px] rounded-md border border-[var(--color-accent)] px-3 py-1 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
+                      >
+                        + Agregar la primera
+                      </button>
+                    )}
+                  </div>
+                ) : isMobile ? (
+                  <div className="space-y-2">
+                    {dayTrips.map((trip) => (
+                      <DayTripCard
+                        key={trip.id}
+                        trip={trip}
+                        carrier={carrierById.get(trip.carrierId)}
+                        readOnly={readOnly}
+                        onEdit={(t) => setEditing({ mode: "edit", trip: t })}
+                        onDelete={setConfirmDel}
+                      />
+                    ))}
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-md border border-[var(--color-border)]" style={{ WebkitOverflowScrolling: "touch" }}>
-                    <table className="w-full min-w-[640px] text-xs">
-                      <thead className="bg-[var(--color-surface-2)] text-left text-[var(--color-muted)]">
-                        <tr>
-                          <th className="px-2 py-1.5">Transp.</th>
-                          <th className="px-2 py-1.5">Vehículo</th>
-                          <th className="px-2 py-1.5">Destino</th>
-                          <th className="px-2 py-1.5 text-right">#Pers</th>
-                          <th className="px-2 py-1.5 text-right">Vlts</th>
-                          <th className="px-2 py-1.5 text-right">Tarifa</th>
-                          <th className="px-2 py-1.5 text-right">Monto</th>
-                          <th className="px-2 py-1.5">Estado</th>
-                          <th className="px-2 py-1.5"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dayTrips.map((t) => {
-                          const c = carrierById.get(t.carrierId);
-                          const isPaid = t.status === "paid";
-                          return (
-                            <tr key={t.id} className="border-t border-[var(--color-border)]">
-                              <td className="px-2 py-1.5">
-                                {c ? c.alias : "—"}
-                                {t.kind === "approach" && (
-                                  <span className="ml-1 rounded px-1 text-[10px] border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-muted)]">
-                                    acerc.
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-2 py-1.5">{t.vehicleAlias || "—"}</td>
-                              <td className="px-2 py-1.5">{titleCase(t.destino) || "—"}</td>
-                              <td className="px-2 py-1.5 text-right tabular-nums">{t.personCount ?? "—"}</td>
-                              <td className="px-2 py-1.5 text-right tabular-nums">{t.qty}</td>
-                              <td className="px-2 py-1.5 text-right tabular-nums">{fmtCurrency(t.rate)}</td>
-                              <td className="px-2 py-1.5 text-right font-medium tabular-nums">{fmtCurrency(t.amount)}</td>
-                              <td className="px-2 py-1.5">
-                                {isPaid ? (
-                                  <span className="rounded px-1.5 py-0.5 text-[10px] bg-[var(--color-success-soft)] text-[var(--color-success)]">
-                                    pagado
-                                  </span>
-                                ) : (
-                                  <span className="rounded bg-[var(--color-warning-soft)] px-1.5 py-0.5 text-[10px] text-[var(--color-warning)]">
-                                    pendiente
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-2 py-1.5">
-                                {!readOnly && !isPaid && (
-                                  <div className="flex gap-1">
-                                    <button
-                                      onClick={() => setEditing({ mode: "edit", trip: t })}
-                                      className="rounded px-1 py-0.5 text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
-                                    >
-                                      ✎
-                                    </button>
-                                    <button
-                                      onClick={() => setConfirmDel(t)}
-                                      className="rounded px-1 py-0.5 text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
-                                    >
-                                      🗑
-                                    </button>
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DayTripsTable
+                    trips={dayTrips}
+                    carrierById={carrierById}
+                    readOnly={readOnly}
+                    onEdit={(t) => setEditing({ mode: "edit", trip: t })}
+                    onDelete={setConfirmDel}
+                  />
                 )}
               </>
             ) : (
@@ -175,7 +153,8 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
         days={days}
         defaultDate={editing?.mode === "new" ? editing.date : selectedDate}
         cycleId={cycle?.id}
-        labors={cycle?.labors || []}
+        labors={cycle?.labors}
+        recentTrips={trips}
         onSave={handleSave}
       />
 

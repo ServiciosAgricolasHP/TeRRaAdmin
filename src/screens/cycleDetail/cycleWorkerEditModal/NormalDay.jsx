@@ -2,7 +2,8 @@ import { getDaySingle } from "../../../utils/cosechaCombos";
 import { fmtCurrency } from "../../../utils/format";
 import { AttendanceDay } from "./AttendanceDay";
 import { ConfigureButton } from "./WorkerDayHeader";
-import { effectiveDayPrice, cardAccentCls, formatDayLabel, inputCls } from "./dayCards";
+import { effectiveDayPrice, cardAccentCls, inputCls } from "./dayCards";
+import { formatDayLabel } from "../../../utils/dates";
 import { useCycleDetail } from "../CycleDetailContext";
 import { useWorkerEdit } from "./WorkerEditContext";
 
