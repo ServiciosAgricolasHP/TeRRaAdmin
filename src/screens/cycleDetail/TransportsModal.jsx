@@ -35,6 +35,7 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
     editing,
     handleDelete,
     handleSave,
+    loaded,
     loading,
     selectedDate,
     setConfirmDel,
@@ -91,14 +92,15 @@ export default function TransportsModal({ open, onClose, cycle, faena, subfaena,
                     <button
                       type="button"
                       onClick={addTrip}
-                      className="min-h-[32px] w-full rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] sm:w-auto"
+                      disabled={!loaded}
+                      className="min-h-[32px] w-full rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-accent-fg)] hover:bg-[var(--color-accent-hover)] disabled:opacity-50 sm:w-auto"
                     >
                       + Agregar vuelta
                     </button>
                   )}
                 </div>
 
-                {loading ? (
+                {loading || !loaded ? (
                   <div className="py-6 text-center text-xs text-[var(--color-muted)]">Cargando...</div>
                 ) : dayTrips.length === 0 ? (
                   <div className="rounded-md border border-dashed border-[var(--color-border)] py-6 text-center text-xs text-[var(--color-muted)]">
