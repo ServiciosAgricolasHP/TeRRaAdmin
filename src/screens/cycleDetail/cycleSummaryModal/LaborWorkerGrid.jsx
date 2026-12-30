@@ -14,8 +14,7 @@ import { WorkerGridTable } from "./WorkerGridTable";
 // Muestra lo mismo que la grilla de CycleDetail, de solo lectura y preparada
 // para imprimir o capturar. Tiene su propio ref y sus botones (📋 / 📥 / 🖨).
 // "Ocultar RUT" y "Ocultar montos" la dejan como asistencia para mandarla a
-// terceros: valen para lo que se ve, se copia y se imprime, y apagan el
-// 📊 XLSX, que va con RUT y montos.
+// terceros: valen para lo que se ve, se copia, se imprime y se exporta.
 // Al imprimir, `thead { display: table-header-group }` repite el encabezado
 // en cada hoja cuando la tabla pasa de una página.
 export function LaborWorkerGrid({
@@ -42,7 +41,6 @@ export function LaborWorkerGrid({
   const [filterOpen, setFilterOpen] = useState(false);
   const [hideRut, setHideRut] = useState(false);
   const [hideAmounts, setHideAmounts] = useState(false);
-  const censored = hideRut || hideAmounts;
   const workers = useMemo(
     () => allWorkers.filter((w) => !hiddenRuts.has(w.rut)),
     [allWorkers, hiddenRuts],
@@ -60,8 +58,11 @@ export function LaborWorkerGrid({
     return out;
   }, [labor, dates, dayPrices]);
 
-  const filename = `resumen_trabajadores_${(labor?.name || "labor").replace(/[/\s]+/g, "_")}.png`;
-  const xlsxFilename = `resumen_${(labor?.name || "labor").replace(/[/\s]+/g, "_")}.xlsx`;
+  // Con los montos ocultos, la imagen y el Excel salen como asistencia.
+  const prefix = hideAmounts ? "asistencia" : "resumen";
+  const slug = (labor?.name || "labor").replace(/[/\s]+/g, "_");
+  const filename = `${prefix}_trabajadores_${slug}.png`;
+  const xlsxFilename = `${prefix}_${slug}.xlsx`;
 
   const handleCopy = () => copy(ref.current);
   const handleDownload = () => download(ref.current, filename);
@@ -71,6 +72,8 @@ export function LaborWorkerGrid({
       dates,
       dayPrices,
       displayName,
+      hideAmounts,
+      hideRut,
       labor,
       redDates,
       unit,
@@ -159,11 +162,11 @@ export function LaborWorkerGrid({
           </button>
           <button
             onClick={handleXlsx}
-            disabled={busy === "xlsx" || censored}
+            disabled={busy === "xlsx"}
             className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
             title={
-              censored
-                ? "El Excel va con RUT y montos: para exportarlo, vuelve a mostrarlos"
+              hideAmounts
+                ? "Exportar a Excel la asistencia, sin montos"
                 : "Exportar a Excel (columnas numéricas listas para sumar)"
             }
           >
