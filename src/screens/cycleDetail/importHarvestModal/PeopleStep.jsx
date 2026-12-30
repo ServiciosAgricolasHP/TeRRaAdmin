@@ -2,7 +2,8 @@ import { useState } from "react";
 import WorkerSearchPicker from "../../../components/WorkerSearchPicker";
 import { formatRutForDisplay, normalizeRut, validateRut } from "../../../utils/rutUtils";
 import { fmtNumber } from "../../../utils/format";
-import { canCreateWorker, newWorkerDefaults } from "../../../utils/harvestImport";
+import { newWorkerDefaults } from "../../../utils/banks";
+import { canCreateWorker } from "../../../utils/harvestImport";
 
 const selectCls =
   "min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]";

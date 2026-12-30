@@ -158,3 +158,22 @@ export function needsRutReview(rut) {
   const n = rutNumber(rut);
   return n >= REVIEW_RUT_FROM && n <= REVIEW_RUT_TO;
 }
+
+// Una ficha nueva de la que solo se sabe el RUT y el nombre, según su RUT: bajo
+// 23 millones es de un chileno (líder CHILENOS, con su Cuenta RUT); sobre 30
+// millones, de un extranjero (líder EXTRANJEROS, sin llenar la nacionalidad)
+// que cobra en efectivo. Entre medio queda sin líder ni forma de pago, para
+// completarla a mano.
+export const CHILEAN_RUT_BELOW = REVIEW_RUT_FROM;
+export const FOREIGN_RUT_ABOVE = REVIEW_RUT_TO;
+
+export function newWorkerDefaults(rut) {
+  const normalized = normalizeRut(rut);
+  const n = Number(rutWithoutDv(normalized));
+  if (!n) return {};
+  if (n < CHILEAN_RUT_BELOW) {
+    return { groupLeader: "CHILENOS", bankDetails: defaultBankDetails(normalized) };
+  }
+  if (n > FOREIGN_RUT_ABOVE) return { groupLeader: "EXTRANJEROS", cash: true };
+  return {};
+}

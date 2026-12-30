@@ -5,12 +5,7 @@
 // escribe. Es un camino aparte de la sincronización de Pesajes QR: no
 // comparte pesajes ni prefijos, solo la forma de las jornadas.
 import { normalizeRut, validateRut } from "./rutUtils";
-import {
-  defaultBankDetails,
-  rutWithoutDv,
-  REVIEW_RUT_FROM,
-  REVIEW_RUT_TO,
-} from "./banks";
+import { newWorkerDefaults } from "./banks";
 import { nameSearchOf, tokenNameSimilarity } from "./similarity";
 import { comboKey, floorKeyOf, getDayCombos, getDayFloorByContainer, getDayPiso, workdayDocId, workdayMapKey, PISO_COMBO_KEY } from "./cosechaCombos";
 
@@ -190,25 +185,6 @@ export function matchFilePeople(people, workers) {
     if (byName.length) return { ...p, status: "review", reason: "otherRut", candidates, rutTaken };
     return { ...p, status: "new", candidates: [], rutTaken };
   });
-}
-
-// Una ficha nueva de la importación según su RUT: bajo 23 millones es de un
-// chileno (líder CHILENOS, con su Cuenta RUT); sobre 30 millones, de un
-// extranjero (líder EXTRANJEROS, sin llenar la nacionalidad) que cobra en
-// efectivo. Entre medio queda sin líder ni forma de pago, para completarla a
-// mano.
-export const CHILEAN_RUT_BELOW = REVIEW_RUT_FROM;
-export const FOREIGN_RUT_ABOVE = REVIEW_RUT_TO;
-
-export function newWorkerDefaults(rut) {
-  const normalized = normalizeRut(rut);
-  const n = Number(rutWithoutDv(normalized));
-  if (!n) return {};
-  if (n < CHILEAN_RUT_BELOW) {
-    return { groupLeader: "CHILENOS", bankDetails: defaultBankDetails(normalized) };
-  }
-  if (n > FOREIGN_RUT_ABOVE) return { groupLeader: "EXTRANJEROS", cash: true };
-  return {};
 }
 
 // Si con esta persona se puede crear una ficha nueva: su RUT tiene que ser un

@@ -4,7 +4,7 @@
 // `rows`, una fila de celdas por hallazgo.
 import { isActiveOn } from "../employment";
 import { fmtCurrency, fmtShortDate } from "../format";
-import { newWorkerDefaults } from "../harvestImport";
+import { newWorkerDefaults } from "../banks";
 import { leaderIndex as leaderCatalog } from "../groupLeaders";
 import { normalizeLeader } from "../payroll";
 import { formatRutForDisplay } from "../rutUtils";
