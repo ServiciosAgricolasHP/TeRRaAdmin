@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ageOn, dmyOf, localIsoDate, monthCells } from "./dates";
+import { ageOn, dmyOf, formatDayLabel, localIsoDate, monthCells } from "./dates";
 
 describe("localIsoDate", () => {
   it("usa el día local, también de noche", () => {
@@ -62,5 +62,18 @@ describe("ageOn", () => {
     expect(ageOn("2008-12-28", "")).toBeNull();
     expect(ageOn("28-12-2008", "2026-12-28")).toBeNull();
     expect(ageOn("2027-01-01", "2026-12-28")).toBeNull();
+  });
+});
+
+describe("formatDayLabel", () => {
+  it("nombra el día con su día de la semana", () => {
+    expect(formatDayLabel("2026-10-05")).toBe("Lun 05/10");
+    expect(formatDayLabel("2026-10-11")).toBe("Dom 11/10");
+  });
+
+  it("lo que no es una fecha vuelve tal cual", () => {
+    expect(formatDayLabel("")).toBe("");
+    expect(formatDayLabel(null)).toBe("");
+    expect(formatDayLabel("sin fecha")).toBe("sin fecha");
   });
 });

@@ -39,3 +39,15 @@ export function monthCells(month) {
   while (cells.length % 7) cells.push(null);
   return cells;
 }
+
+const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+// "2026-10-05" → "Lun 05/10", como se nombran los días en las listas y las
+// tarjetas. Con T00:00:00 el día de la semana se calcula en hora local y no se
+// corre un día por UTC.
+export function formatDayLabel(iso) {
+  const dt = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return String(iso ?? "");
+  const [, month, day] = String(iso).split("-");
+  return `${WEEKDAYS_SHORT[dt.getDay()]} ${day}/${month}`;
+}

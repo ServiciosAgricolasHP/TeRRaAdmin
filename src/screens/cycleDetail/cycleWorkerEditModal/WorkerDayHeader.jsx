@@ -1,7 +1,7 @@
 import { useCycleDetail } from "../CycleDetailContext";
 import { useWorkerEdit } from "./WorkerEditContext";
 import { fmtCurrency } from "../../../utils/format";
-import { formatDayLabel } from "./dayCards";
+import { formatDayLabel } from "../../../utils/dates";
 
 export function ConfigureButton({ d }) {
   const { readOnly } = useCycleDetail();

@@ -1,6 +1,7 @@
 import { fmtCurrency } from "../../../utils/format";
 import { WorkerDayHeader } from "./WorkerDayHeader";
-import { formatDayLabel, cardAccentCls, inputCls } from "./dayCards";
+import { cardAccentCls, inputCls } from "./dayCards";
+import { formatDayLabel } from "../../../utils/dates";
 import { useCycleDetail } from "../CycleDetailContext";
 import { useWorkerEdit } from "./WorkerEditContext";
 

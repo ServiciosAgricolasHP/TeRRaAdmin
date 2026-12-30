@@ -1,5 +1,6 @@
 import { ConfigureButton } from "./WorkerDayHeader";
-import { cardAccentCls, formatDayLabel } from "./dayCards";
+import { cardAccentCls } from "./dayCards";
+import { formatDayLabel } from "../../../utils/dates";
 import { useCycleDetail } from "../CycleDetailContext";
 import { useWorkerEdit } from "./WorkerEditContext";
 
