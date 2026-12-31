@@ -323,6 +323,17 @@ const FLOWS = [
       // Con "Todo lo pendiente" propone pagarle su deuda entera a cada
       // transportista, con su forma de pago.
       await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor(LOAD);
+      // Uno por uno no trae a nadie: el selector suma al que se elija, con toda
+      // su deuda y marcado "a mano".
+      await draft.getByRole("button", { name: "Uno por uno" }).click();
+      await seen(draft.getByText(/Agrega al primero/)).waitFor();
+      await seen(draft.getByRole("button", { name: /➕ Agregar transportista/ })).click();
+      await seen(draft.getByRole("button", { name: /Ríos/ }).first()).click();
+      await seen(draft.getByText("a mano")).waitFor();
+      await draft.getByRole("button", { name: "Listo" }).click();
+      // De vuelta en todo lo pendiente vuelven las demás filas.
+      await draft.getByRole("button", { name: "Todo lo pendiente" }).click();
+      await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor();
       // La fila se despliega para ver de qué resúmenes sale esa deuda, y ahí
       // mismo se elige cuáles paga: destildar el único de Ríos la deja en $0 y
       // el ↩ la devuelve entera.
@@ -337,6 +348,12 @@ const FLOWS = [
       await draft.getByRole("button", { name: "🏦 Transferencia" }).first().click();
       await seen(draft.getByText(/No tiene cuenta para transferirle/)).waitFor();
       await draft.getByRole("button", { name: "Guardar nómina" }).and(page.locator("[disabled]")).waitFor();
+      // La cuenta que le falta se completa desde su fila, sin salir.
+      await seen(draft.getByRole("button", { name: /Sin cuenta para transferirle/ })).click();
+      const bank = modal(page, /^Cuenta de/);
+      await seen(bank.getByText("RUT del titular")).waitFor(LOAD);
+      await bank.getByRole("button", { name: "Cancelar" }).click();
+      await bank.waitFor({ state: "detached" });
       // Cerrar con la forma de pago cambiada avisa que hay cambios sin guardar.
       await page.keyboard.press("Escape");
       await seen(page.getByRole("button", { name: "Seguir editando" })).click();

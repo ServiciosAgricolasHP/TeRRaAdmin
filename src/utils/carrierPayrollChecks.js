@@ -32,7 +32,7 @@ function missingAccount(ctx) {
     .map((r) => ({
       carrierId: r.carrierId,
       alias: r.alias,
-      detail: "No tiene cuenta para transferirle: págale con cheque o completa los datos en su ficha.",
+      detail: "No tiene cuenta para transferirle: págale con cheque o complétala desde su fila.",
     }));
 }
 

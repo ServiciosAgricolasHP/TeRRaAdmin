@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "../../components/Modal";
+import { AddCarrierPicker } from "./carrierPayrolls/AddCarrierPicker";
+import { CarrierBankModal } from "./carrierPayrolls/CarrierBankModal";
 import { CarrierPayrollChecks } from "./carrierPayrolls/CarrierPayrollChecks";
 import { CarrierPayrollRows } from "./carrierPayrolls/CarrierPayrollRows";
 import { useCarrierPayrollDraft } from "./carrierPayrolls/useCarrierPayrollDraft";
@@ -13,15 +15,19 @@ import { fmtCurrency } from "../../utils/format";
 import { hasChanges } from "../../utils/formChanges";
 
 // Generar una nómina de transporte: se elige de dónde salen los transportistas
-// (una quincena, un rango de fechas o todo lo pendiente) y la vista previa
-// propone pagarle a cada uno toda su deuda, con el desglose de los resúmenes
-// que la forman.
+// (una quincena, un rango de fechas, todo lo pendiente o ninguno, que los deja
+// todos a mano) y la vista previa propone pagarle a cada uno toda su deuda, con
+// el desglose de los resúmenes que la forman.
+//
+// A lo que trae el origen se le suma, en cualquier modo, el transportista que
+// se agregue uno por uno con el selector.
 
 const NONE = [];
 const SOURCES = [
   { kind: "fortnights", label: "Por quincena" },
   { kind: "range", label: "Por fechas" },
   { kind: "all", label: "Todo lo pendiente" },
+  { kind: "manual", label: "Uno por uno" },
 ];
 
 export function CarrierPayrollCreateModal({
@@ -39,6 +45,8 @@ export function CarrierPayrollCreateModal({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // El transportista al que se le está completando la cuenta, sin salir.
+  const [bankFor, setBankFor] = useState("");
 
   // Las quincenas que todavía tienen algo pendiente, de la más nueva a la más
   // vieja: son las que se pueden pagar.
@@ -84,6 +92,14 @@ export function CarrierPayrollCreateModal({
       else ids.add(group.key);
       return { ...prev, excludedFortnightIds: [...ids] };
     });
+
+  // La cuenta se guarda en la ficha; la lista de transportistas se pone al día
+  // sola y la fila vuelve a armarse con ella. Pasa a transferencia, que es para
+  // lo que se cargó.
+  const bankSaved = () => {
+    draft.setMethod(bankFor, "bank");
+    setBankFor("");
+  };
 
   const save = async () => {
     setBusy(true);
@@ -258,12 +274,20 @@ export function CarrierPayrollCreateModal({
 
         <CarrierPayrollRows
           rows={rows}
+          emptyText={
+            source.kind === "manual"
+              ? "Todavía no hay nadie. Agrega al primero con ➕ Agregar transportista."
+              : "Nadie con deuda en lo elegido. Prueba con otro origen o agrégalo a mano."
+          }
           onAmount={draft.setAmount}
+          onFixBank={setBankFor}
           onMethod={draft.setMethod}
           onTogglePayment={draft.togglePayment}
           onPickAll={draft.pickAllPayments}
           onRemove={draft.removeRow}
         />
+
+        <AddCarrierPicker candidates={draft.addable} onAdd={draft.addRow} />
 
         {draft.removedCount > 0 && (
           <button
@@ -291,6 +315,14 @@ export function CarrierPayrollCreateModal({
           </div>
         )}
       </div>
+
+      {bankFor && (
+        <CarrierBankModal
+          carrier={carriers.find((c) => c.id === bankFor)}
+          onClose={() => setBankFor("")}
+          onSaved={bankSaved}
+        />
+      )}
     </Modal>
   );
 }
