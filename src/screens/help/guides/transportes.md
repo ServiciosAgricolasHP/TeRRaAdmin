@@ -30,17 +30,31 @@ También se puede crear al anotar una vuelta, con **+ Nuevo transportista** en l
 ## Anotar las vueltas del ciclo
 <!-- preguntas: cómo anoto una vuelta; registrar el viaje del bus; anotar transporte en el ciclo; agregar una vuelta -->
 
-1. En la grilla del ciclo, toca **🚐 Transportes**.
-2. Elige el día a la izquierda: a la derecha se ven sus vueltas.
+1. En la grilla del ciclo, toca **🚐 Transportes**. Arriba se ven las vueltas del ciclo, su **Total** y lo que queda **Por pagar**.
+2. Elige el día a la izquierda —en el teléfono, en la fila de arriba—: cada uno dice cuántas vueltas lleva y cuánto suman, y a la derecha se ven las del día elegido.
 3. Toca **+ Agregar vuelta**.
 
 ![Las vueltas de un día del ciclo](help/transportes/03-vueltas-del-ciclo.webp)
 
-4. Busca al transportista por su alias, su nombre o su vehículo: arriba salen los **RECIENTES** de este ciclo. Elige el **Vehículo**.
-5. Completa el **Tipo** (vuelta o acercamiento), la **Labor** si el ciclo tiene varias y la vuelta es de una sola, el **Lugar (origen)** y el **Destino**, el **N° personas** y la **Cantidad de vueltas**. La **Tarifa por vuelta** viene del transportista; el **Monto** es vueltas × tarifa.
-6. Toca **Guardar**.
+4. En **Transportista y vehículo**, búscalo por su alias, su nombre o su vehículo: arriba salen los **RECIENTES** de este ciclo. Elige el **Vehículo**.
+5. En **Cuándo y dónde** van la **Fecha**, el **Tipo** (vuelta o acercamiento), el **N° personas**, el **Lugar (origen)** y el **Destino**, y la **Labor** si el ciclo tiene varias y la vuelta es de una sola.
+6. En **Cuánto se le paga**, la **Cantidad de vueltas** y la **Tarifa por vuelta**. Abajo queda el **Monto**, que es vueltas × tarifa.
+7. Toca **Agregar vuelta**.
 
 ![Una vuelta nueva](help/transportes/04-agregar-vuelta.webp)
+
+El recorrido y la tarifa llegan propuestos, para no escribirlos cada vez (ver más abajo).
+
+## El recorrido y la tarifa que se proponen
+<!-- preguntas: por qué viene lleno el origen y el destino; de dónde sale la tarifa de la vuelta; cambiar el recorrido propuesto; quitar lo que se propone; se llenó solo el destino; la vuelta llega con datos puestos -->
+
+Una vuelta nueva llega con el **Lugar (origen)**, el **Destino** y la **Tarifa por vuelta** ya puestos, porque en una faena casi siempre son los mismos. Es una propuesta: escribe encima lo que corresponda.
+
+- El recorrido es el de la vuelta más reciente del ciclo. La tarifa es lo último que se le pagó a ese transportista y, si nunca se le pagó, su **Tarifa por defecto**.
+- Debajo de cada campo dice de dónde salió —*Sugerido de la vuelta del 07-oct*, *Lo que se le pagó el 07-oct*— y **Limpiar** lo deja en blanco. El aviso se va apenas escribes en el campo.
+- Si en el ciclo se usó más de un recorrido, los otros quedan como botones bajo el **Destino**: toca uno para cambiarlo de una.
+- A un transportista **🏠 Propio** no se le propone tarifa: sus vueltas van en $0.
+- Al corregir una vuelta ya anotada no se propone nada: quedan los datos que tiene.
 
 ## Ver y corregir las vueltas
 <!-- preguntas: ver todas las vueltas; corregir una vuelta; eliminar una vuelta; vueltas de un transportista; buscar una vuelta -->

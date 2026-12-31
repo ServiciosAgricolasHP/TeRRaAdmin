@@ -200,7 +200,7 @@ export async function run({ page, base, login, shot }) {
   await page.waitForTimeout(500);
   await shot(page, "12-agregar-vuelta", addTrips, { pad: 0, marks: [addButton] });
   await addButton.click();
-  await page.getByText("Vueltas agregadas al resumen").first().waitFor({ timeout: 60000 });
+  await page.getByText(/Vueltas? agregadas? al resumen/).first().waitFor({ timeout: 60000 });
   await summary.getByRole("button", { name: "Cerrar", exact: true }).click();
   await summary.waitFor({ state: "detached" });
   await page.keyboard.press("Escape");

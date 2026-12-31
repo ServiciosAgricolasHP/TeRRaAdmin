@@ -117,6 +117,8 @@ describe("preguntas típicas", () => {
     ["importar ciclos anteriores", "resumen-del-ciclo#juntar-labores-o-traer-las-de-otro-ciclo"],
     ["cómo agrego un transportista", "transportes#agregar-un-transportista"],
     ["cómo anoto una vuelta", "transportes#anotar-las-vueltas-del-ciclo"],
+    ["cambiar el recorrido propuesto", "transportes#el-recorrido-y-la-tarifa-que-se-proponen"],
+    ["por qué viene lleno el destino", "transportes#el-recorrido-y-la-tarifa-que-se-proponen"],
     ["vueltas sin precio", "transportes#poner-el-precio-a-las-vueltas-que-no-lo-tienen"],
     ["mandarle el detalle al transportista", "transportes#el-resumen-de-un-transportista"],
     ["abrir la quincena desde el transportista", "transportes#el-resumen-de-un-transportista"],
