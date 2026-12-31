@@ -7,12 +7,8 @@ import Select from "../../components/Select";
 import { validateVehicleAlias, CARRIER_TYPES } from "../../services/carriersService";
 import { useToast } from "../../contexts/ToastContext";
 import { errorText } from "../../utils/errorText";
-import { ACCOUNT_TYPE_RUT, ACCOUNT_TYPES, BANKS, CASH_BANK_CODE, cleanAccountNumber, rutWithoutDv } from "../../utils/banks";
-import { carrierBankError, carrierBankForm, withCuentaRut } from "../../utils/carrierBank";
-import { normalizeRut, validateRut } from "../../utils/rutUtils";
-
-const BANK_OPTIONS = BANKS.filter((b) => b.code !== CASH_BANK_CODE).map((b) => ({ value: b.code, label: b.name }));
-const ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPES.map((t) => ({ value: String(t.value), label: t.label }));
+import { carrierBankError, carrierBankForm } from "../../utils/carrierBank";
+import { CarrierBankFields } from "./CarrierBankFields";
 
 export function CarrierEditModal({ open, onClose, carrier, onSave }) {
   const toast = useToast();
@@ -36,10 +32,6 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
     setBank(carrierBankForm(carrier?.bank));
     setError("");
   }
-
-  const setBankField = (field, value) => setBank((b) => ({ ...b, [field]: value }));
-  const cuentaRutNumber =
-    bank.accountType === String(ACCOUNT_TYPE_RUT) && validateRut(bank.holderRut) ? rutWithoutDv(normalizeRut(bank.holderRut)) : "";
 
   const addVehicle = () => {
     const a = prompt("Alias del vehículo (ej: furgon, bus):");
@@ -121,54 +113,13 @@ export function CarrierEditModal({ open, onClose, carrier, onSave }) {
       </div>
 
       <div className="mt-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">
-            Datos bancarios <span className="text-xs font-normal text-[var(--color-muted)]">(opcional)</span>
-          </h3>
-          <button
-            type="button"
-            onClick={() => setBank((b) => withCuentaRut(b))}
-            disabled={!validateRut(bank.holderRut)}
-            className="min-h-[32px] rounded border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-accent-soft)] disabled:opacity-50"
-            title="Cuenta RUT del Banco Estado, con el RUT del titular"
-          >
-            Cuenta RUT
-          </button>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextField
-            label="RUT del titular"
-            value={bank.holderRut}
-            onChange={(v) => setBankField("holderRut", v)}
-            placeholder="12.345.678-9"
-          />
-          <TextField
-            label="Titular"
-            value={bank.holderName}
-            onChange={(v) => setBankField("holderName", v)}
-            placeholder={name || "Nombre del titular"}
-          />
-          <Select label="Banco" value={bank.bankCode} onChange={(v) => setBankField("bankCode", v)} options={BANK_OPTIONS} />
-          <Select
-            label="Tipo de cuenta"
-            value={bank.accountType}
-            onChange={(v) => setBankField("accountType", v)}
-            options={ACCOUNT_TYPE_OPTIONS}
-          />
-          <TextField
-            label="N° de cuenta"
-            inputMode="numeric"
-            value={bank.accountNumber}
-            onChange={(v) => setBankField("accountNumber", cleanAccountNumber(v))}
-            placeholder={cuentaRutNumber || "Número de cuenta"}
-          />
-          <TextField
-            label="Correo"
-            value={bank.email}
-            onChange={(v) => setBankField("email", v)}
-            placeholder="Para el aviso de la transferencia"
-          />
-        </div>
+        <CarrierBankFields
+          bank={bank}
+          onChange={setBank}
+          nameHint={name}
+          title="Datos bancarios"
+          optional
+        />
       </div>
 
       <div className="mt-4">

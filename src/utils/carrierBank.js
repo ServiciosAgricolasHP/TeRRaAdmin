@@ -16,6 +16,11 @@ export function carrierBankForm(bank) {
 
 const isEmpty = (form) => FIELDS.every((f) => !String(form?.[f] ?? "").trim());
 
+// Si se le puede transferir: para eso hacen falta el RUT del titular, el banco
+// y el número de cuenta. Es lo que mira la nómina de transporte para saber si
+// una fila puede ir al archivo del banco.
+export const hasBankAccount = (bank) => !!(bank?.accountNumber && bank?.bankCode && bank?.holderRut);
+
 const isCuentaRut = (form) => String(form?.accountType) === String(ACCOUNT_TYPE_RUT);
 
 // La Cuenta RUT del Banco Estado: el número es el RUT sin el dígito.
