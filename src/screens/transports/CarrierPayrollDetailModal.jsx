@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { AttachmentsModal } from "../../components/AttachmentsModal";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import Modal, { ModalCloseButton } from "../../components/Modal";
+import { ProgressBar } from "../../components/ProgressBar";
 import { useToast } from "../../contexts/ToastContext";
 import { useCaptureActions } from "../../hooks/useCaptureActions";
 import {
@@ -35,6 +36,16 @@ const TOOL_BTN =
 
 const periodText = (p) =>
   p.periodFrom || p.periodTo ? `${dmyOf(p.periodFrom) || "?"} → ${dmyOf(p.periodTo) || "?"}` : "—";
+
+const CHIP_TONE = {
+  neutral: "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]",
+  success: "border-transparent bg-[var(--color-success-soft)] text-[var(--color-success)]",
+  warning: "border-transparent bg-[var(--color-warning-soft)] text-[var(--color-warning)]",
+};
+
+function Chip({ tone = "neutral", children }) {
+  return <span className={`rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap ${CHIP_TONE[tone]}`}>{children}</span>;
+}
 
 export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, onChanged }) {
   const toast = useToast();
@@ -132,9 +143,17 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm text-[var(--color-muted)]">
-            {state.pendingCount === 0
-              ? `Pagada entera · ${fmtCurrency(payroll.total)}`
-              : `Falta pagar ${fmtCurrency(state.pendingTotal)} de ${fmtCurrency(payroll.total)}`}
+            {state.pendingCount === 0 ? (
+              <span className="text-[var(--color-success)]">✓ Pagada entera</span>
+            ) : (
+              <>
+                Falta pagar{" "}
+                <span className="font-semibold tabular-nums text-[var(--color-text)]">
+                  {fmtCurrency(state.pendingTotal)}
+                </span>{" "}
+                en {state.pendingCount} fila{state.pendingCount === 1 ? "" : "s"}
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <ModalCloseButton className="min-h-8 rounded-md border border-[var(--color-border)] px-3 text-sm">
@@ -165,14 +184,32 @@ export function CarrierPayrollDetailModal({ payroll, payments = NONE, onClose, o
       }
     >
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-muted)]">
-          <span>Período: {periodText(payroll)}</span>
-          <span>
-            {rows.length} transportista{rows.length === 1 ? "" : "s"}
-          </span>
-          {payroll.bankTotal > 0 && <span>🏦 {fmtCurrency(payroll.bankTotal)}</span>}
-          {payroll.chequeTotal > 0 && <span>🧾 {fmtCurrency(payroll.chequeTotal)}</span>}
-          {payroll.bankPaidAt && <span className="text-[var(--color-success)]">Transferencias pagadas</span>}
+        <div className="space-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3">
+          <ProgressBar
+            label={`Pagado ${fmtCurrency(state.paidTotal)} de ${fmtCurrency(payroll.total)}`}
+            done={state.paidCount}
+            total={rows.length}
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Chip>{periodText(payroll)}</Chip>
+            <Chip>
+              {rows.length} transportista{rows.length === 1 ? "" : "s"}
+            </Chip>
+            {payroll.bankTotal > 0 && (
+              <Chip tone={state.bankPaid ? "success" : "neutral"}>
+                🏦 {fmtCurrency(payroll.bankTotal)}
+                {state.bankPaid ? " · pagadas" : ` · ${state.bankPending.length} por pagar`}
+              </Chip>
+            )}
+            {payroll.chequeTotal > 0 && (
+              <Chip tone={state.chequePending.length === 0 ? "success" : "warning"}>
+                🧾 {fmtCurrency(payroll.chequeTotal)}
+                {state.chequePending.length === 0
+                  ? " · entregados"
+                  : ` · ${state.chequePending.length} por entregar`}
+              </Chip>
+            )}
+          </div>
         </div>
 
         {payroll.notes && (
