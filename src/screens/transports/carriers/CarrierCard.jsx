@@ -1,14 +1,30 @@
-import { fmtCurrency } from "../../../utils/format";
+import RowMenu from "../../../components/RowMenu";
 import { carrierBankLine, carrierBankText } from "../../../utils/carrierBank";
+import { fmtCurrency } from "../../../utils/format";
 
-// La tarjeta de un transportista en la pestaña Transportistas: quién es, cuánto
-// se le debe, en cuántos resúmenes y vueltas, su cuenta y sus vehículos. La
-// tarjeta entera abre su resumen, y al pie van sus acciones.
+// La tarjeta de un transportista en la pestaña Transportistas. Lo primero que
+// muestra es cuánto se le debe, porque es lo que se mira para pagarle, y debajo
+// de dónde sale esa deuda: sus resúmenes pendientes y sus vueltas sueltas. Al
+// que no le deben nada se lo dice, en vez de tres cifras en cero.
+//
+// La tarjeta entera abre su resumen. Al pie van las dos acciones del día a día
+// —sus vueltas y copiar su cuenta— y en el menú ⋯, editarlo y desactivarlo.
 //
 // La banda de arriba dice de qué tipo es: propio o contratado. Un inactivo va
-// apagado y ofrece restaurarlo.
+// apagado, lo dice junto al alias y ofrece restaurarlo.
 
 const NO_METRICS = { pendingPaymentCount: 0, pendingPaymentTotal: 0, pendingTripCount: 0, pendingTripTotal: 0 };
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// De dónde sale la deuda: los resúmenes pendientes y las vueltas que todavía no
+// están en ninguno.
+function debtLine(m) {
+  const parts = [];
+  if (m.pendingPaymentCount > 0) parts.push(plural(m.pendingPaymentCount, "resumen", "resúmenes"));
+  if (m.pendingTripCount > 0) parts.push(plural(m.pendingTripCount, "vuelta suelta", "vueltas sueltas"));
+  return parts.join(" · ");
+}
 
 export function CarrierCard({
   carrier,
@@ -28,8 +44,22 @@ export function CarrierCard({
   const isInactive = c.active === false;
   // Banda superior según tipo: propio = color de acento, contratado = ámbar.
   // Los inactivos van en gris.
-  const bandColor = isOwn ? "var(--color-accent)" : "var(--color-warning)";
-  const bandSoft = isOwn ? "var(--color-accent-soft)" : "var(--color-warning-soft)";
+  const bandColor = isInactive ? "var(--color-border)" : isOwn ? "var(--color-accent)" : "var(--color-warning)";
+
+  const menuItems = [
+    { icon: "✏️", label: "Editar", hint: "Su nombre, su tipo, su tarifa y sus vehículos", onClick: () => onEdit(c) },
+    isInactive
+      ? { icon: "↺", label: "Restaurar", hint: "Vuelve a aparecer en las listas", onClick: () => onRestore(c.id) }
+      : {
+          icon: "🚫",
+          label: "Desactivar",
+          hint: "Deja de aparecer en las listas; sus vueltas y resúmenes quedan",
+          onClick: () => onDeactivate(c.id),
+          danger: true,
+        },
+  ];
+
+  const footerButton = "min-h-8 rounded px-2 py-1 text-xs text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]";
 
   return (
     <div
@@ -42,135 +72,103 @@ export function CarrierCard({
           onOpenSummary(c);
         }
       }}
-      className={`group relative cursor-pointer overflow-hidden rounded-lg border bg-[var(--color-surface)] shadow-sm transition-all hover:shadow-md ${
-        isInactive ? "border-[var(--color-border)] opacity-60" : "border-[var(--color-border)] hover:border-[var(--color-accent)]"
+      className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-[var(--color-surface)] shadow-sm transition-all hover:shadow-md ${
+        isInactive
+          ? "border-[var(--color-border)] opacity-60"
+          : "border-[var(--color-border)] hover:border-[var(--color-accent)]"
       }`}
+      aria-label={`Ver el resumen de ${c.alias}`}
       title="Ver el resumen del transportista"
-      style={{ borderTop: `3px solid ${isInactive ? "var(--color-border)" : bandColor}` }}
+      style={{ borderTop: `3px solid ${bandColor}` }}
     >
-      <div className="p-3">
-        <div className="flex items-start justify-between gap-2">
+      <div className="flex-1 p-3">
+        <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm">{isOwn ? "🏠" : "🚚"}</span>
+              <span className="text-sm" title={isOwn ? "Transportista propio" : "Transportista contratado"}>
+                {isOwn ? "🏠" : "🚚"}
+              </span>
               <div className="truncate font-semibold">{c.alias}</div>
+              {isInactive && (
+                <span className="shrink-0 rounded-full bg-[var(--color-surface-2)] px-1.5 py-0.5 text-[10px] text-[var(--color-muted)]">
+                  inactivo
+                </span>
+              )}
             </div>
-            <div className="truncate text-xs text-[var(--color-muted)]">{c.name}</div>
+            <div className="truncate text-xs text-[var(--color-muted)]" title={c.name}>
+              {c.name}
+            </div>
           </div>
-          <span
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-            style={{ background: bandSoft, color: bandColor }}
+          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+            <RowMenu items={menuItems} triggerLabel={`Más acciones de ${c.alias}`} />
+          </div>
+        </div>
+
+        {/* Lo que se le debe: la cifra y de dónde sale */}
+        <div className="mt-2">
+          {hasDebt ? (
+            <>
+              <div className="text-xl font-bold tabular-nums text-[var(--color-warning)]">{fmtCurrency(owed)}</div>
+              <div className="text-[11px] text-[var(--color-muted)]">{debtLine(m)}</div>
+            </>
+          ) : (
+            <div className="text-sm font-medium text-[var(--color-success)]">✓ Al día</div>
+          )}
+        </div>
+
+        {c.bank && (
+          <div className="mt-2 truncate text-[11px] text-[var(--color-muted)]" title={carrierBankText(c.bank, c.name)}>
+            🏦 {carrierBankLine(c.bank)}
+          </div>
+        )}
+        {!c.bank && !isOwn && !isInactive && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(c);
+            }}
+            className="mt-2 min-h-8 text-left text-[11px] text-[var(--color-accent)] hover:underline"
           >
-            {isOwn ? "propio" : "contratado"}
-          </span>
-        </div>
-
-        {/* Métricas: adeudado destacado, resúmenes y vueltas */}
-        <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-          <div className={`rounded-md p-1.5 ${hasDebt ? "bg-[var(--color-warning-soft)]" : "bg-[var(--color-surface-2)]"}`}>
-            <div className="text-[9px] uppercase tracking-wide text-[var(--color-muted)]">Adeudado</div>
-            <div className={`mt-0.5 text-xs font-bold tabular-nums ${hasDebt ? "text-[var(--color-warning)]" : "text-[var(--color-muted)]"}`}>
-              {hasDebt ? fmtCurrency(owed) : "—"}
-            </div>
-          </div>
-          <div className="rounded-md bg-[var(--color-surface-2)] p-1.5">
-            <div className="text-[9px] uppercase tracking-wide text-[var(--color-muted)]">Resúmenes</div>
-            <div className="mt-0.5 text-xs font-bold tabular-nums">
-              {m.pendingPaymentCount > 0 ? m.pendingPaymentCount : "—"}
-            </div>
-          </div>
-          <div className="rounded-md bg-[var(--color-surface-2)] p-1.5">
-            <div className="text-[9px] uppercase tracking-wide text-[var(--color-muted)]">Vueltas</div>
-            <div className="mt-0.5 text-xs font-bold tabular-nums">
-              {m.pendingTripCount > 0 ? m.pendingTripCount : "—"}
-            </div>
-          </div>
-        </div>
-
+            🏦 Agregar datos bancarios
+          </button>
+        )}
         {!isOwn && c.defaultRate > 0 && (
-          <div className="mt-2 text-[10px] text-[var(--color-muted)]">
+          <div className="mt-2 text-[11px] text-[var(--color-muted)]">
             Tarifa por defecto · <span className="tabular-nums">{fmtCurrency(c.defaultRate)}</span>
           </div>
         )}
 
-        {c.bank ? (
-          <div className="mt-1 truncate text-[10px] text-[var(--color-muted)]" title={carrierBankText(c.bank, c.name)}>
-            🏦 {carrierBankLine(c.bank)}
-          </div>
-        ) : (
-          !isOwn && !isInactive && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(c);
-              }}
-              className="mt-1 min-h-[32px] text-[11px] text-[var(--color-accent)] hover:underline"
-            >
-              🏦 Agregar datos bancarios
-            </button>
-          )
-        )}
-
         <div className="mt-2 flex flex-wrap gap-1 text-[10px]">
           {(c.vehicles || []).map((v) => (
-            <span key={v.alias} className="inline-flex items-center gap-0.5 rounded bg-[var(--color-surface-2)] px-1.5 py-0.5">
+            <span
+              key={v.alias}
+              className="inline-flex items-center gap-0.5 rounded bg-[var(--color-surface-2)] px-1.5 py-0.5"
+            >
               🚐 {v.alias}
               {v.plate && <span className="text-[var(--color-muted)]">({v.plate})</span>}
             </span>
           ))}
-          {(c.vehicles || []).length === 0 && (
-            <span className="text-[var(--color-muted)] italic">sin vehículos</span>
-          )}
+          {(c.vehicles || []).length === 0 && <span className="text-[var(--color-muted)] italic">sin vehículos</span>}
         </div>
       </div>
 
       <div
-        className="flex items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5"
+        className="flex items-center gap-1 border-t border-[var(--color-border)] bg-[var(--color-surface-2)] px-2 py-1"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="text-[10px] text-[var(--color-muted)] opacity-0 transition-opacity group-hover:opacity-100">
-          Click para ver el resumen →
-        </span>
-        <div className="flex gap-1">
+        <button onClick={() => onViewTrips(c)} className={footerButton} title="Ver sus vueltas en la pestaña Vueltas">
+          🚚 Vueltas
+        </button>
+        {c.bank && (
           <button
-            onClick={() => onViewTrips(c)}
-            className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
-            title="Ver sus vueltas en la pestaña Vueltas"
+            onClick={() => onCopyBank(c)}
+            className={footerButton}
+            title="Copiar los datos bancarios para la transferencia"
           >
-            🚚 Vueltas
+            📋 Datos
           </button>
-          {c.bank && (
-            <button
-              onClick={() => onCopyBank(c)}
-              className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
-              title="Copiar los datos bancarios para la transferencia"
-            >
-              📋 Datos
-            </button>
-          )}
-          <button
-            onClick={() => onEdit(c)}
-            className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]"
-          >
-            Editar
-          </button>
-          {!isInactive ? (
-            <button
-              onClick={() => onDeactivate(c.id)}
-              className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
-            >
-              Desactivar
-            </button>
-          ) : (
-            <button
-              onClick={() => onRestore(c.id)}
-              className="rounded px-1.5 py-0.5 text-[11px] text-[var(--color-success)] hover:bg-[var(--color-accent-soft)]"
-            >
-              Restaurar
-            </button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

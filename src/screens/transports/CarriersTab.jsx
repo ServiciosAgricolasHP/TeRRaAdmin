@@ -18,6 +18,12 @@ import { filterCarriers } from "../../utils/carrierSearch";
 // PESTAÑA TRANSPORTISTAS
 // ============================================================
 
+const TYPES = [
+  { value: "all", label: "Todos" },
+  { value: "own", label: "🏠 Propios" },
+  { value: "contracted", label: "🚚 Contratados" },
+];
+
 export function CarriersTab({ onViewTrips }) {
   const toast = useToast();
   const { carriers, addCarrier, updateCarrier, softDeleteCarrier, restoreCarrier } = useCarriers();
@@ -87,22 +93,38 @@ export function CarriersTab({ onViewTrips }) {
   }, [pendingPayments, pendingTrips]);
 
   const totalsAll = useMemo(() => {
-    let owed = 0, resumenes = 0, vueltas = 0;
+    let owed = 0, resumenes = 0, vueltas = 0, debtors = 0;
     for (const [, m] of metricsByCarrier) {
-      owed += m.pendingPaymentTotal + m.pendingTripTotal;
+      const sum = m.pendingPaymentTotal + m.pendingTripTotal;
+      owed += sum;
       resumenes += m.pendingPaymentCount;
       vueltas += m.pendingTripCount;
+      if (sum > 0) debtors += 1;
     }
-    return { owed, resumenes, vueltas };
+    return { owed, resumenes, vueltas, debtors };
   }, [metricsByCarrier]);
 
-  // Los que pasan los filtros, antes de buscar: es contra ellos que el buscador
-  // dice cuántos encontró.
-  const filtered = useMemo(() => {
-    const list = showInactive ? carriers : carriers.filter((c) => c.active !== false);
-    if (typeFilter === "all") return list;
-    return list.filter((c) => (c.type || "contracted") === typeFilter);
-  }, [carriers, showInactive, typeFilter]);
+  // Los que la grilla puede mostrar, y cuántos hay de cada tipo: los chips
+  // cuentan sobre esta base, así que sumados dan los que se ven.
+  const base = useMemo(
+    () => (showInactive ? carriers : carriers.filter((c) => c.active !== false)),
+    [carriers, showInactive],
+  );
+  const counts = useMemo(
+    () => ({
+      all: base.length,
+      own: base.filter((c) => c.type === "own").length,
+      contracted: base.filter((c) => (c.type || "contracted") === "contracted").length,
+    }),
+    [base],
+  );
+
+  // Los que pasan el filtro por tipo, antes de buscar: es contra ellos que el
+  // buscador dice cuántos encontró.
+  const filtered = useMemo(
+    () => (typeFilter === "all" ? base : base.filter((c) => (c.type || "contracted") === typeFilter)),
+    [base, typeFilter],
+  );
 
   const visible = useMemo(() => {
     const list = filterCarriers(filtered, query);
@@ -147,20 +169,36 @@ export function CarriersTab({ onViewTrips }) {
 
   return (
     <div>
-      {/* Totales generales: adeudado, resúmenes pendientes y vueltas sueltas */}
+      {/* Lo que se debe en total, y de dónde sale */}
       {!metricsLoading && totalsAll.owed > 0 && (
-        <div className="mb-3 grid grid-cols-3 gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] p-2.5 text-xs">
-          <div>
-            <div className="text-[var(--color-muted)]">Adeudado total</div>
-            <div className="mt-0.5 font-semibold text-base tabular-nums text-[var(--color-accent)]">{fmtCurrency(totalsAll.owed)}</div>
+        <div className="mb-3 grid grid-cols-3 gap-2">
+          <div
+            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5"
+            title="La suma de los resúmenes pendientes y de las vueltas sueltas de todos"
+          >
+            <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">Adeudado total</div>
+            <div className="text-sm font-semibold tabular-nums text-[var(--color-warning)]">
+              {fmtCurrency(totalsAll.owed)}
+            </div>
+            <div className="text-[10px] tabular-nums text-[var(--color-muted)]">
+              a {totalsAll.debtors} transportista{totalsAll.debtors === 1 ? "" : "s"}
+            </div>
           </div>
-          <div>
-            <div className="text-[var(--color-muted)]">Resúmenes pendientes</div>
-            <div className="mt-0.5 font-semibold text-base tabular-nums">{totalsAll.resumenes}</div>
+          <div
+            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5"
+            title="Resúmenes de transporte sin pagar, con la antigüedad que tengan"
+          >
+            <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">Resúmenes</div>
+            <div className="text-sm font-semibold tabular-nums">{totalsAll.resumenes}</div>
+            <div className="text-[10px] text-[var(--color-muted)]">pendientes</div>
           </div>
-          <div>
-            <div className="text-[var(--color-muted)]">Vueltas sueltas</div>
-            <div className="mt-0.5 font-semibold text-base tabular-nums">{totalsAll.vueltas}</div>
+          <div
+            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5"
+            title="Vueltas pendientes que todavía no entraron a ningún resumen"
+          >
+            <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">Vueltas</div>
+            <div className="text-sm font-semibold tabular-nums">{totalsAll.vueltas}</div>
+            <div className="text-[10px] text-[var(--color-muted)]">sueltas</div>
           </div>
         </div>
       )}
@@ -177,30 +215,26 @@ export function CarriersTab({ onViewTrips }) {
             className="min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)] sm:w-72"
           />
           <div className="inline-flex overflow-hidden rounded-md border border-[var(--color-border)] text-xs">
-            <button
-              onClick={() => setTypeFilter("all")}
-              className={`px-2.5 py-1 ${typeFilter === "all" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)]"}`}
-            >
-              Todos ({carriers.length})
-            </button>
-            <button
-              onClick={() => setTypeFilter("own")}
-              className={`px-2.5 py-1 border-l border-[var(--color-border)] ${typeFilter === "own" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)]"}`}
-            >
-              🏠 Propios ({carriers.filter((c) => c.type === "own").length})
-            </button>
-            <button
-              onClick={() => setTypeFilter("contracted")}
-              className={`px-2.5 py-1 border-l border-[var(--color-border)] ${typeFilter === "contracted" ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)]"}`}
-            >
-              🚚 Contratados ({carriers.filter((c) => (c.type || "contracted") === "contracted").length})
-            </button>
+            {TYPES.map((tp, i) => (
+              <button
+                key={tp.value}
+                onClick={() => setTypeFilter(tp.value)}
+                className={`min-h-8 px-2.5 py-1 whitespace-nowrap ${i > 0 ? "border-l border-[var(--color-border)]" : ""} ${
+                  typeFilter === tp.value
+                    ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]"
+                    : "bg-[var(--color-surface)] hover:bg-[var(--color-accent-soft)]"
+                }`}
+              >
+                {tp.label} ({counts[tp.value]})
+              </button>
+            ))}
           </div>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
+            className="min-h-8 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-xs outline-none focus:border-[var(--color-accent)]"
             title="Ordenar por"
+            aria-label="Ordenar por"
           >
             <option value="owed_desc">Mayor adeudado</option>
             <option value="alpha">Alfabético</option>
@@ -240,7 +274,7 @@ export function CarriersTab({ onViewTrips }) {
           {query.trim() ? "Nadie calza con lo que buscas" : "Sin transportistas"}
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((c) => (
             <CarrierCard
               key={c.id}

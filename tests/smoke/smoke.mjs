@@ -290,11 +290,9 @@ const FLOWS = [
       await closeTop(page, fortnight);
       await page.waitForTimeout(800);
       await closeTop(page, summary);
-      // La ficha, con sus datos bancarios.
-      await seen(page.getByText("Transportes Ríos Ltda."))
-        .locator("xpath=ancestor::*[@role='button'][1]")
-        .getByRole("button", { name: "Editar", exact: true })
-        .click();
+      // La ficha, con sus datos bancarios, desde el menú de su tarjeta.
+      await seen(page.getByRole("button", { name: "Más acciones de Ríos", exact: true })).click();
+      await seen(page.getByRole("menuitem", { name: /Editar/ })).click();
       const edit = modal(page, "Editar transportista");
       await edit.getByText("Datos bancarios").waitFor();
       await closeTop(page, edit);
