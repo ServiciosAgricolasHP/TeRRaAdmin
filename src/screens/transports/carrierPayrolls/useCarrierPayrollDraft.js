@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { useValuesChanged } from "../../../hooks/useValuesChanged";
 import { addableCarriersOf, draftRowsOf, editedRow, periodOfRows, rowsTotals } from "../../../utils/carrierPayrollDraft";
 
-// El borrador de una nómina de transporte: el origen que propone las filas
-// (una quincena, un rango de fechas, todo lo pendiente o ninguno, que las deja
-// todas a mano), a quién se agrega uno por uno y lo que se edita sobre las
+// El borrador de una nómina de transporte: a quién se agrega uno por uno, que
+// es como arranca, el origen que puede proponer varias filas de una (una
+// quincena, un rango de fechas o todo lo pendiente) y lo que se edita sobre las
 // filas: qué resúmenes paga cada una, el monto, la forma de pago, los datos del
 // cheque y a quién se saca de la nómina.
 
@@ -12,10 +12,10 @@ const NO_IDS = new Set();
 const NO_EDITS = {};
 const NO_EDIT = {};
 const NO_LIST = [];
-const ALL = { kind: "all", fortnightIds: [], from: "", to: "", excludedFortnightIds: [], excludeLoose: false };
+const MANUAL = { kind: "manual", fortnightIds: [], from: "", to: "", excludedFortnightIds: [], excludeLoose: false };
 
 export function useCarrierPayrollDraft({ payments, carriers, fortnights }) {
-  const [source, setSource] = useState(ALL);
+  const [source, setSource] = useState(MANUAL);
   const [added, setAdded] = useState(NO_IDS);
   const [excluded, setExcluded] = useState(NO_IDS);
   const [edits, setEdits] = useState(NO_EDITS);

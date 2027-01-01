@@ -14,20 +14,20 @@ import { errorText } from "../../utils/errorText";
 import { fmtCurrency } from "../../utils/format";
 import { hasChanges } from "../../utils/formChanges";
 
-// Generar una nómina de transporte: se elige de dónde salen los transportistas
-// (una quincena, un rango de fechas, todo lo pendiente o ninguno, que los deja
-// todos a mano) y la vista previa propone pagarle a cada uno toda su deuda, con
-// el desglose de los resúmenes que la forman.
+// Generar una nómina de transporte: se agregan los transportistas uno por uno,
+// que es como abre, o se traen varios de una desde un origen (una quincena, un
+// rango de fechas o todo lo pendiente). La vista previa propone pagarle a cada
+// uno toda su deuda, con el desglose de los resúmenes que la forman.
 //
-// A lo que trae el origen se le suma, en cualquier modo, el transportista que
-// se agregue uno por uno con el selector.
+// El panel para agregar va arriba de las filas y en cualquier modo: a lo que
+// trae un origen se le suma el que se elija ahí.
 
 const NONE = [];
 const SOURCES = [
+  { kind: "manual", label: "Uno por uno" },
   { kind: "fortnights", label: "Por quincena" },
   { kind: "range", label: "Por fechas" },
   { kind: "all", label: "Todo lo pendiente" },
-  { kind: "manual", label: "Uno por uno" },
 ];
 
 export function CarrierPayrollCreateModal({
@@ -128,19 +128,7 @@ export function CarrierPayrollCreateModal({
       busy={busy}
       section="Nueva nómina de transporte"
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm">
-            <span className="text-[var(--color-muted)]">
-              {totals.carrierCount} transportista{totals.carrierCount === 1 ? "" : "s"} ·{" "}
-            </span>
-            <span className="font-semibold tabular-nums">{fmtCurrency(totals.total)}</span>
-            {totals.chequeTotal > 0 && (
-              <span className="text-[var(--color-muted)]">
-                {" "}
-                (🏦 {fmtCurrency(totals.bankTotal)} · 🧾 {fmtCurrency(totals.chequeTotal)})
-              </span>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex gap-2">
             <ModalCloseButton className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
               Cancelar
@@ -158,6 +146,56 @@ export function CarrierPayrollCreateModal({
       }
     >
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2">
+          <div className="min-w-[200px] flex-1">
+            <label className="text-sm">
+              <span className="text-xs text-[var(--color-muted)]">Nombre</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nómina de transporte 16-31 de diciembre"
+                className="mt-0.5 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5 outline-none focus:border-[var(--color-accent)]"
+              />
+            </label>
+            <div className="mt-0.5 text-[10px] tabular-nums text-[var(--color-muted)]">
+              {period.periodFrom || period.periodTo
+                ? `Cubre ${dmyOf(period.periodFrom) || "?"} → ${dmyOf(period.periodTo) || "?"}`
+                : "Sin período todavía"}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-stretch gap-2">
+            <div className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-1.5 text-right">
+              <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">Total</div>
+              <div className="text-sm font-semibold tabular-nums">{fmtCurrency(totals.total)}</div>
+              <div className="text-[10px] tabular-nums text-[var(--color-muted)]">
+                {totals.carrierCount} transportista{totals.carrierCount === 1 ? "" : "s"}
+              </div>
+            </div>
+            <div
+              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-right"
+              title="Va en el archivo del banco, por transferencia"
+            >
+              <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">🏦 Transferencia</div>
+              <div className="text-sm font-semibold tabular-nums">{fmtCurrency(totals.bankTotal)}</div>
+              <div className="text-[10px] tabular-nums text-[var(--color-muted)]">
+                {totals.bankCount} fila{totals.bankCount === 1 ? "" : "s"}
+              </div>
+            </div>
+            <div
+              className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-right"
+              title="Cada cheque se entrega por su cuenta, con su banco, su número y su fecha"
+            >
+              <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">🧾 Cheque</div>
+              <div className="text-sm font-semibold tabular-nums text-[var(--color-warning)]">
+                {fmtCurrency(totals.chequeTotal)}
+              </div>
+              <div className="text-[10px] tabular-nums text-[var(--color-muted)]">
+                {totals.chequeCount} fila{totals.chequeCount === 1 ? "" : "s"}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-wrap gap-2">
           {SOURCES.map((s) => (
             <button
@@ -250,25 +288,7 @@ export function CarrierPayrollCreateModal({
           </div>
         )}
 
-        <div className="grid gap-2 md:grid-cols-[2fr_1fr]">
-          <label className="text-sm">
-            <span className="text-[var(--color-muted)]">Nombre</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nómina de transporte 16-31 de diciembre"
-              className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1.5"
-            />
-          </label>
-          <div className="text-sm">
-            <span className="text-[var(--color-muted)]">Período que cubre</span>
-            <div className="mt-1 py-1.5 text-sm tabular-nums">
-              {period.periodFrom || period.periodTo
-                ? `${dmyOf(period.periodFrom) || "?"} → ${dmyOf(period.periodTo) || "?"}`
-                : "—"}
-            </div>
-          </div>
-        </div>
+        <AddCarrierPicker candidates={draft.addable} onAdd={draft.addRow} />
 
         <CarrierPayrollChecks checks={checks} />
 
@@ -276,9 +296,10 @@ export function CarrierPayrollCreateModal({
           rows={rows}
           emptyText={
             source.kind === "manual"
-              ? "Todavía no hay nadie. Agrega al primero con ➕ Agregar transportista."
-              : "Nadie con deuda en lo elegido. Prueba con otro origen o agrégalo a mano."
+              ? "Todavía no hay nadie: elige arriba a quién le pagas."
+              : "Nadie con deuda en lo elegido. Prueba con otro origen o agrégalo arriba."
           }
+          markAdded={source.kind !== "manual"}
           onAmount={draft.setAmount}
           onFixBank={setBankFor}
           onMethod={draft.setMethod}
@@ -286,8 +307,6 @@ export function CarrierPayrollCreateModal({
           onPickAll={draft.pickAllPayments}
           onRemove={draft.removeRow}
         />
-
-        <AddCarrierPicker candidates={draft.addable} onAdd={draft.addRow} />
 
         {draft.removedCount > 0 && (
           <button

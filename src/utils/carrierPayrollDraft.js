@@ -220,14 +220,18 @@ export function periodOfRows(rows = NONE) {
   return { periodFrom: days[0], periodTo: days[days.length - 1] };
 }
 
-// El total de la nómina y lo que va por cada forma de pago, desde las filas que
-// quedaron elegidas y con los montos ya editados.
+// El total de la nómina, con cuánto y a cuántos va por cada forma de pago,
+// desde las filas que quedaron elegidas y con los montos ya editados.
 export function rowsTotals(rows = NONE) {
   const sum = (list) => list.reduce((s, r) => s + Math.max(0, Math.round(Number(r.amount) || 0)), 0);
+  const bank = rows.filter((r) => r.method === "bank");
+  const cheque = rows.filter((r) => r.method === "cheque");
   return {
     total: sum(rows),
-    bankTotal: sum(rows.filter((r) => r.method === "bank")),
-    chequeTotal: sum(rows.filter((r) => r.method === "cheque")),
+    bankTotal: sum(bank),
+    chequeTotal: sum(cheque),
+    bankCount: bank.length,
+    chequeCount: cheque.length,
     carrierCount: rows.length,
   };
 }

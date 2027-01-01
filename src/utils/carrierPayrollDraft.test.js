@@ -336,7 +336,7 @@ describe("editedRow", () => {
 });
 
 describe("rowsTotals", () => {
-  it("suma el total y lo separa por forma de pago", () => {
+  it("suma el total y lo separa por forma de pago, con a cuántos le va a cada una", () => {
     const rows = [
       { amount: 1_000_000, method: "bank" },
       { amount: 500_000, method: "cheque" },
@@ -346,6 +346,8 @@ describe("rowsTotals", () => {
       total: 1_750_000,
       bankTotal: 1_250_000,
       chequeTotal: 500_000,
+      bankCount: 2,
+      chequeCount: 1,
       carrierCount: 3,
     });
   });
