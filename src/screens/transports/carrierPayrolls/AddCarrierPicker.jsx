@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { carrierMatchesSearch } from "../../../utils/carrierSearch";
 import { fmtCurrency } from "../../../utils/format";
 
 // El panel para sumar transportistas a la nómina, uno por uno: va arriba de las
@@ -19,8 +20,7 @@ const summaryText = (n) => `${n} resumen${n === 1 ? "" : "es"}`;
 export function AddCarrierPicker({ candidates = NONE, onAdd }) {
   const [query, setQuery] = useState("");
 
-  const text = query.trim().toLowerCase();
-  const shown = text ? candidates.filter((c) => `${c.alias} ${c.name}`.toLowerCase().includes(text)) : candidates;
+  const shown = candidates.filter((c) => carrierMatchesSearch(c, query));
 
   if (candidates.length === 0) return null;
 
