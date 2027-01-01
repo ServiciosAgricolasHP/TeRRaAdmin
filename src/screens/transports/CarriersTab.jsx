@@ -168,9 +168,10 @@ export function CarriersTab({ onViewTrips }) {
     <div>
       {/* Lo que se debe en total, y de dónde sale */}
       {!metricsLoading && totalsAll.owed > 0 && (
-        <div className="mb-3 grid grid-cols-3 gap-2">
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {/* En el teléfono el monto va en su propia línea: en un tercio del ancho no entra */}
           <div
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5"
+            className="col-span-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 sm:col-span-1"
             title="La suma de los resúmenes pendientes y de las vueltas sueltas de todos"
           >
             <div className="text-[10px] tracking-wide text-[var(--color-muted)] uppercase">Adeudado total</div>
