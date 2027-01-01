@@ -14,15 +14,15 @@ const NO_EDIT = {};
 const NO_LIST = [];
 const ALL = { kind: "all", fortnightIds: [], from: "", to: "", excludedFortnightIds: [], excludeLoose: false };
 
-export function useCarrierPayrollDraft({ payments, carriers }) {
+export function useCarrierPayrollDraft({ payments, carriers, fortnights }) {
   const [source, setSource] = useState(ALL);
   const [added, setAdded] = useState(NO_IDS);
   const [excluded, setExcluded] = useState(NO_IDS);
   const [edits, setEdits] = useState(NO_EDITS);
 
   const proposed = useMemo(
-    () => draftRowsOf({ payments, carriers, source, added }),
-    [payments, carriers, source, added],
+    () => draftRowsOf({ payments, carriers, source, added, fortnights }),
+    [payments, carriers, source, added, fortnights],
   );
 
   // Otro origen propone otras filas: lo editado sobre las anteriores ya no

@@ -3,7 +3,8 @@ import { dmyOf } from "../../../utils/dates";
 
 // El desglose de una fila de la nómina de transporte: los resúmenes de los que
 // sale su deuda, en el orden en que la nómina los va a cubrir (del más antiguo
-// al más nuevo).
+// al más nuevo), con la quincena de la que sale cada uno o "suelto" si no está
+// en ninguna.
 //
 // Un clic tilda o destilda un resumen, y bajo cada uno van las notas: cuánta
 // plata le toca, lo que ya tenía abonado y por qué uno no recibe nada.
@@ -40,7 +41,21 @@ export function CarrierPayrollBreakdown({ row, onTogglePayment, onPickAll }) {
         <span className="w-4 shrink-0 text-center text-[var(--color-accent)]">
           {s.pending <= 0 ? "" : s.picked ? "☑" : "☐"}
         </span>
-        <span className={`min-w-0 flex-1 truncate ${s.inSource ? "" : "italic"}`}>{periodText(s)}</span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+          <span className={`shrink-0 ${s.inSource ? "" : "italic"}`}>{periodText(s)}</span>
+          {s.fortnightName ? (
+            <span
+              title={`Está en ${s.fortnightName}`}
+              className="min-w-0 truncate rounded bg-[var(--color-surface-2)] px-1 py-0.5 text-[10px]"
+            >
+              {s.fortnightName}
+            </span>
+          ) : (
+            <span className="shrink-0 text-[10px]" title="No está en ninguna quincena">
+              suelto
+            </span>
+          )}
+        </span>
         <span className="shrink-0 tabular-nums text-[var(--color-text)]">{fmtCurrency(s.pending)}</span>
       </>
     );

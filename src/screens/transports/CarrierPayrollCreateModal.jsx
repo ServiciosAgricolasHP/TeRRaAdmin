@@ -39,7 +39,7 @@ export function CarrierPayrollCreateModal({
   onClose,
   onCreate,
 }) {
-  const draft = useCarrierPayrollDraft({ payments, carriers });
+  const draft = useCarrierPayrollDraft({ payments, carriers, fortnights });
   const { source, setSource, rows, totals, period } = draft;
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");

@@ -17,6 +17,7 @@ import { paymentSplit } from "./transportPayments";
 const NONE = [];
 const NO_EDIT = {};
 const NO_IDS = new Set();
+const NO_NAMES = new Map();
 
 // Los ids como conjunto, vengan como conjunto o como lista.
 const idSet = (ids) => (ids instanceof Set ? ids : new Set(ids || NONE));
@@ -79,13 +80,14 @@ export function pendingGroupsOf(payments = NONE) {
 //
 // La forma de pago nace en transferencia y, sin datos bancarios, en cheque: así
 // nadie queda fuera de la nómina por no tener cuenta. Cada resumen del
-// desglose dice si venía del origen (`inSource`) y si sus abonos ya lo cubren
-// (`settled`), que es un resumen al que la nómina no le paga nada: lo que le
-// falta es la marca de pagado, que se pone desde el resumen.
+// desglose dice de qué quincena sale (`fortnightName`, vacío si está suelto),
+// si venía del origen (`inSource`) y si sus abonos ya lo cubren (`settled`),
+// que es un resumen al que la nómina no le paga nada: lo que le falta es la
+// marca de pagado, que se pone desde el resumen.
 //
 // La fila nace pagando todos sus resúmenes; de cuáles paga y con cuánta plata
 // se encarga `editedRow`.
-export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
+export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set(), fortnightNames = NO_NAMES) {
   const open = openSummariesOf(summaries);
   const debt = carrierDebtOf(open);
   return {
@@ -103,6 +105,7 @@ export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
         periodFrom: p.periodFrom || null,
         periodTo: p.periodTo || null,
         fortnightId: p.payrollId || null,
+        fortnightName: (p.payrollId && fortnightNames.get(p.payrollId)) || "",
         total,
         paid,
         pending,
@@ -123,8 +126,9 @@ export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
 //
 // Queda fuera quien no debe nada: son los resúmenes en $0 de los transportistas
 // propios, que se registran para tener la vuelta anotada y no se cobran.
-export function draftRowsOf({ payments = NONE, carriers = NONE, source = {}, added = NO_IDS } = {}) {
+export function draftRowsOf({ payments = NONE, carriers = NONE, source = {}, added = NO_IDS, fortnights = NONE } = {}) {
   const addedIds = idSet(added);
+  const fortnightNames = new Map(fortnights.map((f) => [f.id, f.name || ""]));
   const fromSource = sourceSummariesOf(payments, source);
   const sourceIds = new Set(fromSource.map((p) => p.id));
   const carrierIds = new Set(fromSource.map((p) => p.carrierId));
@@ -135,7 +139,7 @@ export function draftRowsOf({ payments = NONE, carriers = NONE, source = {}, add
       const summaries = byCarrier.get(c.id) || NONE;
       const byHand = addedIds.has(c.id) && !carrierIds.has(c.id);
       const picked = byHand ? new Set(summaries.map((p) => p.id)) : sourceIds;
-      return { ...draftRowOf(c, summaries, picked), added: byHand };
+      return { ...draftRowOf(c, summaries, picked, fortnightNames), added: byHand };
     })
     .filter((row) => row.debt > 0)
     .sort((a, b) => a.alias.localeCompare(b.alias));

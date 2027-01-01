@@ -188,6 +188,25 @@ describe("draftRowsOf", () => {
     ]);
   });
 
+  it("cada resumen dice de qué quincena sale, y queda vacío el que está suelto", () => {
+    const payments = [
+      pay("enQuincena", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f1" }),
+      pay("suelto", "c1", 500_000, { from: "2026-11-01" }),
+    ];
+    const fortnights = [{ id: "f1", name: "Quincena de Octubre" }];
+    const [row] = draftRowsOf({ payments, carriers, source: { kind: "all" }, fortnights });
+    expect(row.summaries.map((s) => [s.fortnightId, s.fortnightName])).toEqual([
+      ["f1", "Quincena de Octubre"],
+      [null, ""],
+    ]);
+  });
+
+  it("sin la lista de quincenas el resumen conserva su id y queda sin nombre", () => {
+    const payments = [pay("a", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f1" })];
+    const [row] = draftRowsOf({ payments, carriers, source: { kind: "all" } });
+    expect(row.summaries[0]).toMatchObject({ fortnightId: "f1", fortnightName: "" });
+  });
+
   it("al que ya trajo el origen, agregarlo no lo marca ni le cambia sus resúmenes", () => {
     const payments = [
       pay("viejo", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f0" }),
