@@ -1,11 +1,11 @@
 import { useState } from "react";
-import Modal, { ModalCloseButton } from "../../../components/Modal";
-import { useCarriers } from "../../../contexts/CarriersContext";
-import { attempt } from "../../../utils/attempt";
-import { carrierBankError, carrierBankForm, cleanCarrierBank } from "../../../utils/carrierBank";
-import { errorText } from "../../../utils/errorText";
-import { hasChanges } from "../../../utils/formChanges";
-import { CarrierBankFields } from "../CarrierBankFields";
+import Modal, { ModalCloseButton } from "../../components/Modal";
+import { useCarriers } from "../../contexts/CarriersContext";
+import { attempt } from "../../utils/attempt";
+import { carrierBankError, carrierBankForm, cleanCarrierBank } from "../../utils/carrierBank";
+import { errorText } from "../../utils/errorText";
+import { hasChanges } from "../../utils/formChanges";
+import { CarrierBankFields } from "./CarrierBankFields";
 
 // Completar la cuenta de un transportista sin salir de la nómina: los mismos
 // campos de su ficha, guardados en ella. La lista de transportistas se pone al

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import Modal, { ModalCloseButton } from "../../components/Modal";
 import { AddCarrierPicker } from "./carrierPayrolls/AddCarrierPicker";
-import { CarrierBankModal } from "./carrierPayrolls/CarrierBankModal";
+import { CarrierBankModal } from "./CarrierBankModal";
 import { CarrierPayrollChecks } from "./carrierPayrolls/CarrierPayrollChecks";
 import { CarrierPayrollRows } from "./carrierPayrolls/CarrierPayrollRows";
 import { useCarrierPayrollDraft } from "./carrierPayrolls/useCarrierPayrollDraft";
