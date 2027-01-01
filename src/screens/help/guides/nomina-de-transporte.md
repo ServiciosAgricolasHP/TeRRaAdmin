@@ -8,7 +8,8 @@ Una **nómina de transporte** es un pago a varios transportistas de una vez: de 
 
 1. En Transportes, abre la pestaña **Nóminas**. Arriba dice cuántos resúmenes quedan sin pagar.
 2. Toca **+ Nueva nómina**.
-3. Elige de dónde salen los transportistas:
+3. Elige de dónde salen los transportistas. Viene elegido **Uno por uno**, que parte vacía:
+   - **Uno por uno**: sobre las filas, **➕ Agregar transportista** lista a los que deben algo —dice cuántos quedan **con deuda sin agregar**—, cada uno con cuántos resúmenes debe y cuánto, y un **⚠ sin cuenta** al que no tiene para transferirle. Toca al que entra y queda en la nómina con el chip *a mano*; su **✕** lo saca. Cuando son muchos, el panel suma un buscador, por alias, nombre, vehículo o patente. Sirve con cualquier origen, así que a lo que ya trajiste se le puede sumar alguien que quedó fuera.
    - **Por quincena**: toca las quincenas que entran. Salen las que todavía tienen algo pendiente.
    - **Por fechas**: los resúmenes cuyo período toca el rango.
    - **Todo lo pendiente**: entra todo. Debajo aparece un botón por quincena y uno de **Resúmenes sueltos**: toca el que no quieres pagar y queda tachado y fuera.
@@ -18,9 +19,13 @@ Una **nómina de transporte** es un pago a varios transportistas de una vez: de 
 
 ![Elegir el origen de la nómina](help/nomina-de-transporte/02-origen.webp)
 
+Con **Uno por uno** el panel queda siempre a mano, abierto sobre las filas.
+
+![Agregar transportistas de a uno](help/nomina-de-transporte/09-uno-por-uno.webp)
+
 Cada fila es un transportista, con lo que **Debe**, la **Forma de pago** y lo que **Se le paga**. El monto que propone es toda su deuda, aunque venga de resúmenes de otra quincena: la plata se reparte del resumen más antiguo al más nuevo, así que no puede aterrizar en uno que la fila no nombre.
 
-- **🏦 Transferencia** o **🧾 Cheque**: la forma de pago nace en transferencia y, sin datos bancarios en su ficha, en cheque. Los datos del cheque se anotan al entregarlo, no acá.
+- **🏦 Transferencia** o **🧾 Cheque**: la forma de pago nace en transferencia y, sin cuenta en su ficha, en cheque. Una fila sin cuenta muestra **⚠ Sin cuenta para transferirle · 🏦 Completar**, que abre los campos bancarios sin salir de la nómina y los guarda **en la ficha del transportista**; al guardar, la fila pasa sola a transferencia. Los datos del cheque se anotan al entregarlo, no acá.
 - **✕** lo saca de la nómina. Abajo, **↩ Volver a traer** devuelve los que sacaste.
 - Quien no debe nada no aparece: son los resúmenes en $0 de los transportistas propios.
 
@@ -31,7 +36,7 @@ Guardada, la nómina queda en la lista con su estado, su período, cuántos tran
 ## Elegir qué resúmenes paga cada uno
 <!-- preguntas: pagarle solo un resumen al transportista; abonar en la nómina de transporte; pagar menos de lo que debe; sacar un resumen de la nómina; elegir los resúmenes que paga la fila; pagar una parte en la nómina de transporte -->
 
-Toca el **▸** del nombre para ver de qué resúmenes sale esa deuda, en el orden en que se van a cubrir: del más antiguo al más nuevo. Cada uno viene tildado (**☑**).
+Toca el **▸** del nombre para ver de qué resúmenes sale esa deuda, en el orden en que se van a cubrir: del más antiguo al más nuevo. Cada uno viene tildado (**☑**) y dice de qué quincena es, o que está suelto.
 
 ![El desglose de una fila](help/nomina-de-transporte/03-desglose.webp)
 
@@ -47,7 +52,7 @@ Toca el **▸** del nombre para ver de qué resúmenes sale esa deuda, en el ord
 
 Antes de guardar, TeRRa revisa las filas. Lo **rojo** no deja guardar, porque la fila no se puede pagar así:
 
-- **Sin datos bancarios**: va por transferencia y no tiene cuenta. Págale con cheque o completa su ficha en **Transportistas**.
+- **Sin cuenta para transferirle**: va por transferencia y no tiene cuenta. Complétala ahí mismo con **🏦 Completar** o pásalo a cheque.
 - **Sin resúmenes elegidos**: le destildaste todos, así que no pagaría nada.
 - **Paga más de lo que se debe**: el monto es mayor que lo que suman los resúmenes que paga.
 
@@ -73,6 +78,8 @@ Transfiere primero en el banco y después márcalo en TeRRa:
 1. En **Nóminas**, toca la nómina.
 2. Toca **Pagar las transferencias**. La confirmación dice cuánto se reparte y entre cuántos.
 3. Toca **Pagar**.
+
+El detalle abre con **Pagado $X de $Y** y su barra: cuánto de la nómina ya salió. Debajo van el período que cubre, cuántos transportistas lleva y lo que falta por banco y por cheque, y una fila por transportista con su cuenta o su cheque, su estado y lo que se le paga.
 
 ![El detalle de la nómina](help/nomina-de-transporte/05-detalle.webp)
 

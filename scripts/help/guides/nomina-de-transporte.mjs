@@ -1,8 +1,8 @@
 // Capturas de la guía "Nómina de transporte"
 // (src/screens/help/guides/nomina-de-transporte.md): la pestaña Nóminas, el
-// origen con sus grupos, el desglose de una fila, elegir qué resúmenes paga,
-// el detalle de la nómina guardada, pagar las transferencias, entregar un
-// cheque y las filas pagadas.
+// panel para sumar transportistas de a uno, el origen con sus grupos, el
+// desglose de una fila, elegir qué resúmenes paga, el detalle de la nómina
+// guardada, pagar las transferencias, entregar un cheque y las filas pagadas.
 import { seedFortnight, seedLaborTypes, seedLooseSummary, seedTransports } from "../seed.mjs";
 
 // El modal abierto con ese título.
@@ -23,13 +23,22 @@ export async function run({ page, base, login, shot }) {
   await create.waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
 
-  // El origen: todo lo pendiente, con la quincena y los sueltos como grupos.
+  // Recién abierta: uno por uno, con el panel de los que deben algo.
   await create.click();
   const draft = modal(page, "Nueva nómina de transporte");
-  await draft.getByText(/Entra todo; toca lo que no quieres pagar/).waitFor({ timeout: 60000 });
+  const picker = draft
+    .getByText("➕ Agregar transportista")
+    .locator("xpath=ancestor::div[contains(@class,'rounded-lg')][1]");
+  await picker.waitFor({ timeout: 60000 });
   await draft.locator("label", { hasText: /^Nombre/ }).locator("input").fill("Nómina de transporte de octubre");
   await page.waitForTimeout(500);
+  await shot(page, "09-uno-por-uno", draft, { pad: 0, marks: [picker] });
+
+  // El origen: todo lo pendiente, con la quincena y los sueltos como grupos.
   const sources = draft.getByRole("button", { name: "Todo lo pendiente" });
+  await sources.click();
+  await draft.getByText(/Entra todo; toca lo que no quieres pagar/).waitFor({ timeout: 60000 });
+  await page.waitForTimeout(500);
   const groups = draft.getByRole("button", { name: /Resúmenes sueltos/ });
   await shot(page, "02-origen", draft, { pad: 0, marks: [sources, groups] });
 

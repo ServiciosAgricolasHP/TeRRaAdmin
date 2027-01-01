@@ -1,7 +1,8 @@
 // Capturas de la guía "Transportes" (src/screens/help/guides/transportes.md):
-// los transportistas, uno nuevo, las vueltas de un día del ciclo, una vuelta
-// nueva, la lista de vueltas, las vueltas sin precio, el resumen de un
-// transportista con una quincena abierta encima y la lista en el teléfono.
+// los transportistas con su buscador, uno nuevo, su cuenta para transferirle,
+// las vueltas de un día del ciclo, una vuelta nueva, la lista de vueltas, las
+// vueltas sin precio, el resumen de un transportista con una quincena abierta
+// encima y la lista en el teléfono.
 import { PHONE, login as loginOn, preparePage } from "../lib.mjs";
 import { DEMO_CYCLE, DEMO_DAYS, seedFortnight, seedLaborTypes, seedTransports } from "../seed.mjs";
 
@@ -35,8 +36,12 @@ export async function run({ browser, page, base, login, shot }) {
   // Las tarjetas de los transportistas.
   const addCarrier = page.getByRole("button", { name: "+ Transportista" });
   const unpriced = page.getByRole("button", { name: /Vueltas sin precio/ });
+  const search = page.getByRole("searchbox", { name: "Buscar transportistas" });
   const cards = page.getByText("Transportes Ríos Ltda.").first().locator("xpath=ancestor::div[contains(@class,'grid')][1]");
-  await shot(page, "01-transportistas", [page.getByRole("heading", { name: "Transportes" }), cards], { pad: 8, marks: [unpriced, addCarrier] });
+  await shot(page, "01-transportistas", [page.getByRole("heading", { name: "Transportes" }), cards], {
+    pad: 8,
+    marks: [search, unpriced, addCarrier],
+  });
 
   // Un transportista nuevo, con su vehículo.
   await addCarrier.click();
@@ -52,6 +57,15 @@ export async function run({ browser, page, base, login, shot }) {
   await carrierForm.getByPlaceholder("capacidad").last().fill("44");
   await shot(page, "02-transportista", carrierForm, { pad: 0 });
   await discard(page, carrierForm);
+
+  // La cuenta para transferirle, desde el menú de su tarjeta.
+  await page.getByRole("button", { name: "Más acciones de Ríos", exact: true }).click();
+  await page.getByRole("menuitem", { name: /la cuenta/ }).click();
+  const bankForm = modal(page, "Cuenta de Ríos");
+  await field(bankForm, "N° de cuenta").waitFor({ timeout: 60000 });
+  await page.waitForTimeout(500);
+  await shot(page, "10-cuenta", bankForm, { pad: 0, marks: [bankForm.getByRole("button", { name: "Cuenta RUT" })] });
+  await discard(page, bankForm);
 
   // Las vueltas de un día del ciclo.
   await page.goto(`${base}/cycles/${DEMO_CYCLE}`);
@@ -109,7 +123,8 @@ export async function run({ browser, page, base, login, shot }) {
   await summary.getByText(/Vueltas sin resumen/).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
   const fortnightName = summary.getByRole("button", { name: /^Quincena 1-15 de Octubre/ });
-  await shot(page, "07-resumen-transportista", summary, { pad: 0, marks: [fortnightName] });
+  const bankPanel = summary.getByText("🏦 Cuenta para transferirle");
+  await shot(page, "07-resumen-transportista", summary, { pad: 0, marks: [bankPanel, fortnightName] });
 
   // La quincena, abierta desde el resumen, con Ríos destacado.
   await fortnightName.click();

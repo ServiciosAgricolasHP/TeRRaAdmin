@@ -457,19 +457,19 @@
   ],
   "help/nomina-de-transporte/02-origen.webp": [
     1152,
-    548
+    578
   ],
   "help/nomina-de-transporte/03-desglose.webp": [
-    1122,
-    217
+    1120,
+    250
   ],
   "help/nomina-de-transporte/04-elegir.webp": [
     1152,
-    770
+    810
   ],
   "help/nomina-de-transporte/05-detalle.webp": [
     1152,
-    328
+    406
   ],
   "help/nomina-de-transporte/06-pagar.webp": [
     384,
@@ -481,7 +481,11 @@
   ],
   "help/nomina-de-transporte/08-pagada.webp": [
     1152,
-    374
+    418
+  ],
+  "help/nomina-de-transporte/09-uno-por-uno.webp": [
+    1152,
+    608
   ],
   "help/nomina/01-elegir-ciclos.webp": [
     1164,
@@ -761,7 +765,7 @@
   ],
   "help/transportes/01-transportistas.webp": [
     1168,
-    480
+    542
   ],
   "help/transportes/02-transportista.webp": [
     672,
@@ -785,7 +789,7 @@
   ],
   "help/transportes/07-resumen-transportista.webp": [
     896,
-    610
+    746
   ],
   "help/transportes/08-telefono.webp": [
     412,
@@ -794,5 +798,9 @@
   "help/transportes/09-quincena-del-transportista.webp": [
     1152,
     364
+  ],
+  "help/transportes/10-cuenta.webp": [
+    672,
+    394
   ]
 }
