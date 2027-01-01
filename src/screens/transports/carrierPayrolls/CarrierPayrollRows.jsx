@@ -1,18 +1,14 @@
 import { useState } from "react";
 import AmountInput from "../../../components/AmountInput";
 import { useIsMobile } from "../../../hooks/useIsMobile";
+import { CarrierPayrollBreakdown } from "./CarrierPayrollBreakdown";
 import { hasBankAccount } from "../../../utils/carrierBank";
 import { fmtCurrency } from "../../../utils/format";
-import { dmyOf } from "../../../utils/dates";
 
 // Las filas de la vista previa de una nómina de transporte: un transportista
 // por tarjeta, con su deuda, lo que se le paga y cómo. Cada una se despliega
-// para ver de qué resúmenes sale esa deuda, en el orden en que la nómina los va
-// a cubrir: del más antiguo al más nuevo.
-//
-// Ahí mismo se elige cuáles paga: vienen todos tildados y destildar uno lo deja
-// fuera, con el monto de la fila siguiéndolos. Si el monto se baja a mano, la
-// plata se reparte sobre los tildados y cada uno dice cuánto le toca.
+// para ver de qué resúmenes sale esa deuda y elegir cuáles paga
+// (`CarrierPayrollBreakdown`).
 //
 // La tarjeta es la misma en escritorio y en el teléfono; lo único que cambia es
 // dónde van la forma de pago y el monto: al lado del nombre o debajo.
@@ -24,27 +20,6 @@ import { dmyOf } from "../../../utils/dates";
 
 const NONE = [];
 const EMPTY_TEXT = "Nadie con deuda en lo elegido.";
-
-const periodText = (s) =>
-  s.periodFrom || s.periodTo ? `${dmyOf(s.periodFrom) || "?"} → ${dmyOf(s.periodTo) || "?"}` : "sin período";
-
-// Lo que hay que saber de un resumen del desglose, además de su monto: dónde
-// aterriza la plata y por qué uno no la recibe.
-function summaryNotes(s) {
-  const notes = [];
-  if (s.picked && s.pending > 0 && s.applied === 0) notes.push({ text: "no le alcanza la plata", tone: "muted" });
-  if (s.applied > 0 && s.applied < s.pending) notes.push({ text: `le abona ${fmtCurrency(s.applied)}`, tone: "accent" });
-  if (!s.inSource) notes.push({ text: "más antiguo, fuera de lo elegido", tone: "warning" });
-  if (s.settled) notes.push({ text: "ya abonado entero · márcalo pagado desde el resumen", tone: "muted" });
-  else if (s.paid > 0) notes.push({ text: `abonado ${fmtCurrency(s.paid)} de ${fmtCurrency(s.total)}`, tone: "muted" });
-  return notes;
-}
-
-const NOTE_COLOR = {
-  muted: "text-[var(--color-muted)]",
-  accent: "text-[var(--color-accent)]",
-  warning: "text-[var(--color-warning)]",
-};
 
 // Cuántos resúmenes paga la fila, de los que tiene.
 function summaryCount(row) {
@@ -82,69 +57,6 @@ export function CarrierPayrollRows({
       </div>
     );
   }
-
-  // Un resumen que ya está cubierto no se tilda: la nómina no le paga nada.
-  const summaryItem = (row, s) => {
-    const notes = summaryNotes(s);
-    const line = (
-      <>
-        <span className="w-4 shrink-0 text-center text-[var(--color-accent)]">
-          {s.pending <= 0 ? "" : s.picked ? "☑" : "☐"}
-        </span>
-        <span className={`min-w-0 flex-1 truncate ${s.inSource ? "" : "italic"}`}>{periodText(s)}</span>
-        <span className="shrink-0 tabular-nums text-[var(--color-text)]">{fmtCurrency(s.pending)}</span>
-      </>
-    );
-    return (
-      <li key={s.id}>
-        {s.pending <= 0 ? (
-          <div className="flex items-baseline gap-2 px-1 py-1 opacity-70">{line}</div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onTogglePayment(row.carrierId, s.id)}
-            title={s.picked ? "Dejar este resumen fuera de la nómina" : "Volver a pagar este resumen"}
-            className={`flex min-h-8 w-full items-baseline gap-2 rounded-md px-1 py-1 text-left hover:bg-[var(--color-accent-soft)] ${
-              s.picked ? "" : "opacity-60"
-            }`}
-          >
-            {line}
-          </button>
-        )}
-        {notes.length > 0 && (
-          <div className="flex flex-wrap gap-x-2 pl-7 text-[11px]">
-            {notes.map((n) => (
-              <span key={n.text} className={NOTE_COLOR[n.tone]}>
-                {n.text}
-              </span>
-            ))}
-          </div>
-        )}
-      </li>
-    );
-  };
-
-  const breakdown = (row) => (
-    <div className="mt-2 border-t border-[var(--color-border)] pt-2">
-      <div className="mb-1 px-1 text-[11px] font-medium text-[var(--color-muted)]">
-        Resúmenes que paga, del más antiguo al más nuevo
-      </div>
-      <ul className="space-y-0.5 text-xs text-[var(--color-muted)]">
-        {(row.summaries || NONE).map((s) => summaryItem(row, s))}
-        {row.allPicked === false && (
-          <li>
-            <button
-              type="button"
-              onClick={() => onPickAll(row.carrierId)}
-              className="min-h-8 px-1 text-[var(--color-accent)] hover:underline"
-            >
-              ↩ Volver a tildarlos todos
-            </button>
-          </li>
-        )}
-      </ul>
-    </div>
-  );
 
   const methodButtons = (row) => (
     <div className="inline-flex shrink-0 overflow-hidden rounded-md border border-[var(--color-border)]">
@@ -257,7 +169,9 @@ export function CarrierPayrollRows({
               </button>
             </div>
             {isMobile && <div className="mt-2 flex items-start justify-between gap-2">{controls}</div>}
-            {open && breakdown(row)}
+            {open && (
+              <CarrierPayrollBreakdown row={row} onTogglePayment={onTogglePayment} onPickAll={onPickAll} />
+            )}
           </div>
         );
       })}
