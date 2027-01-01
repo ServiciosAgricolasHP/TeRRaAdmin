@@ -5,8 +5,8 @@ import { withCuentaRut } from "../../utils/carrierBank";
 import { normalizeRut, validateRut } from "../../utils/rutUtils";
 
 // Los campos de los datos bancarios de un transportista: a quién se le
-// transfiere. Los usan su ficha y la nómina de transporte, que completa la
-// cuenta de una fila sin salir de la nómina.
+// transfiere. Los usan su ficha y, a través de `CarrierBankModal`, su tarjeta,
+// su resumen y una fila de la nómina de transporte.
 //
 // El formulario entra y sale como texto (`carrierBankForm`); lo que se guarda
 // lo arma `cleanCarrierBank`, y `carrierBankError` dice qué falta.

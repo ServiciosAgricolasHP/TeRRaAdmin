@@ -1,5 +1,5 @@
 import RowMenu from "../../../components/RowMenu";
-import { carrierBankLine, carrierBankText } from "../../../utils/carrierBank";
+import { carrierBankText, carrierBankView } from "../../../utils/carrierBank";
 import { fmtCurrency } from "../../../utils/format";
 
 // La tarjeta de un transportista en la pestaña Transportistas. Lo primero que
@@ -9,6 +9,10 @@ import { fmtCurrency } from "../../../utils/format";
 //
 // La tarjeta entera abre su resumen. Al pie van las dos acciones del día a día
 // —sus vueltas y copiar su cuenta— y en el menú ⋯, editarlo y desactivarlo.
+//
+// La cuenta para transferirle va entera en la tarjeta —titular, RUT, banco y
+// número—, no escondida en su ficha: es lo que se mira al pagarle, y
+// 📋 Datos la copia como para pegarla en la transferencia.
 //
 // La banda de arriba dice de qué tipo es: propio o contratado. Un inactivo va
 // apagado, lo dice junto al alias y ofrece restaurarlo.
@@ -31,6 +35,7 @@ export function CarrierCard({
   metrics = NO_METRICS,
   onOpenSummary,
   onEdit,
+  onBank,
   onViewTrips,
   onCopyBank,
   onDeactivate,
@@ -42,11 +47,18 @@ export function CarrierCard({
   const hasDebt = owed > 0;
   const isOwn = c.type === "own";
   const isInactive = c.active === false;
+  const bank = carrierBankView(c.bank, c.name);
   // Banda superior según tipo: propio = color de acento, contratado = ámbar.
   // Los inactivos van en gris.
   const bandColor = isInactive ? "var(--color-border)" : isOwn ? "var(--color-accent)" : "var(--color-warning)";
 
   const menuItems = [
+    {
+      icon: "🏦",
+      label: bank ? "Cambiar la cuenta" : "Agregar la cuenta",
+      hint: "A quién se le transfiere: titular, banco y número",
+      onClick: () => onBank(c),
+    },
     { icon: "✏️", label: "Editar", hint: "Su nombre, su tipo, su tarifa y sus vehículos", onClick: () => onEdit(c) },
     isInactive
       ? { icon: "↺", label: "Restaurar", hint: "Vuelve a aparecer en las listas", onClick: () => onRestore(c.id) }
@@ -116,17 +128,25 @@ export function CarrierCard({
           )}
         </div>
 
-        {c.bank && (
-          <div className="mt-2 truncate text-[11px] text-[var(--color-muted)]" title={carrierBankText(c.bank, c.name)}>
-            🏦 {carrierBankLine(c.bank)}
+        {bank && (
+          <div
+            className="mt-2 rounded-md bg-[var(--color-surface-2)] px-2 py-1.5 text-[11px]"
+            title={carrierBankText(c.bank, c.name)}
+          >
+            <div className="truncate font-medium">🏦 {bank.holder}</div>
+            {bank.rut && <div className="tabular-nums text-[var(--color-muted)]">{bank.rut}</div>}
+            <div className="truncate text-[var(--color-muted)]">
+              {[bank.bankName, bank.accountType].filter(Boolean).join(" · ")}
+            </div>
+            <div className="truncate font-medium tabular-nums">{bank.accountNumber}</div>
           </div>
         )}
-        {!c.bank && !isOwn && !isInactive && (
+        {!bank && !isOwn && !isInactive && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onEdit(c);
+              onBank(c);
             }}
             className="mt-2 min-h-8 text-left text-[11px] text-[var(--color-accent)] hover:underline"
           >

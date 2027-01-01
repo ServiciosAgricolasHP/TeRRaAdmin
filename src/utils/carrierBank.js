@@ -64,23 +64,33 @@ export function cleanCarrierBank(form) {
   };
 }
 
-// Una línea para la tarjeta: "Banco del Estado de Chile · Cuenta RUT · 12345678".
-// El número va limpio, como en el texto para transferir.
-export function carrierBankLine(bank) {
-  if (!bank) return "";
-  return [bankName(bank.bankCode), accountTypeLabel(bank.accountType), cleanAccountNumber(bank.accountNumber)].filter(Boolean).join(" · ");
+// La cuenta lista para mostrarla: el titular (sin uno, el nombre del
+// transportista), su RUT con puntos, el banco y el tipo de cuenta con sus
+// nombres, y el número solo con sus dígitos. Es lo que ven la tarjeta, el
+// resumen del transportista y el texto que se copia, así que los tres dicen lo
+// mismo. `null` si no tiene datos.
+export function carrierBankView(bank, fallbackName = "") {
+  if (!bank) return null;
+  return {
+    holder: bank.holderName || fallbackName || "",
+    rut: bank.holderRut ? formatRutForDisplay(bank.holderRut) : "",
+    bankName: bankName(bank.bankCode),
+    accountType: accountTypeLabel(bank.accountType),
+    accountNumber: cleanAccountNumber(bank.accountNumber),
+    email: bank.email || "",
+  };
 }
 
-// El texto que se copia para transferir, una línea por dato, con el número
-// solo con sus dígitos. Sin titular, va el nombre del transportista.
+// El texto que se copia para transferir, una línea por dato.
 export function carrierBankText(bank, fallbackName = "") {
-  if (!bank) return "";
+  const v = carrierBankView(bank, fallbackName);
+  if (!v) return "";
   return [
-    bank.holderName || fallbackName,
-    bank.holderRut ? `RUT ${formatRutForDisplay(bank.holderRut)}` : "",
-    bankName(bank.bankCode),
-    `${accountTypeLabel(bank.accountType)} N° ${cleanAccountNumber(bank.accountNumber)}`,
-    bank.email,
+    v.holder,
+    v.rut ? `RUT ${v.rut}` : "",
+    v.bankName,
+    `${v.accountType} N° ${v.accountNumber}`,
+    v.email,
   ]
     .filter(Boolean)
     .join("\n");

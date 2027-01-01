@@ -3,6 +3,8 @@ import { useCarriers } from "../../contexts/CarriersContext";
 import { paymentsService, tripsService } from "../../services/transportsService";
 import { useToast } from "../../contexts/ToastContext";
 import { fmtCurrency } from "../../utils/format";
+import { CarrierBankModal } from "./CarrierBankModal";
+import { useCopyCarrierBank } from "./useCopyCarrierBank";
 import { CarrierCard } from "./carriers/CarrierCard";
 import { CarrierEditModal } from "./CarrierEditModal";
 import { CarrierSummaryModal } from "./CarrierSummaryModal";
@@ -11,7 +13,6 @@ import { unpricedTripsByCarrier } from "../../utils/unpricedTrips";
 import { attempt } from "../../utils/attempt";
 import { paymentSplit } from "../../utils/transportPayments";
 import { errorText } from "../../utils/errorText";
-import { carrierBankText } from "../../utils/carrierBank";
 import { filterCarriers } from "../../utils/carrierSearch";
 
 // ============================================================
@@ -26,8 +27,11 @@ const TYPES = [
 
 export function CarriersTab({ onViewTrips }) {
   const toast = useToast();
+  const copyBank = useCopyCarrierBank();
   const { carriers, addCarrier, updateCarrier, softDeleteCarrier, restoreCarrier } = useCarriers();
   const [edit, setEdit] = useState(null); // null | "new" | carrier
+  // El transportista al que se le está cargando la cuenta, desde su tarjeta.
+  const [bankCarrier, setBankCarrier] = useState(null);
   const [summaryCarrier, setSummaryCarrier] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
   // Lo escrito en el buscador, el filtro por tipo (all/own/contracted) y el
@@ -150,13 +154,6 @@ export function CarriersTab({ onViewTrips }) {
     });
     return arr;
   }, [filtered, query, sortBy, metricsByCarrier]);
-
-  // Los datos bancarios como para pegarlos en la transferencia.
-  const copyBank = async (c) => {
-    const { error: err } = await attempt(() => navigator.clipboard.writeText(carrierBankText(c.bank, c.name)));
-    if (err) toast.error("No se pudieron copiar los datos bancarios");
-    else toast.success(`Datos bancarios de ${c.alias} copiados`);
-  };
 
   const handleSave = async (data) => {
     if (edit && edit !== "new") {
@@ -282,6 +279,7 @@ export function CarriersTab({ onViewTrips }) {
               metrics={metricsByCarrier.get(c.id)}
               onOpenSummary={setSummaryCarrier}
               onEdit={setEdit}
+              onBank={setBankCarrier}
               onViewTrips={onViewTrips}
               onCopyBank={copyBank}
               onDeactivate={softDeleteCarrier}
@@ -291,6 +289,13 @@ export function CarriersTab({ onViewTrips }) {
         </div>
       )}
 
+      {bankCarrier && (
+        <CarrierBankModal
+          carrier={bankCarrier}
+          onClose={() => setBankCarrier(null)}
+          onSaved={() => setBankCarrier(null)}
+        />
+      )}
       <CarrierEditModal open={!!edit} carrier={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSave={handleSave} />
       {summaryCarrier && <CarrierSummaryModal carrier={summaryCarrier} onClose={() => setSummaryCarrier(null)} />}
       {showUnpriced && (

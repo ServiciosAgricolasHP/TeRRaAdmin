@@ -7,13 +7,13 @@ import { errorText } from "../../utils/errorText";
 import { hasChanges } from "../../utils/formChanges";
 import { CarrierBankFields } from "./CarrierBankFields";
 
-// Completar la cuenta de un transportista sin salir de la nómina: los mismos
-// campos de su ficha, guardados en ella. La lista de transportistas se pone al
-// día sola, así que la fila queda lista para transferirle sin armar la nómina
-// de nuevo.
+// Completar la cuenta de un transportista desde donde haga falta — su resumen
+// o una fila de la nómina—, sin ir a su ficha: los mismos campos de ella,
+// guardados en ella. La lista de transportistas se pone al día sola, así que
+// quien lo abrió ve la cuenta sin volver a empezar.
 //
-// Acá la cuenta tiene que quedar usable: la fila que la pidió va por
-// transferencia, y sin RUT, banco y número no entra al archivo del banco.
+// Acá la cuenta tiene que quedar usable: es para transferirle, y sin RUT, banco
+// y número no entra al archivo del banco.
 
 function missingForTransfer(form) {
   const bank = cleanCarrierBank(form);

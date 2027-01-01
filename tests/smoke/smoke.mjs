@@ -280,9 +280,17 @@ const FLOWS = [
       await seen(page.getByText("1 de 3")).waitFor();
       await seen(page.getByText("Furgón Norte")).waitFor({ state: "detached" });
       await search.fill("");
+      // La cuenta para transferirle se ve en la tarjeta, sin entrar a su ficha.
+      await seen(page.getByText("61234509")).waitFor();
       await seen(page.getByText("Transportes Ríos Ltda.")).click(LOAD);
       const summary = modal(page, "📊 Resumen — Ríos");
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
+      // Y también en su resumen, con el botón para corregirla ahí mismo.
+      await seen(summary.getByText("🏦 Cuenta para transferirle")).waitFor();
+      await summary.getByRole("button", { name: "✏️ Cambiar" }).click();
+      const bank = modal(page, "Cuenta de Ríos");
+      await seen(bank.getByLabel("N° de cuenta")).waitFor();
+      await closeTop(page, bank);
       // La quincena se abre encima, con Ríos destacado.
       await summary.getByRole("button", { name: /^Quincena 1-15 de Octubre/ }).click();
       const fortnight = modal(page, "📅 Quincena 1-15 de Octubre");
