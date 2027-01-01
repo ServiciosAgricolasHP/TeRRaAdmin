@@ -12,6 +12,7 @@ import { attempt } from "../../utils/attempt";
 import { paymentSplit } from "../../utils/transportPayments";
 import { errorText } from "../../utils/errorText";
 import { carrierBankText } from "../../utils/carrierBank";
+import { filterCarriers } from "../../utils/carrierSearch";
 
 // ============================================================
 // PESTAÑA TRANSPORTISTAS
@@ -23,7 +24,9 @@ export function CarriersTab({ onViewTrips }) {
   const [edit, setEdit] = useState(null); // null | "new" | carrier
   const [summaryCarrier, setSummaryCarrier] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
-  // Filtro por tipo (all/own/contracted) y orden de la grilla.
+  // Lo escrito en el buscador, el filtro por tipo (all/own/contracted) y el
+  // orden de la grilla.
+  const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("owed_desc");
 
@@ -93,9 +96,16 @@ export function CarriersTab({ onViewTrips }) {
     return { owed, resumenes, vueltas };
   }, [metricsByCarrier]);
 
+  // Los que pasan los filtros, antes de buscar: es contra ellos que el buscador
+  // dice cuántos encontró.
+  const filtered = useMemo(() => {
+    const list = showInactive ? carriers : carriers.filter((c) => c.active !== false);
+    if (typeFilter === "all") return list;
+    return list.filter((c) => (c.type || "contracted") === typeFilter);
+  }, [carriers, showInactive, typeFilter]);
+
   const visible = useMemo(() => {
-    let list = showInactive ? carriers : carriers.filter((c) => c.active !== false);
-    if (typeFilter !== "all") list = list.filter((c) => (c.type || "contracted") === typeFilter);
+    const list = filterCarriers(filtered, query);
     const owedOf = (c) => {
       const m = metricsByCarrier.get(c.id);
       return m ? (m.pendingPaymentTotal + m.pendingTripTotal) : 0;
@@ -117,7 +127,7 @@ export function CarriersTab({ onViewTrips }) {
       }
     });
     return arr;
-  }, [carriers, showInactive, typeFilter, sortBy, metricsByCarrier]);
+  }, [filtered, query, sortBy, metricsByCarrier]);
 
   // Los datos bancarios como para pegarlos en la transferencia.
   const copyBank = async (c) => {
@@ -157,6 +167,15 @@ export function CarriersTab({ onViewTrips }) {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="Buscar transportista, vehículo o patente…"
+            aria-label="Buscar transportistas"
+            className="min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)] sm:w-72"
+          />
           <div className="inline-flex overflow-hidden rounded-md border border-[var(--color-border)] text-xs">
             <button
               onClick={() => setTypeFilter("all")}
@@ -191,6 +210,11 @@ export function CarriersTab({ onViewTrips }) {
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
             Mostrar inactivos
           </label>
+          {query.trim() && (
+            <span className="text-xs text-[var(--color-muted)]">
+              {visible.length} de {filtered.length}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {unpricedCount > 0 && (
@@ -213,7 +237,7 @@ export function CarriersTab({ onViewTrips }) {
 
       {visible.length === 0 ? (
         <div className="rounded-md border border-dashed border-[var(--color-border)] py-8 text-center text-sm text-[var(--color-muted)]">
-          Sin transportistas
+          {query.trim() ? "Nadie calza con lo que buscas" : "Sin transportistas"}
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

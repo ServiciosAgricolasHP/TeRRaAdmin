@@ -272,6 +272,14 @@ const FLOWS = [
     name: "Resumen del transportista",
     run: async (page, base) => {
       await page.goto(`${base}/transports`);
+      await seen(page.getByText("Transportes Ríos Ltda.")).waitFor(LOAD);
+      // El buscador filtra también por la patente de un vehículo, y dice
+      // cuántos de cuántos quedaron.
+      const search = page.getByRole("searchbox", { name: "Buscar transportistas" });
+      await seen(search).fill("kxtr12");
+      await seen(page.getByText("1 de 3")).waitFor();
+      await seen(page.getByText("Furgón Norte")).waitFor({ state: "detached" });
+      await search.fill("");
       await seen(page.getByText("Transportes Ríos Ltda.")).click(LOAD);
       const summary = modal(page, "📊 Resumen — Ríos");
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
