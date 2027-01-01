@@ -60,7 +60,7 @@ export function CarrierBankModal({ carrier, onClose, onSaved }) {
       section="Cuenta del transportista"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-[var(--color-muted)]">Se guarda en su ficha, no solo en esta nómina.</span>
+          <span className="text-xs text-[var(--color-muted)]">Queda guardada en su ficha, para todo lo que se le pague.</span>
           <div className="flex gap-2">
             <ModalCloseButton className="min-h-8 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-sm">
               Cancelar
