@@ -9,6 +9,9 @@ import { DEMO_CYCLE, DEMO_DAYS, seedFortnight, seedLaborTypes, seedTransports } 
 const modal = (page, title) =>
   page.getByRole("heading", { name: title }).locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]");
 
+// El día del ciclo como lo muestra la lista de días: "Lun 05/10".
+const dayLabel = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
+
 // El campo con esa etiqueta.
 const field = (scope, label) => scope.locator("label", { hasText: new RegExp(`^${label}`) }).locator("input, select").first();
 
@@ -55,7 +58,7 @@ export async function run({ browser, page, base, login, shot }) {
   await page.getByText("Ana Pérez Soto").first().waitFor({ timeout: 120000 });
   await page.getByRole("button", { name: "🚐 Transportes" }).click();
   const cycleTrips = modal(page, /^🚐 Transportes —/);
-  const day = cycleTrips.getByRole("button", { name: new RegExp(DEMO_DAYS[0]) });
+  const day = cycleTrips.getByRole("button", { name: new RegExp(dayLabel(DEMO_DAYS[0])) });
   await day.click();
   await cycleTrips.getByText("Ríos").first().waitFor({ timeout: 60000 });
   const addTrip = cycleTrips.getByRole("button", { name: "+ Agregar vuelta" });
@@ -67,12 +70,15 @@ export async function run({ browser, page, base, login, shot }) {
   const tripForm = modal(page, "Agregar vuelta");
   await tripForm.getByPlaceholder("Buscar por alias, nombre o vehículo…").fill("Furgón");
   await page.keyboard.press("Enter");
-  await field(tripForm, "Lugar").fill("Requínoa");
-  await field(tripForm, "Destino").fill("Fundo Los Aromos");
+  // El recorrido y la tarifa llegan propuestos, y así se capturan.
+  const routeHint = tripForm.getByText(/Sugerido de la vuelta del/);
+  const rateHint = tripForm.getByText(/Lo que se le pagó el|Su tarifa por defecto/).first();
+  await routeHint.waitFor({ timeout: 60000 });
+  await rateHint.waitFor({ timeout: 60000 });
   await field(tripForm, "N° personas").fill("9");
   await field(tripForm, "Cantidad de vueltas").fill("1");
   await page.waitForTimeout(500);
-  await shot(page, "04-agregar-vuelta", tripForm, { pad: 0 });
+  await shot(page, "04-agregar-vuelta", tripForm, { pad: 0, marks: [routeHint, rateHint] });
   await tripForm.getByRole("button", { name: "Agregar vuelta", exact: true }).click();
   await tripForm.waitFor({ state: "detached", timeout: 60000 });
   await page.keyboard.press("Escape");

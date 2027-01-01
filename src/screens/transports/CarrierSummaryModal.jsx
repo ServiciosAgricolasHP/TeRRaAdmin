@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import Modal from "../../components/Modal";
+import { useCarriers } from "../../contexts/CarriersContext";
 import { useCaptureActions } from "../../hooks/useCaptureActions";
 import { localIsoDate } from "../../utils/dates";
 import { fmtCurrency } from "../../utils/format";
 import { carrierSummaryGroups, carrierSummaryTotals, visibleCarrierGroups } from "../../utils/carrierSummary";
 import { carrierFiles } from "../../utils/transportAttachments";
+import { CarrierBankModal } from "./CarrierBankModal";
+import { useCopyCarrierBank } from "./useCopyCarrierBank";
+import { CarrierBankPanel } from "./carrierSummaryModal/CarrierBankPanel";
 import { CarrierFilesModal } from "./carrierSummaryModal/CarrierFilesModal";
 import { CarrierFortnightDetail } from "./carrierSummaryModal/CarrierFortnightDetail";
 import { useCarrierSummaryData } from "./carrierSummaryModal/useCarrierSummaryData";
@@ -100,6 +104,14 @@ export function CarrierSummaryModal({ carrier, onClose, onChanged }) {
     saveTitles(carrier.id, next);
   };
 
+  // La cuenta sale de la lista de transportistas y no de la prop: así el panel
+  // la muestra al día apenas se guarda, se haya abierto el resumen desde donde
+  // se haya abierto.
+  const { carriers } = useCarriers();
+  const fresh = carriers.find((x) => x.id === carrier.id) || carrier;
+  const copyBank = useCopyCarrierBank();
+  const [bankOpen, setBankOpen] = useState(false);
+
   const fileBase = `resumen_transporte_${String(carrier.alias || "transportista").replace(/\s+/g, "_")}`;
   const canExport = !loading && groups.length > 0;
   const handleCopy = () => copy(printRef.current);
@@ -185,6 +197,8 @@ export function CarrierSummaryModal({ carrier, onClose, onChanged }) {
         )}
       </div>
 
+      <CarrierBankPanel carrier={fresh} onEdit={() => setBankOpen(true)} onCopy={() => copyBank(fresh)} />
+
       {showTitleEditor && (
         <div className="mb-3 grid gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3 md:grid-cols-2">
           <label className="block">
@@ -241,6 +255,9 @@ export function CarrierSummaryModal({ carrier, onClose, onChanged }) {
       )}
       {filesOpen && (
         <CarrierFilesModal carrierName={carrier.alias || carrier.name || ""} files={files} onClose={() => setFilesOpen(false)} />
+      )}
+      {bankOpen && (
+        <CarrierBankModal carrier={fresh} onClose={() => setBankOpen(false)} onSaved={() => setBankOpen(false)} />
       )}
     </Modal>
   );

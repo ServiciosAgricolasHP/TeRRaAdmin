@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   carrierBankError,
   carrierBankForm,
-  carrierBankLine,
   carrierBankText,
+  carrierBankView,
   cleanCarrierBank,
   withCuentaRut,
 } from "./carrierBank";
@@ -67,18 +67,34 @@ describe("datos bancarios del transportista", () => {
 
   it("arma la línea de la tarjeta y el texto para transferir", () => {
     const bank = cleanCarrierBank(form());
-    expect(carrierBankLine(bank)).toBe("Banco de Chile · Cuenta Corriente · 123456");
     expect(carrierBankText(bank)).toBe(
       "Juan Pérez\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 123456\njuan@correo.cl",
     );
     expect(carrierBankText({ ...bank, holderName: "", email: "" }, "Transportes Soto")).toBe(
       "Transportes Soto\nRUT 12.345.678-5\nBanco de Chile\nCuenta Corriente N° 123456",
     );
-    // Un número guardado con guiones sale limpio en la tarjeta y al copiarlo.
+    // Un número guardado con guiones sale limpio al copiarlo.
     const stored = { ...bank, accountNumber: "00-123-456" };
-    expect(carrierBankLine(stored)).toBe("Banco de Chile · Cuenta Corriente · 123456");
     expect(carrierBankText(stored)).toContain("Cuenta Corriente N° 123456");
-    expect(carrierBankLine(null)).toBe("");
     expect(carrierBankText(null)).toBe("");
+  });
+
+  it("la cuenta para mostrarla trae cada dato por su lado, ya formateado", () => {
+    const bank = cleanCarrierBank(form());
+    expect(carrierBankView(bank)).toEqual({
+      holder: "Juan Pérez",
+      rut: "12.345.678-5",
+      bankName: "Banco de Chile",
+      accountType: "Cuenta Corriente",
+      accountNumber: "123456",
+      email: "juan@correo.cl",
+    });
+  });
+
+  it("sin titular muestra el nombre del transportista, y sin datos no muestra nada", () => {
+    const bank = cleanCarrierBank(form({ holderName: "", email: "" }));
+    expect(carrierBankView(bank, "Transportes Soto")).toMatchObject({ holder: "Transportes Soto", email: "" });
+    expect(carrierBankView(bank)).toMatchObject({ holder: "" });
+    expect(carrierBankView(null)).toBe(null);
   });
 });

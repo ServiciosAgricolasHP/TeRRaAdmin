@@ -106,7 +106,7 @@ Las vueltas que se anotan después de armar un resumen o una quincena quedan **s
 
 1. Abre su resumen: en **Resúmenes**, tócalo, o en la quincena, toca **👁** en su fila.
 2. Toca **+ Vuelta suelta**: salen sus vueltas pendientes que no están en ningún resumen.
-3. Marca las que van y toca **Agregar (N)**.
+3. Marca las que van —**Todas** las marca de una— y toca **Agregar (N)**. Abajo dice cuántas elegiste y cuánto suman.
 
 ![Sumar una vuelta suelta al resumen](help/pagar-transportes/12-agregar-vuelta.webp)
 

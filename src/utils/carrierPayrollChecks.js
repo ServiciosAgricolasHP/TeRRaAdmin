@@ -6,6 +6,7 @@
 // la nómina de trabajadores, para que signifiquen lo mismo en las dos.
 
 import { SEVERITY } from "./payrollChecks/checkContext";
+import { hasBankAccount } from "./carrierBank";
 import { fmtCurrency } from "./format";
 import { isUnpricedTrip } from "./unpricedTrips";
 
@@ -15,7 +16,6 @@ const plural = (n, singular, pluralWord) => `${n} ${n === 1 ? singular : pluralW
 
 // La cuenta de una fila, para compararla con la de otra o con la de antes.
 const accountKeyOf = (bank) => `${bank?.bankCode || ""}|${bank?.accountNumber || ""}`;
-const hasAccount = (bank) => !!(bank?.accountNumber && bank?.bankCode && bank?.holderRut);
 const accountText = (bank) => `${bank?.accountNumber || "sin cuenta"} (banco ${bank?.bankCode || "?"})`;
 
 // Lo que la fila puede pagar: lo que suman los resúmenes que paga. Una fila que
@@ -28,11 +28,11 @@ const pickedOf = (r) => (r.summaries || NONE).filter((s) => s.picked !== false);
 // Una fila de transferencia sin cuenta no puede entrar al archivo del banco.
 function missingAccount(ctx) {
   return ctx.rows
-    .filter((r) => r.method === "bank" && !hasAccount(r.bank))
+    .filter((r) => r.method === "bank" && !hasBankAccount(r.bank))
     .map((r) => ({
       carrierId: r.carrierId,
       alias: r.alias,
-      detail: "No tiene cuenta para transferirle: págale con cheque o completa los datos en su ficha.",
+      detail: "No tiene cuenta para transferirle: págale con cheque o complétala desde su fila.",
     }));
 }
 
@@ -85,9 +85,9 @@ function skipsOlder(ctx) {
 function accountChanged(ctx) {
   const found = [];
   for (const r of ctx.rows) {
-    if (r.method !== "bank" || !hasAccount(r.bank)) continue;
+    if (r.method !== "bank" || !hasBankAccount(r.bank)) continue;
     const previous = ctx.lastBankItemOf(r.carrierId);
-    if (!previous || !hasAccount(previous.item.bank)) continue;
+    if (!previous || !hasBankAccount(previous.item.bank)) continue;
     if (accountKeyOf(previous.item.bank) === accountKeyOf(r.bank)) continue;
     found.push({
       carrierId: r.carrierId,
@@ -102,7 +102,7 @@ function accountChanged(ctx) {
 function sharedAccount(ctx) {
   const byAccount = new Map();
   for (const r of ctx.rows) {
-    if (r.method !== "bank" || !hasAccount(r.bank)) continue;
+    if (r.method !== "bank" || !hasBankAccount(r.bank)) continue;
     const key = accountKeyOf(r.bank);
     if (!byAccount.has(key)) byAccount.set(key, []);
     byAccount.get(key).push(r);

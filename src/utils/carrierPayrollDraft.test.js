@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  addableCarriersOf,
   draftRowsOf,
   editedRow,
   openSummariesByCarrier,
@@ -22,6 +23,8 @@ const pay = (id, carrierId, total, { from = "", to = "", status = "pending", abo
 });
 
 const carrier = (id, alias, { bank = null } = {}) => ({ id, alias, name: `${alias} SpA`, bank });
+
+const NO_ROWS = [];
 
 const CON_CUENTA = { holderRut: "11111111-1", bankCode: "001", accountType: 1, accountNumber: "123456" };
 
@@ -149,6 +152,114 @@ describe("draftRowsOf", () => {
   it("sin origen ni datos no se cae", () => {
     expect(draftRowsOf()).toEqual([]);
   });
+
+  it("uno por uno no trae a nadie: las filas son las que se agregan a mano", () => {
+    const payments = [pay("a", "c1", 500_000, { from: "2026-11-01" })];
+    expect(draftRowsOf({ payments, carriers, source: { kind: "manual" } })).toEqual([]);
+    const rows = draftRowsOf({ payments, carriers, source: { kind: "manual" }, added: ["c1"] });
+    expect(rows.map((r) => r.alias)).toEqual(["Alfa"]);
+    expect(rows[0].amount).toBe(500_000);
+  });
+
+  it("el agregado a mano trae todos sus resúmenes como elegidos y queda marcado", () => {
+    const payments = [
+      pay("viejo", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f0" }),
+      pay("nuevo", "c1", 2_000_000, { from: "2026-11-01", fortnightId: "f1" }),
+    ];
+    const [row] = draftRowsOf({ payments, carriers, source: { kind: "manual" }, added: new Set(["c1"]) });
+    expect(row.added).toBe(true);
+    expect(row.summaries.every((s) => s.inSource)).toBe(true);
+  });
+
+  it("el agregado a mano se suma a lo que trae el origen", () => {
+    const payments = [
+      pay("a", "c1", 500_000, { from: "2026-11-01", fortnightId: "f1" }),
+      pay("b", "c2", 300_000, { from: "2026-11-02", fortnightId: "f2" }),
+    ];
+    const rows = draftRowsOf({
+      payments,
+      carriers,
+      source: { kind: "fortnights", fortnightIds: ["f1"] },
+      added: ["c2"],
+    });
+    expect(rows.map((r) => [r.alias, r.added])).toEqual([
+      ["Alfa", false],
+      ["Bravo", true],
+    ]);
+  });
+
+  it("cada resumen dice de qué quincena sale, y queda vacío el que está suelto", () => {
+    const payments = [
+      pay("enQuincena", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f1" }),
+      pay("suelto", "c1", 500_000, { from: "2026-11-01" }),
+    ];
+    const fortnights = [{ id: "f1", name: "Quincena de Octubre" }];
+    const [row] = draftRowsOf({ payments, carriers, source: { kind: "all" }, fortnights });
+    expect(row.summaries.map((s) => [s.fortnightId, s.fortnightName])).toEqual([
+      ["f1", "Quincena de Octubre"],
+      [null, ""],
+    ]);
+  });
+
+  it("sin la lista de quincenas el resumen conserva su id y queda sin nombre", () => {
+    const payments = [pay("a", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f1" })];
+    const [row] = draftRowsOf({ payments, carriers, source: { kind: "all" } });
+    expect(row.summaries[0]).toMatchObject({ fortnightId: "f1", fortnightName: "" });
+  });
+
+  it("al que ya trajo el origen, agregarlo no lo marca ni le cambia sus resúmenes", () => {
+    const payments = [
+      pay("viejo", "c1", 1_000_000, { from: "2026-10-01", fortnightId: "f0" }),
+      pay("nuevo", "c1", 2_000_000, { from: "2026-11-01", fortnightId: "f1" }),
+    ];
+    const [row] = draftRowsOf({
+      payments,
+      carriers,
+      source: { kind: "fortnights", fortnightIds: ["f1"] },
+      added: ["c1"],
+    });
+    expect(row.added).toBe(false);
+    expect(row.summaries.map((s) => s.inSource)).toEqual([false, true]);
+  });
+});
+
+describe("addableCarriersOf", () => {
+  const carriers = [
+    carrier("c1", "Alfa", { bank: CON_CUENTA }),
+    carrier("c2", "Bravo"),
+    carrier("c3", "Charlie", { bank: CON_CUENTA }),
+  ];
+  const payments = [
+    pay("a", "c1", 500_000, { from: "2026-11-01" }),
+    pay("b", "c2", 900_000, { from: "2026-11-01" }),
+    pay("c", "c2", 100_000, { from: "2026-11-16" }),
+    pay("pagado", "c3", 700_000, { from: "2026-11-01", status: "paid" }),
+  ];
+
+  it("trae a los que deben algo y no están en la nómina, del que más debe al que menos", () => {
+    const got = addableCarriersOf({ payments, carriers, rows: NO_ROWS });
+    expect(got.map((c) => [c.alias, c.debt])).toEqual([
+      ["Bravo", 1_000_000],
+      ["Alfa", 500_000],
+    ]);
+  });
+
+  it("dice en cuántos resúmenes viene la deuda y si tiene cuenta", () => {
+    const [bravo] = addableCarriersOf({ payments, carriers, rows: NO_ROWS });
+    expect(bravo.summaryCount).toBe(2);
+    expect(bravo.hasAccount).toBe(false);
+  });
+
+  it("deja fuera a los que ya están en la nómina", () => {
+    const got = addableCarriersOf({ payments, carriers, rows: [{ carrierId: "c2" }] });
+    expect(got.map((c) => c.alias)).toEqual(["Alfa"]);
+  });
+
+  it("deja fuera a quien no debe nada, y sin datos no se cae", () => {
+    const got = addableCarriersOf({ payments: [pay("cero", "c1", 0)], carriers, rows: NO_ROWS });
+    expect(got).toEqual([]);
+    expect(addableCarriersOf()).toEqual([]);
+  });
 });
 
 describe("editedRow", () => {
@@ -225,7 +336,7 @@ describe("editedRow", () => {
 });
 
 describe("rowsTotals", () => {
-  it("suma el total y lo separa por forma de pago", () => {
+  it("suma el total y lo separa por forma de pago, con a cuántos le va a cada una", () => {
     const rows = [
       { amount: 1_000_000, method: "bank" },
       { amount: 500_000, method: "cheque" },
@@ -235,6 +346,8 @@ describe("rowsTotals", () => {
       total: 1_750_000,
       bankTotal: 1_250_000,
       chequeTotal: 500_000,
+      bankCount: 2,
+      chequeCount: 1,
       carrierCount: 3,
     });
   });

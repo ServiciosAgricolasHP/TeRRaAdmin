@@ -6,12 +6,21 @@
 // entera, que puede venir de resúmenes más antiguos que los del origen. Así la
 // plata, que se reparte del resumen más antiguo al más nuevo
 // (`carrierPayment.js`), nunca aterriza en un resumen que la fila no nombra.
+//
+// A las filas del origen se les suman las de los transportistas agregados a
+// mano, uno por uno, que es la única forma de armar la nómina sin origen.
 
+import { hasBankAccount } from "./carrierBank";
 import { carrierDebtOf, openSummariesOf, splitPayment } from "./carrierPayment";
 import { paymentSplit } from "./transportPayments";
 
 const NONE = [];
 const NO_EDIT = {};
+const NO_IDS = new Set();
+const NO_NAMES = new Map();
+
+// Los ids como conjunto, vengan como conjunto o como lista.
+const idSet = (ids) => (ids instanceof Set ? ids : new Set(ids || NONE));
 
 // Los resúmenes abiertos de cada transportista, del más antiguo al más nuevo.
 export function openSummariesByCarrier(payments = NONE) {
@@ -40,6 +49,9 @@ function touchesRange(p, from, to) {
 // los trae todos, menos los de las quincenas que se dejaron fuera y, si se
 // dejaron fuera los sueltos, los que no están en ninguna.
 export function sourceSummariesOf(payments = NONE, source = {}) {
+  // Uno por uno no pone a nadie sobre la mesa: las filas son las que se
+  // agregan a mano.
+  if (source.kind === "manual") return NONE;
   const open = payments.filter((p) => p?.status !== "paid");
   if (source.kind === "fortnights") {
     const ids = new Set(source.fortnightIds || NONE);
@@ -68,20 +80,21 @@ export function pendingGroupsOf(payments = NONE) {
 //
 // La forma de pago nace en transferencia y, sin datos bancarios, en cheque: así
 // nadie queda fuera de la nómina por no tener cuenta. Cada resumen del
-// desglose dice si venía del origen (`inSource`) y si sus abonos ya lo cubren
-// (`settled`), que es un resumen al que la nómina no le paga nada: lo que le
-// falta es la marca de pagado, que se pone desde el resumen.
+// desglose dice de qué quincena sale (`fortnightName`, vacío si está suelto),
+// si venía del origen (`inSource`) y si sus abonos ya lo cubren (`settled`),
+// que es un resumen al que la nómina no le paga nada: lo que le falta es la
+// marca de pagado, que se pone desde el resumen.
 //
 // La fila nace pagando todos sus resúmenes; de cuáles paga y con cuánta plata
 // se encarga `editedRow`.
-export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
+export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set(), fortnightNames = NO_NAMES) {
   const open = openSummariesOf(summaries);
   const debt = carrierDebtOf(open);
   return {
     carrierId: carrier.id,
     alias: carrier.alias || carrier.name || "",
     carrierName: carrier.name || carrier.alias || "",
-    method: carrier.bank?.accountNumber ? "bank" : "cheque",
+    method: hasBankAccount(carrier.bank) ? "bank" : "cheque",
     bank: carrier.bank || null,
     debt,
     amount: debt,
@@ -92,6 +105,7 @@ export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
         periodFrom: p.periodFrom || null,
         periodTo: p.periodTo || null,
         fortnightId: p.payrollId || null,
+        fortnightName: (p.payrollId && fortnightNames.get(p.payrollId)) || "",
         total,
         paid,
         pending,
@@ -102,20 +116,57 @@ export function draftRowOf(carrier, summaries = NONE, sourceIds = new Set()) {
   };
 }
 
-// Las filas que propone el origen, por alias del transportista.
+// Las filas que propone el origen más las de los transportistas agregados a
+// mano (`added`), por alias del transportista.
+//
+// Una fila agregada a mano trae todos sus resúmenes como elegidos y se marca
+// `added`: los puso la persona, así que ninguno es un resumen "fuera de lo
+// elegido" y sacarla la quita de la nómina en vez de dejarla para volver a
+// traer.
 //
 // Queda fuera quien no debe nada: son los resúmenes en $0 de los transportistas
 // propios, que se registran para tener la vuelta anotada y no se cobran.
-export function draftRowsOf({ payments = NONE, carriers = NONE, source = {} } = {}) {
+export function draftRowsOf({ payments = NONE, carriers = NONE, source = {}, added = NO_IDS, fortnights = NONE } = {}) {
+  const addedIds = idSet(added);
+  const fortnightNames = new Map(fortnights.map((f) => [f.id, f.name || ""]));
   const fromSource = sourceSummariesOf(payments, source);
   const sourceIds = new Set(fromSource.map((p) => p.id));
   const carrierIds = new Set(fromSource.map((p) => p.carrierId));
   const byCarrier = openSummariesByCarrier(payments);
   return carriers
-    .filter((c) => carrierIds.has(c.id))
-    .map((c) => draftRowOf(c, byCarrier.get(c.id) || NONE, sourceIds))
+    .filter((c) => carrierIds.has(c.id) || addedIds.has(c.id))
+    .map((c) => {
+      const summaries = byCarrier.get(c.id) || NONE;
+      const byHand = addedIds.has(c.id) && !carrierIds.has(c.id);
+      const picked = byHand ? new Set(summaries.map((p) => p.id)) : sourceIds;
+      return { ...draftRowOf(c, summaries, picked, fortnightNames), added: byHand };
+    })
     .filter((row) => row.debt > 0)
     .sort((a, b) => a.alias.localeCompare(b.alias));
+}
+
+// A quién se le puede sumar una fila: los transportistas que deben algo y
+// todavía no están en la nómina, del que más debe al que menos. Cada uno dice
+// cuánto debe, en cuántos resúmenes y si tiene cuenta para transferirle, que es
+// lo que se mira al elegirlo.
+export function addableCarriersOf({ payments = NONE, carriers = NONE, rows = NONE } = {}) {
+  const inRows = new Set(rows.map((r) => r.carrierId));
+  const byCarrier = openSummariesByCarrier(payments);
+  return carriers
+    .filter((c) => !inRows.has(c.id))
+    .map((c) => {
+      const open = byCarrier.get(c.id) || NONE;
+      return {
+        carrierId: c.id,
+        alias: c.alias || c.name || "",
+        name: c.name || "",
+        debt: carrierDebtOf(open),
+        summaryCount: open.length,
+        hasAccount: hasBankAccount(c.bank),
+      };
+    })
+    .filter((c) => c.debt > 0)
+    .sort((a, b) => b.debt - a.debt || a.alias.localeCompare(b.alias));
 }
 
 // La fila como queda con lo editado encima: los resúmenes que saca, el monto,
@@ -169,14 +220,18 @@ export function periodOfRows(rows = NONE) {
   return { periodFrom: days[0], periodTo: days[days.length - 1] };
 }
 
-// El total de la nómina y lo que va por cada forma de pago, desde las filas que
-// quedaron elegidas y con los montos ya editados.
+// El total de la nómina, con cuánto y a cuántos va por cada forma de pago,
+// desde las filas que quedaron elegidas y con los montos ya editados.
 export function rowsTotals(rows = NONE) {
   const sum = (list) => list.reduce((s, r) => s + Math.max(0, Math.round(Number(r.amount) || 0)), 0);
+  const bank = rows.filter((r) => r.method === "bank");
+  const cheque = rows.filter((r) => r.method === "cheque");
   return {
     total: sum(rows),
-    bankTotal: sum(rows.filter((r) => r.method === "bank")),
-    chequeTotal: sum(rows.filter((r) => r.method === "cheque")),
+    bankTotal: sum(bank),
+    chequeTotal: sum(cheque),
+    bankCount: bank.length,
+    chequeCount: cheque.length,
     carrierCount: rows.length,
   };
 }

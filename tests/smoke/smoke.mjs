@@ -272,9 +272,25 @@ const FLOWS = [
     name: "Resumen del transportista",
     run: async (page, base) => {
       await page.goto(`${base}/transports`);
+      await seen(page.getByText("Transportes Ríos Ltda.")).waitFor(LOAD);
+      // El buscador filtra también por la patente de un vehículo, y dice
+      // cuántos de cuántos quedaron.
+      const search = page.getByRole("searchbox", { name: "Buscar transportistas" });
+      await seen(search).fill("kxtr12");
+      await seen(page.getByText("1 de 3")).waitFor();
+      await seen(page.getByText("Furgón Norte")).waitFor({ state: "detached" });
+      await search.fill("");
+      // La cuenta para transferirle se ve en la tarjeta, sin entrar a su ficha.
+      await seen(page.getByText("61234509")).waitFor();
       await seen(page.getByText("Transportes Ríos Ltda.")).click(LOAD);
       const summary = modal(page, "📊 Resumen — Ríos");
       await seen(summary.getByText(/Vueltas sin resumen/)).waitFor(LOAD);
+      // Y también en su resumen, con el botón para corregirla ahí mismo.
+      await seen(summary.getByText("🏦 Cuenta para transferirle")).waitFor();
+      await summary.getByRole("button", { name: "✏️ Cambiar" }).click();
+      const bank = modal(page, "Cuenta de Ríos");
+      await seen(bank.getByLabel("N° de cuenta")).waitFor();
+      await closeTop(page, bank);
       // La quincena se abre encima, con Ríos destacado.
       await summary.getByRole("button", { name: /^Quincena 1-15 de Octubre/ }).click();
       const fortnight = modal(page, "📅 Quincena 1-15 de Octubre");
@@ -282,11 +298,9 @@ const FLOWS = [
       await closeTop(page, fortnight);
       await page.waitForTimeout(800);
       await closeTop(page, summary);
-      // La ficha, con sus datos bancarios.
-      await seen(page.getByText("Transportes Ríos Ltda."))
-        .locator("xpath=ancestor::*[@role='button'][1]")
-        .getByRole("button", { name: "Editar", exact: true })
-        .click();
+      // La ficha, con sus datos bancarios, desde el menú de su tarjeta.
+      await seen(page.getByRole("button", { name: "Más acciones de Ríos", exact: true })).click();
+      await seen(page.getByRole("menuitem", { name: /Editar/ })).click();
       const edit = modal(page, "Editar transportista");
       await edit.getByText("Datos bancarios").waitFor();
       await closeTop(page, edit);
@@ -320,23 +334,40 @@ const FLOWS = [
       await page.getByRole("button", { name: "Nóminas", exact: true }).click();
       await seen(page.getByRole("button", { name: "+ Nueva nómina" })).click(LOAD);
       const draft = modal(page, "Nueva nómina de transporte");
-      // Con "Todo lo pendiente" propone pagarle su deuda entera a cada
-      // transportista, con su forma de pago.
-      await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor(LOAD);
-      // La fila se despliega para ver de qué resúmenes sale esa deuda, y ahí
-      // mismo se elige cuáles paga: destildar el único de Ríos la deja en $0 y
-      // el ↩ la devuelve entera.
+      // Abre en "Uno por uno": todavía no hay nadie y el panel de arriba ofrece
+      // a los que deben algo, con cuánto deben.
+      await seen(draft.getByText(/elige arriba a quién le pagas/)).waitFor(LOAD);
+      await seen(draft.getByRole("button", { name: /Ríos/ })).click();
+      // Entra con toda su deuda y su forma de pago. El desglose dice de qué
+      // resúmenes sale y de qué quincena viene cada uno.
+      await seen(draft.getByRole("button", { name: "🏦 Transferencia" }).first()).waitFor();
       await draft.getByRole("button", { name: /▸ Ríos/ }).click();
-      await seen(draft.getByRole("button", { name: /▾ Ríos/ })).waitFor();
+      await seen(draft.getByText("Quincena 1-15 de Octubre")).waitFor();
+      // Ahí mismo se elige cuáles paga: destildar el único de Ríos la deja en $0
+      // y el ↩ la devuelve entera.
       await draft.getByRole("button", { name: /☑/ }).first().click();
       await seen(draft.getByText(/No le quedó ningún resumen tildado/)).waitFor();
       await seen(draft.getByRole("button", { name: "↩ Volver a tildarlos todos" })).click();
       await seen(draft.getByRole("button", { name: /☑/ }).first()).waitFor();
+      // Por quincena, sin ninguna elegida, el origen no trae a nadie: el que ya
+      // estaba queda marcado "a mano" y el panel sigue ofreciendo al resto.
+      await draft.getByRole("button", { name: "Por quincena" }).click();
+      await seen(draft.getByText("a mano")).waitFor();
+      await seen(draft.getByRole("button", { name: /Furgón Norte/ })).click();
+      // Todo lo pendiente trae a los dos de una, y los totales los cuentan.
+      await draft.getByRole("button", { name: "Todo lo pendiente" }).click();
+      await seen(draft.getByText("2 transportistas")).waitFor();
       // Furgón Norte no tiene datos bancarios y va primero (por alias):
       // pasarlo a transferencia enciende la revisión roja, que no deja guardar.
       await draft.getByRole("button", { name: "🏦 Transferencia" }).first().click();
       await seen(draft.getByText(/No tiene cuenta para transferirle/)).waitFor();
       await draft.getByRole("button", { name: "Guardar nómina" }).and(page.locator("[disabled]")).waitFor();
+      // La cuenta que le falta se completa desde su fila, sin salir.
+      await seen(draft.getByRole("button", { name: /⚠ Sin cuenta/ })).click();
+      const bank = modal(page, /^Cuenta de/);
+      await seen(bank.getByText("RUT del titular")).waitFor(LOAD);
+      await bank.getByRole("button", { name: "Cancelar" }).click();
+      await bank.waitFor({ state: "detached" });
       // Cerrar con la forma de pago cambiada avisa que hay cambios sin guardar.
       await page.keyboard.press("Escape");
       await seen(page.getByRole("button", { name: "Seguir editando" })).click();
